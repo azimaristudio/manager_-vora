@@ -94,9 +94,10 @@ function countMatchingTalents(talents, categoryId, optionValue) {
       case 'category': {
         const map = { '1': 'Modelo', '2': 'Ator', '3': 'Celebridade' };
         const target = map[String(optionValue)];
-        const cats = Array.isArray(talent.categories) && talent.categories.length > 0
-          ? talent.categories
-          : [talent.category].filter(Boolean);
+        const cats =
+          Array.isArray(talent.categories) && talent.categories.length > 0
+            ? talent.categories
+            : [talent.category].filter(Boolean);
         return cats.some((c) => normalizeText(c) === normalizeText(target));
       }
       case 'tags': {
@@ -264,16 +265,16 @@ export default function FilterSidebar({
 
   return (
     <aside className={`w-full select-none ${className}`}>
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl shadow-md overflow-hidden">
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl shadow-md overflow-hidden">
         {/* Cabeçalho Filtros */}
-        <div className="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-2 bg-[#161617]/60">
+        <div className="px-4 py-3 border-b border-[#27272A] flex items-center justify-between gap-2 bg-[#09090B]/60">
           <div className="flex items-center gap-2 min-w-0">
-            <SlidersHorizontal className="w-4 h-4 text-[#E8AC51] shrink-0" />
-            <span className="text-sm font-semibold text-white tracking-tight">
+            <SlidersHorizontal className="w-4 h-4 text-[#F4F4F5] shrink-0" />
+            <span className="text-sm font-semibold text-[#F4F4F5] tracking-tight">
               Filtros
             </span>
             {totalActiveCount > 0 && (
-              <span className="px-1.5 py-0.5 rounded-full bg-[#880E1B] text-white text-[10px] font-semibold tabular-nums">
+              <span className="px-1.5 py-0.5 rounded-full bg-[#27272A] text-[#F4F4F5] text-[10px] font-semibold tabular-nums">
                 {totalActiveCount}
               </span>
             )}
@@ -283,7 +284,7 @@ export default function FilterSidebar({
             <button
               type="button"
               onClick={resetFilters}
-              className="text-[11px] font-medium text-[#E8AC51] hover:text-[#f3c474] transition-colors cursor-pointer"
+              className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
             >
               Limpar filtros
             </button>
@@ -292,7 +293,7 @@ export default function FilterSidebar({
                 type="button"
                 onClick={onCloseMobile}
                 aria-label="Fechar filtros"
-                className="p-1 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition-colors cursor-pointer"
+                className="p-1 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -300,23 +301,23 @@ export default function FilterSidebar({
           </div>
         </div>
 
-        {/* Busca interna nas categorias/opções */}
-        <div className="p-3 border-b border-white/10">
+        {/* Busca interna */}
+        <div className="p-3 border-b border-[#27272A]">
           <div className="relative flex items-center">
-            <Search className="w-3.5 h-3.5 text-neutral-500 absolute left-2.5 pointer-events-none" />
+            <Search className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-2.5 pointer-events-none" />
             <input
               type="text"
               value={filterSearch}
               onChange={(e) => setFilterSearch(e.target.value)}
               placeholder="Buscar filtro ou opção..."
-              className="w-full pl-8 pr-7 py-1.5 bg-[#161617] text-xs text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none transition-colors"
+              className="w-full pl-8 pr-7 py-1.5 bg-[#09090B] text-xs text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors"
             />
             {filterSearch && (
               <button
                 type="button"
                 onClick={() => setFilterSearch('')}
                 aria-label="Limpar busca de filtros"
-                className="absolute right-2 text-neutral-500 hover:text-white cursor-pointer"
+                className="absolute right-2 text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
               >
                 <X className="w-3 h-3" />
               </button>
@@ -324,10 +325,10 @@ export default function FilterSidebar({
           </div>
         </div>
 
-        {/* Lista Acordeão com todas as 22 categorias */}
-        <div className="divide-y divide-white/10 max-h-[calc(100vh-250px)] overflow-y-auto">
+        {/* Lista Acordeão das 22 Categorias */}
+        <div className="divide-y divide-[#27272A] max-h-[calc(100vh-250px)] overflow-y-auto">
           {visibleCategories.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-neutral-400">
+            <div className="px-4 py-6 text-center text-xs text-[#A1A1AA]">
               Nenhuma categoria encontrada.
             </div>
           ) : (
@@ -338,36 +339,36 @@ export default function FilterSidebar({
               const Icon = CATEGORY_ICONS[category.id] || Filter;
 
               return (
-                <div key={category.id} className="bg-[#1c1c1e]">
+                <div key={category.id} className="bg-[#141417]">
                   <button
                     type="button"
                     onClick={() => toggleExpand(category.id)}
-                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-white/[0.03] transition-colors cursor-pointer"
+                    className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#27272A]/40 transition-colors cursor-pointer"
                   >
                     <div className="flex items-center gap-2.5 min-w-0">
                       <Icon
                         className={`w-3.5 h-3.5 shrink-0 ${
-                          activeCount > 0 ? 'text-[#E8AC51]' : 'text-neutral-400'
+                          activeCount > 0 ? 'text-[#F4F4F5]' : 'text-[#A1A1AA]'
                         }`}
                       />
-                      <span className="text-xs font-medium text-neutral-100 truncate">
+                      <span className="text-xs font-medium text-[#F4F4F5] truncate">
                         {category.title}
                       </span>
                       {activeCount > 0 && (
-                        <span className="px-1.5 py-0.2 rounded-full bg-[#880E1B]/25 border border-[#880E1B]/50 text-[10px] font-semibold text-[#E8AC51] tabular-nums">
+                        <span className="px-1.5 py-0.2 rounded-full bg-[#27272A] text-[10px] font-semibold text-[#F4F4F5] tabular-nums">
                           {activeCount}
                         </span>
                       )}
                     </div>
                     {isExpanded ? (
-                      <ChevronDown className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+                      <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
                     ) : (
-                      <ChevronRight className="w-3.5 h-3.5 text-neutral-500 shrink-0" />
+                      <ChevronRight className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
                     )}
                   </button>
 
                   {isExpanded && (
-                    <div className="bg-[#161617]/60 px-3.5 py-2.5 space-y-2.5 border-t border-white/10">
+                    <div className="bg-[#09090B]/60 px-3.5 py-2.5 space-y-2.5 border-t border-[#27272A]">
                       {category.components.map((comp) => {
                         const allSelected =
                           comp.options.length > 0 &&
@@ -390,7 +391,7 @@ export default function FilterSidebar({
                           return (
                             <div key={comp.name} className="space-y-1.5">
                               {comp.allowSelectAll && (
-                                <label className="flex items-center gap-2 text-xs font-medium text-neutral-200 cursor-pointer pb-1.5 border-b border-white/10">
+                                <label className="flex items-center gap-2 text-xs font-medium text-[#F4F4F5] cursor-pointer pb-1.5 border-b border-[#27272A]">
                                   <input
                                     type="checkbox"
                                     checked={allSelected}
@@ -401,7 +402,7 @@ export default function FilterSidebar({
                                         e.target.checked
                                       )
                                     }
-                                    className="w-3.5 h-3.5 rounded-xs accent-[#880E1B] cursor-pointer"
+                                    className="w-3.5 h-3.5 rounded-xs accent-[#FAFAFA] cursor-pointer"
                                   />
                                   <span>{comp.label || 'Selecionar Tudo'}</span>
                                 </label>
@@ -418,7 +419,7 @@ export default function FilterSidebar({
                                   return (
                                     <label
                                       key={opt.value}
-                                      className="flex items-center justify-between gap-2 text-xs text-neutral-400 hover:text-white cursor-pointer py-0.5"
+                                      className="flex items-center justify-between gap-2 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer py-0.5"
                                     >
                                       <span className="flex items-center gap-2 min-w-0">
                                         <input
@@ -431,12 +432,12 @@ export default function FilterSidebar({
                                               opt.value
                                             )
                                           }
-                                          className="w-3.5 h-3.5 rounded-xs accent-[#880E1B] cursor-pointer shrink-0"
+                                          className="w-3.5 h-3.5 rounded-xs accent-[#FAFAFA] cursor-pointer shrink-0"
                                         />
                                         <span className="truncate">{opt.label}</span>
                                       </span>
                                       {talents.length > 0 && (
-                                        <span className="text-[10px] text-neutral-500 tabular-nums shrink-0">
+                                        <span className="text-[10px] text-[#A1A1AA] tabular-nums shrink-0">
                                           {matchCount}
                                         </span>
                                       )}
@@ -455,7 +456,7 @@ export default function FilterSidebar({
                         return (
                           <div key={comp.name} className="space-y-1">
                             {comp.label && (
-                              <label className="block text-[11px] font-medium text-neutral-400">
+                              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                                 {comp.label}
                               </label>
                             )}
@@ -468,7 +469,7 @@ export default function FilterSidebar({
                                   e.target.value
                                 )
                               }
-                              className="w-full px-2.5 py-1.5 bg-[#161617] border border-white/10 rounded-lg text-xs text-white focus:border-[#880E1B] outline-none cursor-pointer"
+                              className="w-full px-2.5 py-1.5 bg-[#09090B] border border-[#27272A] rounded-lg text-xs text-[#F4F4F5] focus:border-[#FAFAFA]/45 outline-none cursor-pointer"
                             >
                               <option value="">Selecionar...</option>
                               {comp.options

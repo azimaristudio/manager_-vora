@@ -75,11 +75,11 @@ export default function CompoConfig() {
   return (
     <div className="max-w-3xl pt-1">
       {/* Texto Explicativo no Topo */}
-      <div className="pb-4 mb-4 border-b border-white/10 text-neutral-400">
-        <p className="text-xs font-normal text-neutral-400">
+      <div className="pb-4 mb-4 border-b border-[#27272A] text-[#A1A1AA]">
+        <p className="text-xs font-normal text-[#A1A1AA]">
           Selecionar the default measures for Compomaker
         </p>
-        <p className="text-[11px] text-neutral-400 mt-1 leading-relaxed">
+        <p className="text-[11px] text-[#A1A1AA] mt-1 leading-relaxed">
           Adicionar the measures para the{' '}
           <strong className="text-white font-semibold">selected</strong>{' '}
           box, then drag and drop the measure para the position you want. Você
@@ -90,13 +90,13 @@ export default function CompoConfig() {
       {/* Painel de Measure Set */}
       <div className="space-y-3 mb-5">
         <div className="flex items-center gap-2">
-          <span className="text-xs text-neutral-400">
+          <span className="text-xs text-[#A1A1AA]">
             Adicionar novo measure set
           </span>
           <button
             type="button"
             onClick={handleAddNewMeasureSet}
-            className="w-6 h-5 bg-[#E8AC51] hover:bg-[#d99b3f] text-white rounded-xs flex items-center justify-center shadow-2xs cursor-pointer"
+            className="w-6 h-5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs flex items-center justify-center shadow-2xs cursor-pointer"
             title="Adicionar novo measure set"
           >
             <Plus className="w-3.5 h-3.5 stroke-[3]" />
@@ -104,11 +104,11 @@ export default function CompoConfig() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <span className="text-xs text-neutral-400">Current measure set:</span>
+          <span className="text-xs text-[#A1A1AA]">Current measure set:</span>
           <select
             value={currentMeasureSet}
             onChange={(e) => setCurrentMeasureSet(e.target.value)}
-            className="w-40 h-7 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+            className="w-40 h-7 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
           >
             {measureSets.map((setKey) => (
               <option key={setKey} value={setKey}>
@@ -134,7 +134,7 @@ export default function CompoConfig() {
           <h4 className="text-sm font-bold text-white mb-1.5">
             Disponibilidade
           </h4>
-          <div className="h-52 bg-[#1c1c1e] border border-white/10 rounded-xs p-2.5 overflow-y-auto space-y-1.5">
+          <div className="h-52 bg-[#141417] border border-[#27272A] rounded-xs p-2.5 overflow-y-auto space-y-1.5">
             {availableList.map((item) => {
               const isPicked = pickedAvailable === item;
               return (
@@ -150,8 +150,8 @@ export default function CompoConfig() {
                   }}
                   className={`w-full text-left px-1.5 py-0.5 rounded-xs text-[11px] font-bold transition-colors cursor-pointer ${
                     isPicked
-                      ? 'bg-[#1c1c1e] text-[#E8AC51]'
-                      : 'text-white hover:bg-[#1c1c1e]'
+                      ? 'bg-[#141417] text-[#F4F4F5]'
+                      : 'text-white hover:bg-[#141417]'
                   }`}
                 >
                   {item}
@@ -166,7 +166,7 @@ export default function CompoConfig() {
           <button
             type="button"
             onClick={handleRestoreDefaults}
-            className="px-4 py-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-white text-[10px] font-semibold uppercase rounded-full transition-colors cursor-pointer"
+            className="px-4 py-1.5 bg-[#141417] hover:bg-[#141417] text-white text-[10px] font-semibold uppercase rounded-full transition-colors cursor-pointer"
           >
             PADRÃO
           </button>
@@ -174,7 +174,7 @@ export default function CompoConfig() {
           <button
             type="button"
             onClick={handleRemoveFromSelected}
-            className="px-3.5 py-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-white text-[10px] font-semibold uppercase rounded-full transition-colors cursor-pointer"
+            className="px-3.5 py-1.5 bg-[#141417] hover:bg-[#141417] text-white text-[10px] font-semibold uppercase rounded-full transition-colors cursor-pointer"
           >
             &larr; REMOVER
           </button>
@@ -182,7 +182,7 @@ export default function CompoConfig() {
           <button
             type="button"
             onClick={handleAddToSelected}
-            className="px-4 py-2 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-white text-[10px] font-semibold uppercase rounded-xl leading-tight text-center transition-colors cursor-pointer"
+            className="px-4 py-2 bg-[#141417] hover:bg-[#141417] text-white text-[10px] font-semibold uppercase rounded-xl leading-tight text-center transition-colors cursor-pointer"
           >
             ADICIONAR NOVO
             <br />
@@ -195,7 +195,7 @@ export default function CompoConfig() {
           <h4 className="text-sm font-bold text-white mb-1.5">
             Selecionado
           </h4>
-          <div className="h-52 bg-[#1c1c1e] border border-white/10 rounded-xs p-2.5 overflow-y-auto space-y-1.5">
+          <div className="h-52 bg-[#141417] border border-[#27272A] rounded-xs p-2.5 overflow-y-auto space-y-1.5">
             {selectedList.map((item) => {
               const isPicked = pickedSelected === item;
               return (
@@ -211,8 +211,8 @@ export default function CompoConfig() {
                   }}
                   className={`w-full text-left px-1.5 py-0.5 rounded-xs text-[11px] transition-colors cursor-pointer ${
                     isPicked
-                      ? 'bg-[#1c1c1e] text-[#E8AC51] font-semibold'
-                      : 'text-neutral-400 hover:bg-[#1c1c1e]'
+                      ? 'bg-[#141417] text-[#F4F4F5] font-semibold'
+                      : 'text-[#A1A1AA] hover:bg-[#141417]'
                   }`}
                 >
                   {item}
@@ -228,13 +228,13 @@ export default function CompoConfig() {
         <button
           type="button"
           onClick={handleSave}
-          className="px-4 py-2 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
+          className="px-4 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
         >
           SALVAR
         </button>
 
         {savedFeedback && (
-          <span className="text-xs text-[#E8AC51] font-medium">
+          <span className="text-xs text-[#F4F4F5] font-medium">
             Medidas do Compo salvas!
           </span>
         )}

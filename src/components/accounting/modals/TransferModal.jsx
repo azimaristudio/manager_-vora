@@ -24,11 +24,11 @@ export default function TransferModal({ isOpen, onClose }) {
       onClick={onClose}
     >
       <div
-        className="bg-[#1c1c1e] w-full max-w-[500px] rounded-xs shadow-2xl border border-white/10 overflow-hidden my-auto"
+        className="bg-[#141417] w-full max-w-[500px] rounded-xs shadow-2xl border border-[#27272A] overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabeçalho (Imagem 57) */}
-        <div className="relative flex items-center justify-center px-6 py-4 border-b border-white/10">
+        <div className="relative flex items-center justify-center px-6 py-4 border-b border-[#27272A]">
           <h2 className="text-[15px] text-white font-normal">
             Transferência entre contas
           </h2>
@@ -36,7 +36,7 @@ export default function TransferModal({ isOpen, onClose }) {
             type="button"
             onClick={onClose}
             title="Fechar"
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 transition-colors cursor-pointer"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-white p-1 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -44,7 +44,7 @@ export default function TransferModal({ isOpen, onClose }) {
 
         {/* Corpo do Modal */}
         <form onSubmit={handleSubmit}>
-          <div className="px-6 py-6 space-y-3 text-[11px] text-neutral-400">
+          <div className="px-6 py-6 space-y-3 text-[11px] text-[#A1A1AA]">
             {/* Conta Origem + Input de Valor abaixo */}
             <div className="grid grid-cols-12 items-start gap-3">
               <label className="col-span-4 text-right text-white pt-1.5">
@@ -55,19 +55,19 @@ export default function TransferModal({ isOpen, onClose }) {
                   <select
                     value={sourceAccount}
                     onChange={(e) => setSourceAccount(e.target.value)}
-                    className="w-full h-8 px-2.5 pr-7 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                   >
                     <option value="">Selecionar an Conta</option>
                     <option value="DEFAULT ACCOUNT -">DEFAULT ACCOUNT -</option>
                   </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
                 <input
                   type="text"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="w-36 h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-right text-[11px] text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+                  className="w-36 h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-right text-[11px] text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
@@ -82,12 +82,12 @@ export default function TransferModal({ isOpen, onClose }) {
                   <select
                     value={targetAccount}
                     onChange={(e) => setTargetAccount(e.target.value)}
-                    className="w-full h-8 px-2.5 pr-7 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                   >
                     <option value="">Selecionar an Conta</option>
                     <option value="DEFAULT ACCOUNT -">DEFAULT ACCOUNT -</option>
                   </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -102,12 +102,12 @@ export default function TransferModal({ isOpen, onClose }) {
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value)}
-                    className="w-full h-8 px-2.5 pr-7 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                   >
                     <option value="">Selecionar a Categoria</option>
                     <option value="Transferência">Transferência</option>
                   </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -122,12 +122,12 @@ export default function TransferModal({ isOpen, onClose }) {
                   <select
                     value={subCategory}
                     onChange={(e) => setSubCategory(e.target.value)}
-                    className="w-full h-8 px-2.5 pr-7 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                   >
                     <option value="">Selecionar a Sub categoria</option>
                     <option value="Padrão">Padrão</option>
                   </select>
-                  <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
             </div>
@@ -142,7 +142,7 @@ export default function TransferModal({ isOpen, onClose }) {
                   type="text"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
-                  className="w-36 h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+                  className="w-36 h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
@@ -157,7 +157,7 @@ export default function TransferModal({ isOpen, onClose }) {
                   type="text"
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  className="w-56 h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-white focus:outline-none focus:border-[#880E1B]"
+                  className="w-56 h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-white focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
@@ -172,24 +172,24 @@ export default function TransferModal({ isOpen, onClose }) {
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="w-56 p-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-white focus:outline-none focus:border-[#880E1B]"
+                  className="w-56 p-2 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-white focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
           </div>
 
           {/* Rodapé: FECHAR e SALVAR MUDANÇAS */}
-          <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-2 bg-[#1c1c1e]">
+          <div className="px-6 py-4 border-t border-[#27272A] flex items-center justify-end gap-2 bg-[#141417]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 rounded-xs text-[10px] text-neutral-400 uppercase font-medium cursor-pointer"
+              className="px-3.5 py-2 bg-[#141417] hover:bg-[#141417] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA] uppercase font-medium cursor-pointer"
             >
               FECHAR
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
+              className="px-4 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
             >
               SALVAR MUDANÇAS
             </button>

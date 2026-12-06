@@ -6,22 +6,23 @@ import {
   BookOpen,
   Video,
   Eye,
-  LayoutGrid,
-  CheckSquare,
+  Pencil,
+  UserX,
+  Trash2,
 } from 'lucide-react';
 
 export const STATUS_BADGE_MAP = {
   Ativo: {
-    wrapper: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30',
-    dot: 'bg-emerald-400',
+    wrapper: 'bg-[#10B981]/15 text-[#10B981] border-[#10B981]/30',
+    dot: 'bg-[#10B981]',
   },
   'Stand by': {
-    wrapper: 'bg-[#E8AC51]/15 text-[#E8AC51] border-[#E8AC51]/35',
-    dot: 'bg-[#E8AC51]',
+    wrapper: 'bg-[#F59E0B]/15 text-[#F59E0B] border-[#F59E0B]/30',
+    dot: 'bg-[#F59E0B]',
   },
   Inativo: {
-    wrapper: 'bg-red-500/15 text-red-400 border-red-500/30',
-    dot: 'bg-red-400',
+    wrapper: 'bg-[#EF4444]/15 text-[#EF4444] border-[#EF4444]/30',
+    dot: 'bg-[#EF4444]',
   },
 };
 
@@ -34,7 +35,7 @@ export function formatTitleCase(value) {
 }
 
 export function getTalentInitials(talent) {
-  const source = talent?.stageName || talent?.fullName || 'EV';
+  const source = talent?.stageName || talent?.fullName || 'PM';
   const parts = String(source).trim().split(/\s+/).filter(Boolean);
   if (parts.length >= 2) {
     return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
@@ -48,6 +49,9 @@ export default function TalentCard({
   onToggleSelect,
   onOpenOverview,
   onOpenCompoMake,
+  onEditTalent,
+  onMarkInactive,
+  onRequestDelete,
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -79,146 +83,151 @@ export default function TalentCard({
   return (
     <article
       onClick={() => onOpenOverview?.(talent, 'Info')}
-      className={`bg-[#1c1c1e] rounded-xl border transition-all duration-200 overflow-hidden flex min-h-[154px] cursor-pointer group relative ${
+      className={`bg-[#141417] rounded-xl border transition-all duration-200 overflow-hidden flex flex-col cursor-pointer group relative ${
         isSelected
-          ? 'border-[#E8AC51] ring-1 ring-[#E8AC51]/40 shadow-lg shadow-[#E8AC51]/5'
-          : 'border-white/10 hover:border-[#E8AC51]/40 hover:bg-[#222225]'
+          ? 'border-[#FAFAFA] ring-1 ring-[#FAFAFA]/30 shadow-lg'
+          : 'border-[#27272A] hover:border-zinc-500'
       }`}
     >
-      {/* Área de Retrato à Esquerda */}
-      <div className="w-[76px] sm:w-[82px] shrink-0 relative bg-[#161617] border-r border-white/10 overflow-hidden">
+      {/* Topo: Retrato Vertical 3:4 */}
+      <div className="relative w-full aspect-[3/4] bg-[#09090B] border-b border-[#27272A] overflow-hidden">
         <button
           type="button"
           onClick={(e) => {
             e.stopPropagation();
             onToggleSelect?.(talent.id);
           }}
-          aria-label={isSelected ? `Desmarcar ${displayName}` : `Selecionar ${displayName}`}
-          className={`absolute top-2 left-2 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+          aria-label={
+            isSelected ? `Desmarcar ${displayName}` : `Selecionar ${displayName}`
+          }
+          className={`absolute top-2.5 left-2.5 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
             isSelected
-              ? 'bg-[#E8AC51] border-[#E8AC51] text-[#161617]'
-              : 'bg-[#161617]/80 border-white/25 text-transparent hover:border-[#E8AC51]'
+              ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B]'
+              : 'bg-[#09090B]/75 border-white/25 text-transparent hover:border-[#FAFAFA]'
           }`}
         >
           <Check className="w-3.5 h-3.5 stroke-[2.75]" />
         </button>
 
+        <div
+          ref={menuRef}
+          className="absolute top-2.5 right-2.5 z-20"
+          onClick={(e) => e.stopPropagation()}
+        >
+          <button
+            type="button"
+            onClick={() => setMenuOpen((prev) => !prev)}
+            aria-label={`Ações para ${displayName}`}
+            className="p-1.5 rounded-lg bg-[#09090B]/75 hover:bg-[#141417] border border-white/15 text-[#F4F4F5] transition-colors cursor-pointer"
+          >
+            <MoreHorizontal className="w-4 h-4" />
+          </button>
+
+          {menuOpen && (
+            <div
+              onClick={(e) => e.stopPropagation()}
+              className="absolute right-0 top-9 z-30 w-48 bg-[#141417] border border-[#27272A] rounded-lg shadow-xl py-1.5 text-xs"
+            >
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onOpenOverview?.(talent, 'Info');
+                }}
+                className="w-full px-3 py-1.5 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
+              >
+                <Eye className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                <span>Ver ficha completa</span>
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onEditTalent?.(talent);
+                }}
+                className="w-full px-3 py-1.5 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
+              >
+                <Pencil className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                <span>Editar talento</span>
+              </button>
+              {(talent.status || 'Ativo') !== 'Inativo' && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onMarkInactive?.(talent);
+                  }}
+                  className="w-full px-3 py-1.5 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <UserX className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                  <span>Marcar como Inativo</span>
+                </button>
+              )}
+              <div className="my-1 border-t border-[#27272A]" />
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setMenuOpen(false);
+                  onRequestDelete?.(talent);
+                }}
+                className="w-full px-3 py-1.5 text-left text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Excluir talento</span>
+              </button>
+            </div>
+          )}
+        </div>
+
         {photoSrc ? (
           <img
             src={photoSrc}
             alt={displayName}
-            className="w-full h-full object-cover object-top"
+            className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-b from-[#242427] via-[#1b1b1d] to-[#141415] flex flex-col items-center justify-center p-2 text-center">
-            <div className="w-10 h-10 rounded-full border border-[#E8AC51]/45 bg-[#161617]/90 flex items-center justify-center shadow-inner">
-              <span className="font-serif text-xs font-semibold tracking-wide text-[#E8AC51]">
+          <div className="w-full h-full bg-gradient-to-b from-[#18181B] via-[#121215] to-[#09090B] flex flex-col items-center justify-center p-4 text-center">
+            <div className="w-16 h-16 rounded-full border border-[#27272A] bg-[#09090B]/90 flex items-center justify-center shadow-inner">
+              <span className="font-serif text-xl font-semibold tracking-wider text-[#F4F4F5]">
                 {initials}
               </span>
             </div>
-            <span className="mt-2 text-[9px] font-medium tracking-[0.2em] text-neutral-400 uppercase">
-              Évora
+            <span className="mt-3 text-[10px] font-medium tracking-[0.24em] text-[#A1A1AA] uppercase">
+              {talent.officeName || 'ÉVORA'}
             </span>
           </div>
         )}
       </div>
 
-      {/* Coluna de Informações à Direita */}
-      <div className="flex-1 min-w-0 p-2.5 sm:p-3 flex flex-col justify-between gap-2">
-        {/* Topo: Nome, Agência e Menu "..." */}
-        <div className="flex items-start justify-between gap-1.5">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-white truncate leading-snug group-hover:text-[#E8AC51] transition-colors">
+      {/* Base: Metadados do Comp Card */}
+      <div className="p-3.5 flex-1 flex flex-col justify-between gap-3">
+        <div className="space-y-2">
+          <div>
+            <h3 className="text-sm font-semibold text-[#F4F4F5] line-clamp-2 leading-snug">
               {displayName}
             </h3>
-            <p className="text-[10px] font-medium tracking-[0.12em] uppercase text-neutral-400 truncate mt-0.5">
+            <p className="text-[10px] font-medium tracking-[0.14em] uppercase text-[#A1A1AA] mt-0.5 truncate">
               {agencyLabel}
             </p>
           </div>
 
-          <div
-            ref={menuRef}
-            className="relative shrink-0"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <button
-              type="button"
-              onClick={() => setMenuOpen((prev) => !prev)}
-              aria-label={`Ações para ${displayName}`}
-              className="p-1 rounded-md text-neutral-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-            >
-              <MoreHorizontal className="w-4 h-4" />
-            </button>
-
-            {menuOpen && (
-              <div className="absolute right-0 top-6 z-30 w-36 bg-[#161617] border border-white/15 rounded-xl shadow-2xl py-1 text-[11px]">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenOverview?.(talent, 'Info');
-                  }}
-                  className="w-full px-2.5 py-1 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Eye className="w-3 h-3 shrink-0" />
-                  <span className="truncate">Abrir panorama</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenOverview?.(talent, 'Agenda');
-                  }}
-                  className="w-full px-2.5 py-1 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <Calendar className="w-3 h-3 shrink-0" />
-                  <span className="truncate">Ver agenda</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onOpenCompoMake?.(talent);
-                  }}
-                  className="w-full px-2.5 py-1 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <LayoutGrid className="w-3 h-3 shrink-0" />
-                  <span className="truncate">Abrir CompoMake</span>
-                </button>
-                <div className="my-1 border-t border-white/10" />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMenuOpen(false);
-                    onToggleSelect?.(talent.id);
-                  }}
-                  className="w-full px-2.5 py-1 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-1.5 cursor-pointer"
-                >
-                  <CheckSquare className="w-3 h-3 shrink-0" />
-                  <span className="truncate">{isSelected ? 'Desmarcar' : 'Selecionar'}</span>
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Status e Tags de Categoria */}
-        <div className="space-y-1.5 min-w-0">
-          <div>
+          <div className="flex flex-wrap items-center gap-1.5">
             <span
               className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${statusStyle.wrapper}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
               {talent.status || 'Ativo'}
             </span>
-          </div>
 
-          <div className="flex flex-wrap gap-1">
             {categories.slice(0, 3).map((cat) => (
               <span
                 key={cat}
-                className="px-1.5 py-0.5 rounded-md bg-white/5 border border-white/10 text-[10px] text-neutral-300"
+                className="px-2 py-0.5 rounded-md bg-[#27272A]/60 border border-[#27272A] text-[10px] text-[#F4F4F5]"
               >
                 {cat}
               </span>
@@ -227,14 +236,14 @@ export default function TalentCard({
         </div>
 
         {/* Links Rápidos Inferiores */}
-        <div className="pt-2 border-t border-white/10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1 min-w-0">
+        <div className="pt-2.5 border-t border-[#27272A] flex flex-wrap items-center justify-between gap-2">
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
               onOpenOverview?.(talent, 'Agenda');
             }}
-            className="text-[11px] font-medium text-neutral-400 hover:text-[#E8AC51] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors inline-flex items-center gap-1 cursor-pointer"
           >
             <Calendar className="w-3 h-3 shrink-0" />
             <span>Agenda</span>
@@ -245,7 +254,7 @@ export default function TalentCard({
               e.stopPropagation();
               onOpenOverview?.(talent, 'Book');
             }}
-            className="text-[11px] font-medium text-neutral-400 hover:text-[#E8AC51] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors inline-flex items-center gap-1 cursor-pointer"
           >
             <BookOpen className="w-3 h-3 shrink-0" />
             <span>Book</span>
@@ -256,7 +265,7 @@ export default function TalentCard({
               e.stopPropagation();
               onOpenOverview?.(talent, 'Video');
             }}
-            className="text-[11px] font-medium text-neutral-400 hover:text-[#E8AC51] transition-colors inline-flex items-center gap-1 cursor-pointer shrink-0"
+            className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors inline-flex items-center gap-1 cursor-pointer"
           >
             <Video className="w-3 h-3 shrink-0" />
             <span>Video</span>

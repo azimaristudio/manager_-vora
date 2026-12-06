@@ -35,8 +35,8 @@ export default function SubCategoriesConfig() {
   return (
     <div className="pt-2">
       {/* Título SubCategorias */}
-      <div className="pb-2.5 mb-8 border-b border-white/10">
-        <h2 className="text-[19px] font-normal text-neutral-400">
+      <div className="pb-2.5 mb-8 border-b border-[#27272A]">
+        <h2 className="text-[19px] font-normal text-[#A1A1AA]">
           SubCategorias
         </h2>
       </div>
@@ -44,11 +44,11 @@ export default function SubCategoriesConfig() {
       {/* Duas Colunas: Entradas: e Saídas : */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-8 mb-6 pl-10">
         <div>
-          <h3 className="text-[17px] font-normal text-neutral-400 mb-2">
+          <h3 className="text-[17px] font-normal text-[#A1A1AA] mb-2">
             Entradas:
           </h3>
           {incomeSubCategories.length > 0 && (
-            <div className="space-y-1.5 text-xs text-neutral-400">
+            <div className="space-y-1.5 text-xs text-[#A1A1AA]">
               {incomeSubCategories.map((sub) => (
                 <div key={sub.id} className="flex items-center gap-1.5">
                   <input type="checkbox" className="w-3.5 h-3.5" />
@@ -60,11 +60,11 @@ export default function SubCategoriesConfig() {
         </div>
 
         <div>
-          <h3 className="text-[17px] font-normal text-neutral-400 mb-2">
+          <h3 className="text-[17px] font-normal text-[#A1A1AA] mb-2">
             Saídas :
           </h3>
           {expenseSubCategories.length > 0 && (
-            <div className="space-y-1.5 text-xs text-neutral-400">
+            <div className="space-y-1.5 text-xs text-[#A1A1AA]">
               {expenseSubCategories.map((sub) => (
                 <div key={sub.id} className="flex items-center gap-1.5">
                   <input type="checkbox" className="w-3.5 h-3.5" />
@@ -77,33 +77,33 @@ export default function SubCategoriesConfig() {
       </div>
 
       {/* Barra de Ações: Seleção, EDITAR, + NOVO, EXCLUIR */}
-      <div className="border-t border-b border-white/10 py-3 my-4 flex flex-wrap items-center justify-center gap-5">
-        <div className="flex items-center gap-1 text-neutral-400 text-xs">
-          <CornerDownRight className="w-3.5 h-3.5 text-neutral-400 stroke-[1.8]" />
+      <div className="border-t border-b border-[#27272A] py-3 my-4 flex flex-wrap items-center justify-center gap-5">
+        <div className="flex items-center gap-1 text-[#A1A1AA] text-xs">
+          <CornerDownRight className="w-3.5 h-3.5 text-[#A1A1AA] stroke-[1.8]" />
           <span>Seleção</span>
         </div>
 
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[10px] text-[#E8AC51] hover:underline uppercase tracking-wide cursor-pointer"
+          className="inline-flex items-center gap-1 text-[10px] text-[#F4F4F5] hover:underline uppercase tracking-wide cursor-pointer"
         >
-          <Pencil className="w-3 h-3 fill-[#E8AC51] text-[#E8AC51]" />
+          <Pencil className="w-3 h-3 fill-[#F4F4F5] text-[#F4F4F5]" />
           <span>EDITAR</span>
         </button>
 
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[10px] text-[#E8AC51] hover:underline uppercase tracking-wide cursor-pointer"
+          className="inline-flex items-center gap-1 text-[10px] text-[#F4F4F5] hover:underline uppercase tracking-wide cursor-pointer"
         >
-          <CheckSquare className="w-3 h-3 fill-[#E8AC51] text-white" />
+          <CheckSquare className="w-3 h-3 fill-[#F4F4F5] text-white" />
           <span>NOVO</span>
         </button>
 
         <button
           type="button"
-          className="inline-flex items-center gap-1 text-[10px] text-[#E8AC51] hover:underline uppercase tracking-wide cursor-pointer"
+          className="inline-flex items-center gap-1 text-[10px] text-[#F4F4F5] hover:underline uppercase tracking-wide cursor-pointer"
         >
-          <Trash2 className="w-3 h-3 text-[#E8AC51]" />
+          <Trash2 className="w-3 h-3 text-[#F4F4F5]" />
           <span>EXCLUIR</span>
         </button>
       </div>
@@ -118,13 +118,13 @@ export default function SubCategoriesConfig() {
           value={newSubName}
           onChange={(e) => setNewSubName(e.target.value)}
           placeholder="Digite uma nova subcategoria"
-          className="w-60 h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+          className="w-60 h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
         />
 
         <select
           value={entryType}
           onChange={(e) => setEntryType(e.target.value)}
-          className="w-60 h-8 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-[10px] text-neutral-400 uppercase focus:outline-none focus:border-[#880E1B]"
+          className="w-60 h-8 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA] uppercase focus:outline-none focus:border-[#FAFAFA]/45"
         >
           <option value="ENTRADAS">ENTRADAS</option>
           <option value="SAÍDAS">SAÍDAS</option>
@@ -134,7 +134,7 @@ export default function SubCategoriesConfig() {
           <select
             value={parentCategory}
             onChange={(e) => setParentCategory(e.target.value)}
-            className="w-48 h-8 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-[10px] text-neutral-400 uppercase focus:outline-none focus:border-[#880E1B]"
+            className="w-48 h-8 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA] uppercase focus:outline-none focus:border-[#FAFAFA]/45"
           >
             <option value="TODAS AS CATEGORIAS">TODAS AS CATEGORIAS</option>
             <option value="Test Shooting">Test Shooting</option>
@@ -142,7 +142,7 @@ export default function SubCategoriesConfig() {
 
           <button
             type="submit"
-            className="px-3.5 h-8 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
+            className="px-3.5 h-8 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
           >
             SALVAR
           </button>

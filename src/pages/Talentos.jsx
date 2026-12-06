@@ -25,8 +25,14 @@ import FilterSidebar, { cloneFilters } from '../components/FilterSidebar';
 import TalentCard, { formatTitleCase } from '../components/talents/TalentCard';
 import TalentList from '../components/talents/TalentList';
 import TalentOverviewModal from '../components/talents/TalentOverviewModal';
+import ConfirmDeleteModal from '../components/talents/ConfirmDeleteModal';
 import { TalentCardSkeleton } from '../components/ui/Skeleton';
 import { INITIAL_NORMALIZED_FILTERS } from '../data/mockFilters';
+import {
+  deleteTalent,
+  deleteTalentsBatch,
+  updateTalentStatus,
+} from '../services/talentsService';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const PAGE_SIZE = 12;
@@ -218,10 +224,16 @@ function matchesFilterCategory(talent, category) {
         break;
       }
       case 'cities': {
-        if (comp.name === 'country' && !selectedValues.includes(String(attrs.country || '30'))) {
+        if (
+          comp.name === 'country' &&
+          !selectedValues.includes(String(attrs.country || '30'))
+        ) {
           return false;
         }
-        if (comp.name === 'state' && !selectedValues.includes(String(attrs.state || ''))) {
+        if (
+          comp.name === 'state' &&
+          !selectedValues.includes(String(attrs.state || ''))
+        ) {
           return false;
         }
         break;
@@ -245,6 +257,8 @@ function matchesFilterCategory(talent, category) {
 export default function Talentos({
   talents = [],
   onOpenAddTalent,
+  onTalentsDeleted,
+  onTalentStatusUpdated,
   isLoading: externalLoading,
   error: loadError,
 }) {
@@ -262,6 +276,9 @@ export default function Talentos({
     talent: null,
     tab: 'Info',
   });
+  const [deleteTargets, setDeleteTargets] = useState([]);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [toastMessage, setToastMessage] = useState(
     () => location.state?.toast || null
@@ -297,6 +314,17 @@ export default function Talentos({
   useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, activeLetter, filters, sortBy]);
+
+  useEffect(() => {
+    setOverviewState((prev) => {
+      if (!prev.talent?.id) return prev;
+      const latest = talents.find(
+        (t) => String(t.id) === String(prev.talent.id)
+      );
+      if (!latest) return { talent: null, tab: 'Info' };
+      return latest === prev.talent ? prev : { ...prev, talent: latest };
+    });
+  }, [talents]);
 
   const kpiStats = useMemo(() => {
     const now = new Date();
@@ -442,7 +470,9 @@ export default function Talentos({
             ...comp,
             options: comp.options.map((opt) => ({
               ...opt,
-              selected: statusValue ? String(opt.value) === String(statusValue) : false,
+              selected: statusValue
+                ? String(opt.value) === String(statusValue)
+                : false,
             })),
           })),
         };
@@ -458,13 +488,134 @@ export default function Talentos({
     }
   };
 
+  const requestDeleteSingle = (talent) => {
+    if (!talent?.id) return;
+    setDeleteError('');
+    setDeleteTargets([talent]);
+  };
+
+  const requestDeleteSelected = () => {
+    const selectedTalents = talents.filter((t) => selectedIds.includes(t.id));
+    setIsActionsOpen(false);
+    if (selectedTalents.length === 0) return;
+    setDeleteError('');
+    setDeleteTargets(selectedTalents);
+  };
+
+  const handleConfirmDelete = async () => {
+    const ids = deleteTargets.map((t) => t.id).filter(Boolean);
+    if (ids.length === 0) return;
+
+    setIsDeleting(true);
+    setDeleteError('');
+
+    try {
+      if (ids.length === 1) {
+        await deleteTalent(ids[0]);
+      } else {
+        await deleteTalentsBatch(ids);
+      }
+
+      const singleName = formatTitleCase(
+        deleteTargets[0]?.stageName || deleteTargets[0]?.fullName || 'Talento'
+      );
+
+      setDeleteTargets([]);
+      setSelectedIds((prev) => prev.filter((id) => !ids.includes(id)));
+
+      if (overviewState.talent && ids.includes(overviewState.talent.id)) {
+        setOverviewState({ talent: null, tab: 'Info' });
+      }
+
+      onTalentsDeleted?.(ids);
+
+      setToastMessage({
+        type: 'success',
+        title:
+          ids.length === 1
+            ? 'Talento excluído permanentemente'
+            : `${ids.length} talentos excluídos`,
+        subtitle:
+          ids.length === 1
+            ? `O cadastro de ${singleName} foi removido do banco de dados.`
+            : 'Os perfis selecionados foram removidos do banco de dados.',
+      });
+    } catch (err) {
+      console.error('Erro ao excluir talento(s):', err);
+      setDeleteError(
+        err?.message ||
+          'Não foi possível excluir do Firestore. Verifique suas permissões e tente novamente.'
+      );
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleMarkInactive = async (talent) => {
+    if (!talent?.id) return;
+    const displayName = formatTitleCase(
+      talent.stageName || talent.fullName || 'Talento'
+    );
+
+    try {
+      await updateTalentStatus(talent.id, 'Inativo');
+      onTalentStatusUpdated?.(talent.id, 'Inativo');
+
+      if (overviewState.talent?.id === talent.id) {
+        setOverviewState((prev) => ({
+          ...prev,
+          talent: prev.talent
+            ? {
+                ...prev.talent,
+                status: 'Inativo',
+                overview: {
+                  ...prev.talent.overview,
+                  info: {
+                    ...prev.talent.overview?.info,
+                    status: 'Inativo',
+                  },
+                },
+              }
+            : null,
+        }));
+      }
+
+      setToastMessage({
+        type: 'success',
+        title: 'Status atualizado',
+        subtitle: `${displayName} foi marcado como Inativo.`,
+      });
+    } catch (err) {
+      console.error('Erro ao atualizar status do talento:', err);
+      setToastMessage({
+        type: 'error',
+        title: 'Erro ao atualizar status',
+        subtitle:
+          err?.message || 'Não foi possível marcar o talento como Inativo.',
+      });
+    }
+  };
+
+  const handleEditTalent = (talent) => {
+    if (!talent?.id) return;
+    setOverviewState({ talent: null, tab: 'Info' });
+    navigate(`/talentos/editar/${talent.id}`);
+  };
+
   const handleExportCsv = () => {
     const targets =
       selectedIds.length > 0
         ? talents.filter((t) => selectedIds.includes(t.id))
         : filteredTalents;
     const rows = [
-      ['Codigo', 'Nome Artistico', 'Nome Completo', 'Status', 'Categorias', 'Unidade'],
+      [
+        'Codigo',
+        'Nome Artistico',
+        'Nome Completo',
+        'Status',
+        'Categorias',
+        'Unidade',
+      ],
       ...targets.map((t) => [
         t.code || '',
         formatTitleCase(t.stageName),
@@ -474,7 +625,9 @@ export default function Talentos({
         `${t.officeName || 'ÉVORA'} ${t.officeSubtitle || 'MODELS'}`,
       ]),
     ];
-    const csv = rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const csv = rows
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','))
+      .join('\n');
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -490,14 +643,24 @@ export default function Talentos({
   const endCount = Math.min(safePage * PAGE_SIZE, filteredTalents.length);
 
   return (
-    <div className="min-h-screen bg-[#161617] text-white">
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5]">
       {toastMessage && (
-        <div className="fixed top-20 right-6 z-50 max-w-md bg-[#1c1c1e] text-white px-4 py-3.5 rounded-xl shadow-2xl border border-white/10 border-l-4 border-l-[#E8AC51] flex items-start gap-3 animate-content-fade">
-          <CheckCircle2 className="w-5 h-5 text-[#E8AC51] shrink-0 mt-0.5" />
+        <div
+          className={`fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border border-[#27272A] border-l-4 ${
+            toastMessage.type === 'error'
+              ? 'border-l-[#EF4444]'
+              : 'border-l-[#10B981]'
+          } flex items-start gap-3 animate-content-fade`}
+        >
+          {toastMessage.type === 'error' ? (
+            <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
+          )}
           <div className="flex-1 text-xs">
-            <p className="font-semibold text-white">{toastMessage.title}</p>
+            <p className="font-semibold text-[#F4F4F5]">{toastMessage.title}</p>
             {toastMessage.subtitle && (
-              <p className="text-neutral-400 mt-0.5 leading-relaxed">
+              <p className="text-[#A1A1AA] mt-0.5 leading-relaxed">
                 {toastMessage.subtitle}
               </p>
             )}
@@ -505,7 +668,7 @@ export default function Talentos({
           <button
             type="button"
             onClick={() => setToastMessage(null)}
-            className="text-neutral-400 hover:text-white cursor-pointer"
+            className="text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
@@ -516,13 +679,13 @@ export default function Talentos({
         {/* 1. Header & KPI Strip */}
         <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-1 self-stretch min-h-[48px] bg-[#E8AC51] rounded-full shrink-0" />
+            <div className="w-1 self-stretch min-h-[48px] bg-[#FAFAFA] rounded-full shrink-0" />
             <div>
-              <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-white">
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
                 Talentos
               </h1>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-                Gestão de talentos da Évora Models
+              <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
+                Gestão de talentos da agência
               </p>
             </div>
           </div>
@@ -531,16 +694,16 @@ export default function Talentos({
             <button
               type="button"
               onClick={() => handleQuickStatusFilter(null)}
-              className="bg-[#1c1c1e] border border-white/10 hover:border-[#E8AC51]/45 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
                 <Users className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-lg font-bold text-white leading-none tabular-nums">
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
                   {kpiStats.total}
                 </div>
-                <div className="text-[11px] text-neutral-400 truncate mt-1">
+                <div className="text-[11px] text-[#A1A1AA] truncate mt-1">
                   Total de talentos
                 </div>
               </div>
@@ -549,16 +712,16 @@ export default function Talentos({
             <button
               type="button"
               onClick={() => handleQuickStatusFilter('1')}
-              className="bg-[#1c1c1e] border border-white/10 hover:border-[#E8AC51]/45 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#10B981] shrink-0">
                 <UserCheck className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-lg font-bold text-white leading-none tabular-nums">
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
                   {kpiStats.ativos}
                 </div>
-                <div className="text-[11px] text-neutral-400 truncate mt-1">
+                <div className="text-[11px] text-[#A1A1AA] truncate mt-1">
                   Ativos
                 </div>
               </div>
@@ -567,44 +730,44 @@ export default function Talentos({
             <button
               type="button"
               onClick={() => handleQuickStatusFilter('-1')}
-              className="bg-[#1c1c1e] border border-white/10 hover:border-[#E8AC51]/45 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
+              className="bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
             >
-              <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F59E0B] shrink-0">
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-lg font-bold text-white leading-none tabular-nums">
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
                   {kpiStats.standby}
                 </div>
-                <div className="text-[11px] text-neutral-400 truncate mt-1">
+                <div className="text-[11px] text-[#A1A1AA] truncate mt-1">
                   Stand by
                 </div>
               </div>
             </button>
 
-            <div className="bg-[#1c1c1e] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+            <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
                 <Sparkles className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-lg font-bold text-white leading-none tabular-nums">
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
                   {kpiStats.novosMes}
                 </div>
-                <div className="text-[11px] text-neutral-400 truncate mt-1">
+                <div className="text-[11px] text-[#A1A1AA] truncate mt-1">
                   Novos no mês
                 </div>
               </div>
             </div>
 
-            <div className="col-span-2 sm:col-span-1 bg-[#1c1c1e] border border-white/10 rounded-xl px-3.5 py-2.5 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+            <div className="col-span-2 sm:col-span-1 bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5] shrink-0">
                 <CheckSquare className="w-4 h-4" />
               </div>
               <div className="min-w-0">
-                <div className="text-lg font-bold text-[#E8AC51] leading-none tabular-nums">
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
                   {kpiStats.selecionados}
                 </div>
-                <div className="text-[11px] text-neutral-400 truncate mt-1">
+                <div className="text-[11px] text-[#A1A1AA] truncate mt-1">
                   Selecionados
                 </div>
               </div>
@@ -614,21 +777,21 @@ export default function Talentos({
 
         {/* 2. Busca + Ação Primária */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
-          <div className="flex-1 relative flex items-center bg-[#1c1c1e] border border-white/10 rounded-xl focus-within:border-[#E8AC51]/60 transition-colors">
-            <Search className="w-4 h-4 text-neutral-400 ml-3.5 shrink-0" />
+          <div className="flex-1 relative flex items-center bg-[#141417] border border-[#27272A] rounded-xl focus-within:border-[#FAFAFA]/45 transition-colors">
+            <Search className="w-4 h-4 text-[#A1A1AA] ml-3.5 shrink-0" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar talento por nome, apelido, código ou palavra-chave..."
-              className="w-full px-3 py-2.5 text-sm text-white placeholder:text-neutral-500 bg-transparent outline-none"
+              className="w-full px-3 py-2.5 text-sm text-[#F4F4F5] placeholder:text-[#A1A1AA] bg-transparent outline-none"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
                 aria-label="Limpar busca"
-                className="mr-3 p-1 text-neutral-400 hover:text-white cursor-pointer"
+                className="mr-3 p-1 text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -639,33 +802,33 @@ export default function Talentos({
             <button
               type="button"
               onClick={() => setIsMobileFiltersOpen(true)}
-              className="lg:hidden flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#1c1c1e] border border-white/10 hover:border-[#E8AC51]/50 rounded-xl text-sm font-medium text-[#E8AC51] transition-colors cursor-pointer"
+              className="lg:hidden flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 rounded-xl text-sm font-medium text-[#F4F4F5] transition-colors cursor-pointer"
             >
-              <SlidersHorizontal className="w-4 h-4" />
+              <SlidersHorizontal className="w-4 h-4 text-[#A1A1AA]" />
               <span>Filtros</span>
             </button>
 
             <button
               type="button"
               onClick={handleAddTalent}
-              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#E8AC51] hover:bg-[#d99b3f] text-[#161617] text-sm font-semibold shadow-md transition-colors cursor-pointer whitespace-nowrap"
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-sm font-medium shadow-md transition-colors cursor-pointer whitespace-nowrap"
             >
-              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <Plus className="w-4 h-4 stroke-[2.25]" />
               <span>Adicionar talento</span>
             </button>
           </div>
         </div>
 
-        {/* 3. Barra de Visualização (Cartões / Lista) & Filtro Alfabético */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-xl px-3 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="bg-[#161617] p-1 rounded-lg border border-white/10 inline-flex items-center gap-1 self-start">
+        {/* 3. Barra de Visualização & Filtro Alfabético */}
+        <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3 py-2.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="bg-[#09090B] p-1 rounded-lg border border-[#27272A] inline-flex items-center gap-1 self-start">
             <button
               type="button"
               onClick={() => setViewMode('CARDS')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === 'CARDS'
-                  ? 'bg-[#880E1B] text-white'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-[#27272A] text-white'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               <LayoutGrid className="w-3.5 h-3.5" />
@@ -676,8 +839,8 @@ export default function Talentos({
               onClick={() => setViewMode('LIST')}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${
                 viewMode === 'LIST'
-                  ? 'bg-[#880E1B] text-white'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-[#27272A] text-white'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
               }`}
             >
               <List className="w-3.5 h-3.5" />
@@ -689,10 +852,10 @@ export default function Talentos({
             <button
               type="button"
               onClick={() => setActiveLetter('ALL')}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-colors cursor-pointer shrink-0 ${
+              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors cursor-pointer shrink-0 ${
                 activeLetter === 'ALL'
-                  ? 'bg-[#E8AC51] text-[#161617]'
-                  : 'bg-[#E8AC51]/15 text-[#E8AC51] border border-[#E8AC51]/35 hover:bg-[#E8AC51]/25'
+                  ? 'bg-[#27272A] text-white border border-zinc-600'
+                  : 'bg-transparent text-[#A1A1AA] border border-[#27272A] hover:text-[#F4F4F5] hover:bg-[#27272A]/60'
               }`}
             >
               Todos
@@ -702,8 +865,8 @@ export default function Talentos({
               onClick={() => setActiveLetter('#')}
               className={`w-7 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
                 activeLetter === '#'
-                  ? 'bg-[#880E1B] text-white font-semibold'
-                  : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                  ? 'bg-[#27272A] text-white font-semibold'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/5'
               }`}
             >
               #
@@ -715,8 +878,8 @@ export default function Talentos({
                 onClick={() => setActiveLetter(letter)}
                 className={`w-7 h-7 rounded-md text-xs font-medium transition-colors cursor-pointer shrink-0 flex items-center justify-center ${
                   activeLetter === letter
-                    ? 'bg-[#880E1B] text-white font-semibold'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[#27272A] text-white font-semibold'
+                    : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/5'
                 }`}
               >
                 {letter}
@@ -728,18 +891,18 @@ export default function Talentos({
         {/* 4. Barra de Seleção em Massa & Ordenação */}
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs text-neutral-200 cursor-pointer select-none">
+            <label className="inline-flex items-center gap-2 text-xs text-[#F4F4F5] cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAll}
-                className="w-4 h-4 rounded-xs accent-[#880E1B] cursor-pointer"
+                className="w-4 h-4 rounded-xs accent-[#FAFAFA] cursor-pointer"
               />
               <span>Selecionar tudo</span>
             </label>
 
-            <span className="text-xs text-neutral-400 tabular-nums">
-              <strong className="text-[#E8AC51] font-semibold">
+            <span className="text-xs text-[#A1A1AA] tabular-nums">
+              <strong className="text-[#F4F4F5] font-semibold">
                 {selectedIds.length}
               </strong>{' '}
               {selectedIds.length === 1 ? 'selecionado' : 'selecionados'}
@@ -749,23 +912,23 @@ export default function Talentos({
               <button
                 type="button"
                 onClick={() => setIsActionsOpen((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#E8AC51]/60 text-[#E8AC51] hover:bg-[#E8AC51]/10 text-xs font-medium transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
               >
                 <span>Ações</span>
-                <ChevronDown className="w-3.5 h-3.5" />
+                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA]" />
               </button>
 
               {isActionsOpen && (
-                <div className="absolute left-0 top-9 z-30 w-56 bg-[#1c1c1e] border border-white/15 rounded-xl shadow-2xl py-1.5 text-xs">
+                <div className="absolute left-0 top-9 z-30 w-56 bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 text-xs">
                   <button
                     type="button"
                     onClick={() => {
                       setIsActionsOpen(false);
                       navigate('/pacotes/novo');
                     }}
-                    className="w-full px-3.5 py-2 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-2 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
                   >
-                    <Package className="w-3.5 h-3.5" />
+                    <Package className="w-3.5 h-3.5 text-[#A1A1AA]" />
                     <span>Criar pacote com seleção</span>
                   </button>
                   <button
@@ -774,31 +937,39 @@ export default function Talentos({
                       setIsActionsOpen(false);
                       navigate('/compomake');
                     }}
-                    className="w-full px-3.5 py-2 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-2 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <LayoutGrid className="w-3.5 h-3.5 text-[#A1A1AA]" />
                     <span>Abrir no CompoMake</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleExportCsv}
-                    className="w-full px-3.5 py-2 text-left text-neutral-200 hover:bg-white/5 hover:text-[#E8AC51] flex items-center gap-2 cursor-pointer"
+                    className="w-full px-3.5 py-2 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
                   >
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-3.5 h-3.5 text-[#A1A1AA]" />
                     <span>Exportar CSV</span>
                   </button>
                   {selectedIds.length > 0 && (
                     <>
-                      <div className="my-1 border-t border-white/10" />
+                      <div className="my-1 border-t border-[#27272A]" />
+                      <button
+                        type="button"
+                        onClick={requestDeleteSelected}
+                        className="w-full px-3.5 py-2 text-left text-red-400 hover:bg-red-500/10 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>Excluir selecionados ({selectedIds.length})</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
                           setSelectedIds([]);
                           setIsActionsOpen(false);
                         }}
-                        className="w-full px-3.5 py-2 text-left text-red-400 hover:bg-white/5 flex items-center gap-2 cursor-pointer"
+                        className="w-full px-3.5 py-2 text-left text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <X className="w-3.5 h-3.5 shrink-0" />
                         <span>Limpar seleção</span>
                       </button>
                     </>
@@ -811,7 +982,7 @@ export default function Talentos({
           <div className="flex items-center gap-2">
             <label
               htmlFor="talentos-sort"
-              className="text-xs text-neutral-400 whitespace-nowrap"
+              className="text-xs text-[#A1A1AA] whitespace-nowrap"
             >
               Ordenar por:
             </label>
@@ -819,7 +990,7 @@ export default function Talentos({
               id="talentos-sort"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value)}
-              className="bg-[#1c1c1e] border border-white/10 rounded-lg px-3 py-1.5 text-xs text-white focus:border-[#E8AC51]/60 outline-none cursor-pointer"
+              className="bg-[#141417] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-[#F4F4F5] focus:border-[#FAFAFA]/45 outline-none cursor-pointer"
             >
               <option value="updated_desc">Última atualização</option>
               <option value="name_asc">Nome (A–Z)</option>
@@ -830,7 +1001,7 @@ export default function Talentos({
           </div>
         </div>
 
-        {/* 5. Área Principal: Filtros (Esquerda) + Grid/Lista (Direita) */}
+        {/* 5. Área Principal: Filtros + Grid/Lista */}
         <div className="flex flex-col lg:flex-row items-start gap-5">
           {/* Sidebar Desktop */}
           <div className="hidden lg:block w-[260px] shrink-0 sticky top-4">
@@ -850,7 +1021,7 @@ export default function Talentos({
             >
               <div
                 onClick={(e) => e.stopPropagation()}
-                className="w-[300px] max-w-[88vw] h-full bg-[#161617] p-3 overflow-y-auto border-r border-white/10"
+                className="w-[300px] max-w-[88vw] h-full bg-[#09090B] p-3 overflow-y-auto border-r border-[#27272A]"
               >
                 <FilterSidebar
                   filters={filters}
@@ -866,8 +1037,8 @@ export default function Talentos({
           {/* Conteúdo de Talentos */}
           <div className="flex-1 min-w-0 w-full space-y-5">
             {loadError && (
-              <div className="bg-[#1c1c1e] border border-red-500/40 rounded-xl px-4 py-3 flex items-center gap-3 text-xs text-red-300">
-                <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
+              <div className="bg-[#141417] border border-[#EF4444]/40 rounded-xl px-4 py-3 flex items-center gap-3 text-xs text-[#EF4444]">
+                <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>
                   Não foi possível carregar os talentos do Firestore.{' '}
                   {loadError?.message || ''}
@@ -877,7 +1048,7 @@ export default function Talentos({
 
             {isLoading ? (
               viewMode === 'CARDS' ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
                   {Array.from({ length: 8 }).map((_, idx) => (
                     <TalentCardSkeleton key={idx} />
                   ))}
@@ -890,15 +1061,15 @@ export default function Talentos({
                 />
               )
             ) : talents.length === 0 ? (
-              <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-12 text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-[#E8AC51]/10 border border-[#E8AC51]/30 flex items-center justify-center mx-auto text-[#E8AC51]">
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-12 text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
                   <Users className="w-6 h-6" />
                 </div>
                 <div className="space-y-1.5">
-                  <h3 className="font-serif text-lg font-semibold text-white">
+                  <h3 className="font-serif text-xl font-semibold text-[#F4F4F5]">
                     Nenhum talento cadastrado ainda
                   </h3>
-                  <p className="text-xs text-neutral-400 max-w-md mx-auto leading-relaxed">
+                  <p className="text-xs text-[#A1A1AA] max-w-md mx-auto leading-relaxed">
                     Sua base no Firestore está vazia. Adicione o primeiro talento
                     com fotos, medidas e informações para começar.
                   </p>
@@ -906,22 +1077,22 @@ export default function Talentos({
                 <button
                   type="button"
                   onClick={handleAddTalent}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E8AC51] hover:bg-[#d99b3f] text-[#161617] text-xs font-bold uppercase tracking-wider shadow-md transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium shadow-md transition-colors cursor-pointer"
                 >
-                  <Plus className="w-4 h-4 stroke-[2.5]" />
+                  <Plus className="w-4 h-4 stroke-[2.25]" />
                   <span>Adicionar talento</span>
                 </button>
               </div>
             ) : filteredTalents.length === 0 ? (
-              <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-10 text-center space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center mx-auto text-[#E8AC51]">
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-10 text-center space-y-3">
+                <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#A1A1AA]">
                   <Users className="w-5 h-5" />
                 </div>
                 <div className="space-y-1">
-                  <h3 className="text-base font-semibold text-white">
+                  <h3 className="text-base font-semibold text-[#F4F4F5]">
                     Nenhum talento encontrado
                   </h3>
-                  <p className="text-xs text-neutral-400 max-w-md mx-auto">
+                  <p className="text-xs text-[#A1A1AA] max-w-md mx-auto">
                     Ajuste os filtros aplicados, a letra selecionada ou o termo de
                     busca para visualizar o elenco cadastrado.
                   </p>
@@ -929,13 +1100,13 @@ export default function Talentos({
                 <button
                   type="button"
                   onClick={handleResetAllFilters}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#880E1B] hover:bg-[#a31121] text-white text-xs font-semibold transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-[#F4F4F5] text-xs font-medium transition-colors cursor-pointer"
                 >
                   Limpar filtros
                 </button>
               </div>
             ) : viewMode === 'CARDS' ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-4 animate-content-fade">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 animate-content-fade">
                 {paginatedTalents.map((talent) => (
                   <TalentCard
                     key={talent.id}
@@ -946,6 +1117,9 @@ export default function Talentos({
                       setOverviewState({ talent: t, tab })
                     }
                     onOpenCompoMake={() => navigate('/compomake')}
+                    onEditTalent={handleEditTalent}
+                    onMarkInactive={handleMarkInactive}
+                    onRequestDelete={requestDeleteSingle}
                   />
                 ))}
               </div>
@@ -960,18 +1134,21 @@ export default function Talentos({
                   setOverviewState({ talent: t, tab })
                 }
                 onOpenCompoMake={() => navigate('/compomake')}
+                onEditTalent={handleEditTalent}
+                onMarkInactive={handleMarkInactive}
+                onRequestDelete={requestDeleteSingle}
               />
             )}
 
             {/* 6. Rodapé de Paginação */}
-            <footer className="bg-[#1c1c1e] border border-white/10 rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
-              <p className="text-xs text-neutral-400 tabular-nums">
+            <footer className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3">
+              <p className="text-xs text-[#A1A1AA] tabular-nums">
                 Exibindo{' '}
-                <span className="text-white font-semibold">
+                <span className="text-[#F4F4F5] font-semibold">
                   {startCount} - {endCount}
                 </span>{' '}
                 de{' '}
-                <span className="text-white font-semibold">
+                <span className="text-[#F4F4F5] font-semibold">
                   {filteredTalents.length}
                 </span>{' '}
                 {filteredTalents.length === 1 ? 'talento' : 'talentos'}
@@ -983,7 +1160,7 @@ export default function Talentos({
                   disabled={safePage <= 1}
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   aria-label="Página anterior"
-                  className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E8AC51]/40 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -998,8 +1175,8 @@ export default function Talentos({
                       onClick={() => setCurrentPage(pageNumber)}
                       className={`w-8 h-8 rounded-lg text-xs font-semibold border transition-colors cursor-pointer tabular-nums ${
                         isActive
-                          ? 'bg-[#880E1B] border-[#880E1B] text-white'
-                          : 'bg-[#161617] border-white/10 text-neutral-400 hover:text-white hover:border-[#E8AC51]/40'
+                          ? 'bg-[#27272A] border-[#27272A] text-white'
+                          : 'bg-[#09090B] border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500'
                       }`}
                     >
                       {pageNumber}
@@ -1014,7 +1191,7 @@ export default function Talentos({
                     setCurrentPage((p) => Math.min(totalPages, p + 1))
                   }
                   aria-label="Próxima página"
-                  className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 text-neutral-400 hover:text-white hover:border-[#E8AC51]/40 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                  className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -1024,12 +1201,29 @@ export default function Talentos({
         </div>
       </div>
 
-      {/* Painel Panorama do Talento (10 Seções) */}
+      {/* Painel Panorama do Talento */}
       <TalentOverviewModal
         talent={overviewState.talent}
         initialTab={overviewState.tab}
         onClose={() => setOverviewState({ talent: null, tab: 'Info' })}
         onOpenCompoMake={() => navigate('/compomake')}
+        onEditTalent={handleEditTalent}
+        onRequestDelete={requestDeleteSingle}
+      />
+
+      {/* Modal de Confirmação de Exclusão */}
+      <ConfirmDeleteModal
+        isOpen={deleteTargets.length > 0}
+        targets={deleteTargets}
+        isDeleting={isDeleting}
+        error={deleteError}
+        onCancel={() => {
+          if (!isDeleting) {
+            setDeleteTargets([]);
+            setDeleteError('');
+          }
+        }}
+        onConfirm={handleConfirmDelete}
       />
     </div>
   );

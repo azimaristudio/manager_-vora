@@ -107,18 +107,18 @@ export default function CreatePackage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#161617] text-white flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-[#09090B] text-white flex flex-col font-sans select-none">
       {/* Cabeçalho Superior Responsivo */}
       <Header />
 
       {/* Container Principal (Imagem 47) */}
       <main className="flex-1 max-w-[1400px] w-full mx-auto p-4 md:px-6 md:pt-8 md:pb-6 flex flex-col">
-        <div className="flex-1 bg-[#1c1c1e] rounded-xs shadow-xs border border-white/10 p-4 sm:p-6 md:px-10 md:py-6 flex flex-col justify-between relative">
+        <div className="flex-1 bg-[#141417] rounded-xs shadow-xs border border-[#27272A] p-4 sm:p-6 md:px-10 md:py-6 flex flex-col justify-between relative">
           <div>
             {/* Topo: Títulos Centrais 'PACOTES' e 'CRIAR/EDITAR' + Botão Vermelho 'CANCELAR' */}
             <div className="relative flex items-center justify-center pt-2 pb-4">
               <div className="text-center">
-                <p className="text-xs tracking-wider uppercase text-neutral-400 font-normal leading-tight">
+                <p className="text-xs tracking-wider uppercase text-[#A1A1AA] font-normal leading-tight">
                   PACOTES
                 </p>
                 <h1 className="text-sm tracking-wide uppercase text-white font-semibold leading-tight mt-0.5">
@@ -146,7 +146,7 @@ export default function CreatePackage() {
                   type="text"
                   value={packageName}
                   onChange={(e) => setPackageName(e.target.value)}
-                  className="w-full h-8 px-3 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-white focus:outline-none focus:border-[#880E1B]"
+                  className="w-full h-8 px-3 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
 
@@ -159,7 +159,7 @@ export default function CreatePackage() {
                   <button
                     type="button"
                     onClick={handleAddMockDate}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-medium rounded-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-medium rounded-xs transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3 stroke-[2.8]" />
                     <span>Adicionar</span>
@@ -167,7 +167,7 @@ export default function CreatePackage() {
                   {addedDates.map((d, idx) => (
                     <span
                       key={idx}
-                      className="px-2 py-0.5 bg-[#161617] border border-white/10 rounded-xs text-[10px] text-neutral-400"
+                      className="px-2 py-0.5 bg-[#09090B] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA]"
                     >
                       {d}
                     </span>
@@ -184,7 +184,7 @@ export default function CreatePackage() {
                   <button
                     type="button"
                     onClick={handleAddMockProduct}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-medium rounded-xs transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-medium rounded-xs transition-colors cursor-pointer"
                   >
                     <Plus className="w-3 h-3 stroke-[2.8]" />
                     <span>Adicionar produtos</span>
@@ -192,7 +192,7 @@ export default function CreatePackage() {
                   {addedProducts.map((p, idx) => (
                     <span
                       key={idx}
-                      className="px-2 py-0.5 bg-[#161617] border border-white/10 rounded-xs text-[10px] text-neutral-400"
+                      className="px-2 py-0.5 bg-[#09090B] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA]"
                     >
                       {p}
                     </span>
@@ -202,24 +202,24 @@ export default function CreatePackage() {
 
               {/* Opções de Apresentação (Duas Checkboxes) */}
               <div className="space-y-1.5 pt-1">
-                <label className="flex items-center gap-2 text-[11px] text-neutral-400 cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-[#A1A1AA] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showTalentIdInsteadOfName}
                     onChange={(e) =>
                       setShowTalentIdInsteadOfName(e.target.checked)
                     }
-                    className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51]"
+                    className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
                   />
                   <span>Mostrar o ID do talento em vez do nome</span>
                 </label>
 
-                <label className="flex items-center gap-2 text-[11px] text-neutral-400 cursor-pointer">
+                <label className="flex items-center gap-2 text-[11px] text-[#A1A1AA] cursor-pointer">
                   <input
                     type="checkbox"
                     checked={showCompositeAsCover}
                     onChange={(e) => setShowCompositeAsCover(e.target.checked)}
-                    className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51]"
+                    className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
                   />
                   <span>Mostrar composite como foto de capa</span>
                 </label>
@@ -235,12 +235,12 @@ export default function CreatePackage() {
                     type="text"
                     value={talentQuery}
                     onChange={(e) => setTalentQuery(e.target.value)}
-                    className="flex-1 h-8 px-3 bg-[#1c1c1e] border border-r-0 border-white/10 rounded-l-xs text-xs text-white focus:outline-none focus:border-[#880E1B]"
+                    className="flex-1 h-8 px-3 bg-[#141417] border border-r-0 border-[#27272A] rounded-l-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
                   />
                   <button
                     type="button"
                     title="Pesquisar Talento"
-                    className="w-8 h-8 bg-[#E8AC51] hover:bg-[#d99b3f] text-white rounded-r-xs flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                    className="w-8 h-8 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-r-xs flex items-center justify-center transition-colors cursor-pointer shrink-0"
                   >
                     <Search className="w-3.5 h-3.5 stroke-[2.5]" />
                   </button>
@@ -256,7 +256,7 @@ export default function CreatePackage() {
                   <select
                     value={sortBy}
                     onChange={(e) => setSortBy(e.target.value)}
-                    className="w-full h-8 px-3 pr-8 bg-[#1c1c1e] text-white text-xs rounded-xs appearance-none outline-none cursor-pointer"
+                    className="w-full h-8 px-3 pr-8 bg-[#141417] text-white text-xs rounded-xs appearance-none outline-none cursor-pointer"
                   >
                     <option value="Padrão">Padrão</option>
                     <option value="Nome (A-Z)">Nome (A-Z)</option>
@@ -273,7 +273,7 @@ export default function CreatePackage() {
               <button
                 type="button"
                 onClick={() => setShowDetails((prev) => !prev)}
-                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#1c1c1e] hover:bg-[#161617] text-white text-[11px] uppercase rounded-xs transition-colors cursor-pointer"
+                className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#141417] hover:bg-[#09090B] text-white text-[11px] uppercase rounded-xs transition-colors cursor-pointer"
               >
                 <span>MOSTRAR DETALHES</span>
                 {showDetails ? (
@@ -295,7 +295,7 @@ export default function CreatePackage() {
                   <select
                     value={pageSize}
                     onChange={(e) => setPageSize(e.target.value)}
-                    className="h-7 pl-2.5 pr-6 bg-[#1c1c1e] text-white text-[11px] rounded-xs appearance-none outline-none cursor-pointer"
+                    className="h-7 pl-2.5 pr-6 bg-[#141417] text-white text-[11px] rounded-xs appearance-none outline-none cursor-pointer"
                   >
                     <option value="10">10</option>
                     <option value="30">30</option>
@@ -304,7 +304,7 @@ export default function CreatePackage() {
                   <ChevronDown className="w-3 h-3 text-white absolute right-1.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
 
-                <div className="flex items-center gap-1.5 text-neutral-400">
+                <div className="flex items-center gap-1.5 text-[#A1A1AA]">
                   <span>
                     <strong className="text-white">1</strong> - 1
                   </span>
@@ -314,7 +314,7 @@ export default function CreatePackage() {
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-neutral-400">|</span>
+                  <span className="text-[#A1A1AA]">|</span>
                   <button
                     type="button"
                     className="p-0.5 hover:text-white cursor-pointer"
@@ -343,18 +343,18 @@ export default function CreatePackage() {
                     <span
                       className={`w-7 h-3.5 rounded-full border flex items-center px-0.5 transition-colors ${
                         checkConflictDates
-                          ? 'bg-[#E8AC51] border-[#E8AC51] justify-end text-white'
-                          : 'bg-[#1c1c1e] border-white/10 justify-between text-white'
+                          ? 'bg-[#27272A] border-[#27272A] justify-end text-white'
+                          : 'bg-[#141417] border-[#27272A] justify-between text-white'
                       }`}
                     >
                       {!checkConflictDates && (
                         <>
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#1c1c1e]" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#141417]" />
                           <X className="w-2.5 h-2.5 stroke-[3]" />
                         </>
                       )}
                       {checkConflictDates && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#1c1c1e]" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#141417]" />
                       )}
                     </span>
                     <span className="uppercase font-medium">DATAS</span>
@@ -370,18 +370,18 @@ export default function CreatePackage() {
                     <span
                       className={`w-7 h-3.5 rounded-full border flex items-center px-0.5 transition-colors ${
                         checkConflictProducts
-                          ? 'bg-[#E8AC51] border-[#E8AC51] justify-end text-white'
-                          : 'bg-[#1c1c1e] border-white/10 justify-between text-white'
+                          ? 'bg-[#27272A] border-[#27272A] justify-end text-white'
+                          : 'bg-[#141417] border-[#27272A] justify-between text-white'
                       }`}
                     >
                       {!checkConflictProducts && (
                         <>
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#1c1c1e]" />
+                          <span className="w-2.5 h-2.5 rounded-full bg-[#141417]" />
                           <X className="w-2.5 h-2.5 stroke-[3]" />
                         </>
                       )}
                       {checkConflictProducts && (
-                        <span className="w-2.5 h-2.5 rounded-full bg-[#1c1c1e]" />
+                        <span className="w-2.5 h-2.5 rounded-full bg-[#141417]" />
                       )}
                     </span>
                     <span className="uppercase font-medium">PRODUTOS</span>
@@ -396,7 +396,7 @@ export default function CreatePackage() {
                   SELECIONAR TUDO:
                 </p>
 
-                <div className="bg-[#1c1c1e] rounded-xs px-4 py-3 flex flex-wrap items-start justify-center gap-3">
+                <div className="bg-[#141417] rounded-xs px-4 py-3 flex flex-wrap items-start justify-center gap-3">
                   {MEDIA_SELECTION_BLOCKS.map(
                     ({ key, label, Icon, hasAlbumSelect }) => {
                       const isSelected = Boolean(selectedBlocks[key]);
@@ -405,7 +405,7 @@ export default function CreatePackage() {
                           key={key}
                           className="flex flex-col items-center w-14"
                         >
-                          <span className="text-[8px] font-semibold uppercase text-neutral-400 mb-1 tracking-tight">
+                          <span className="text-[8px] font-semibold uppercase text-[#A1A1AA] mb-1 tracking-tight">
                             {label}
                           </span>
 
@@ -415,8 +415,8 @@ export default function CreatePackage() {
                             onClick={() => handleToggleBlock(key)}
                             className={`relative w-10 h-10 rounded-xs border flex items-center justify-center transition-colors cursor-pointer ${
                               isSelected
-                                ? 'bg-[#880E1B] border-[#880E1B] text-white'
-                                : 'bg-[#1c1c1e] border-white/10 text-neutral-400 hover:border-white/20'
+                                ? 'bg-[#27272A] border-[#27272A] text-white'
+                                : 'bg-[#141417] border-[#27272A] text-[#A1A1AA] hover:border-white/20'
                             }`}
                           >
                             <Icon className="w-5 h-5 stroke-[1.8]" />
@@ -425,8 +425,8 @@ export default function CreatePackage() {
                             <span
                               className={`absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full border flex items-center justify-center ${
                                 isSelected
-                                  ? 'bg-[#1c1c1e] border-white/10 text-white'
-                                  : 'bg-[#1c1c1e] border-white/10 text-transparent'
+                                  ? 'bg-[#141417] border-[#27272A] text-white'
+                                  : 'bg-[#141417] border-[#27272A] text-transparent'
                               }`}
                             >
                               <Check className="w-2.5 h-2.5 stroke-[3]" />
@@ -435,9 +435,9 @@ export default function CreatePackage() {
 
                           {/* Select pequeno 'ALBUM v' abaixo dos 4 primeiros blocos */}
                           {hasAlbumSelect && (
-                            <div className="mt-1 w-12 border border-white/10 rounded-[2px] px-1 py-0.5 flex items-center justify-between text-[7px] font-semibold uppercase text-neutral-400 bg-[#1c1c1e]">
+                            <div className="mt-1 w-12 border border-[#27272A] rounded-[2px] px-1 py-0.5 flex items-center justify-between text-[7px] font-semibold uppercase text-[#A1A1AA] bg-[#141417]">
                               <span>ALBUM</span>
-                              <ChevronDown className="w-2 h-2 text-neutral-400" />
+                              <ChevronDown className="w-2 h-2 text-[#A1A1AA]" />
                             </div>
                           )}
                         </div>
@@ -454,14 +454,14 @@ export default function CreatePackage() {
             <button
               type="button"
               onClick={() => navigate('/pacotes')}
-              className="w-36 py-2.5 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[11px] font-semibold uppercase tracking-wide rounded-xs transition-colors cursor-pointer"
+              className="w-36 py-2.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold uppercase tracking-wide rounded-xs transition-colors cursor-pointer"
             >
               SALVAR
             </button>
             <button
               type="button"
               onClick={() => navigate('/pacotes')}
-              className="w-44 py-2.5 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[11px] font-semibold uppercase tracking-wide rounded-xs transition-colors cursor-pointer"
+              className="w-44 py-2.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold uppercase tracking-wide rounded-xs transition-colors cursor-pointer"
             >
               SALVAR E ENVIAR
             </button>

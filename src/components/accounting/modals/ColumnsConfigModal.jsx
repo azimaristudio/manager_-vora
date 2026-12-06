@@ -47,11 +47,11 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
       onClick={onClose}
     >
       <div
-        className="bg-[#1c1c1e] w-full max-w-[650px] rounded-xs shadow-2xl border border-white/10 overflow-hidden my-auto"
+        className="bg-[#141417] w-full max-w-[650px] rounded-xs shadow-2xl border border-[#27272A] overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabeçalho (Imagem 58) */}
-        <div className="relative flex items-center justify-center px-6 py-4 border-b border-white/10">
+        <div className="relative flex items-center justify-center px-6 py-4 border-b border-[#27272A]">
           <h2 className="text-[14px] text-white font-bold">
             {titleLabel || 'Colunas de Entradas'}
           </h2>
@@ -59,7 +59,7 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
             type="button"
             onClick={onClose}
             title="Fechar"
-            className="absolute right-4 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-white p-1 transition-colors cursor-pointer"
+            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#A1A1AA] hover:text-white p-1 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -86,7 +86,7 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
                     type="checkbox"
                     checked={cols[item.key]}
                     onChange={() => toggleCol(item.key)}
-                    className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51]"
+                    className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
                   />
                   <span>{item.label}</span>
                 </label>
@@ -111,7 +111,7 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
                     type="checkbox"
                     checked={cols[item.key]}
                     onChange={() => toggleCol(item.key)}
-                    className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51]"
+                    className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
                   />
                   <span>{item.label}</span>
                 </label>
@@ -135,7 +135,7 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
                     type="checkbox"
                     checked={cols[item.key]}
                     onChange={() => toggleCol(item.key)}
-                    className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51]"
+                    className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
                   />
                   <span>{item.label}</span>
                 </label>
@@ -144,17 +144,17 @@ export default function ColumnsConfigModal({ isOpen, onClose, titleLabel }) {
           </div>
 
           {/* Rodapé: FECHAR e SALVAR */}
-          <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-2 bg-[#1c1c1e]">
+          <div className="px-6 py-4 border-t border-[#27272A] flex items-center justify-end gap-2 bg-[#141417]">
             <button
               type="button"
               onClick={onClose}
-              className="px-3.5 py-2 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 rounded-xs text-[10px] text-neutral-400 uppercase font-medium cursor-pointer"
+              className="px-3.5 py-2 bg-[#141417] hover:bg-[#141417] border border-[#27272A] rounded-xs text-[10px] text-[#A1A1AA] uppercase font-medium cursor-pointer"
             >
               FECHAR
             </button>
             <button
               type="submit"
-              className="px-4 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
+              className="px-4 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
             >
               SALVAR
             </button>

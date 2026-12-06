@@ -37,10 +37,10 @@ export default function EmailList({
     <div className="space-y-4 select-none">
       {/* Banner Azul Claro "Synchro" (Exibido em Inbox e Unread - Imagens 20 e 21) */}
       {showSyncAlert && (
-        <div className="relative bg-[#E8AC51] border border-[#880E1B] text-white rounded-xs px-5 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
+        <div className="relative bg-[#27272A] border border-[#27272A] text-white rounded-xs px-5 py-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 shadow-2xs">
           {/* Lado Esquerdo: Ícone de Sincronização + "Synchro" */}
           <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-[#1c1c1e] text-[#E8AC51] flex items-center justify-center shrink-0">
+            <div className="w-7 h-7 rounded-full bg-[#141417] text-[#F4F4F5] flex items-center justify-center shrink-0">
               <RefreshCw className="w-4 h-4 stroke-[2.5]" />
             </div>
             <span className="text-xl font-light tracking-wide">Synchro</span>
@@ -53,7 +53,7 @@ export default function EmailList({
               <button
                 type="button"
                 onClick={onOpenSyncModal}
-                className="underline font-medium hover:text-[#E8AC51] cursor-pointer"
+                className="underline font-medium hover:text-[#F4F4F5] cursor-pointer"
               >
                 synchronizing your inbox
               </button>
@@ -77,15 +77,15 @@ export default function EmailList({
       )}
 
       {/* Container da Tabela de Emails */}
-      <div className="border border-white/10 rounded-xs bg-[#1c1c1e] overflow-hidden shadow-2xs">
+      <div className="border border-[#27272A] rounded-xs bg-[#141417] overflow-hidden shadow-2xs">
         {/* Barra de Ferramentas da Lista: Checkbox Geral, Lixo, Lido, Não Lido e Paginação */}
-        <div className="bg-[#161617] border-b border-white/10 px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div className="bg-[#09090B] border-b border-[#27272A] px-3.5 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <input
               type="checkbox"
               checked={allSelected}
               onChange={toggleSelectAll}
-              className="w-3.5 h-3.5 rounded-xs accent-[#880E1B] cursor-pointer mr-1"
+              className="w-3.5 h-3.5 rounded-xs accent-[#FAFAFA] cursor-pointer mr-1"
             />
 
             <button
@@ -97,7 +97,7 @@ export default function EmailList({
                 }
               }}
               title="Move to Deleted"
-              className="p-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 text-neutral-400 rounded-xs transition-colors cursor-pointer"
+              className="p-1.5 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
             >
               <Trash2 className="w-3.5 h-3.5" />
             </button>
@@ -105,7 +105,7 @@ export default function EmailList({
             <button
               type="button"
               title="Mark as read"
-              className="p-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 text-neutral-400 rounded-xs transition-colors cursor-pointer"
+              className="p-1.5 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
             >
               <Eye className="w-3.5 h-3.5" />
             </button>
@@ -113,14 +113,14 @@ export default function EmailList({
             <button
               type="button"
               title="Mark as unread"
-              className="p-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 text-neutral-400 rounded-xs transition-colors cursor-pointer"
+              className="p-1.5 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
             >
               <EyeOff className="w-3.5 h-3.5" />
             </button>
           </div>
 
           {/* Paginação: "0-0 of 0" + Setas */}
-          <div className="flex items-center gap-2 text-[11px] text-neutral-400">
+          <div className="flex items-center gap-2 text-[11px] text-[#A1A1AA]">
             <span>
               <strong className="font-bold text-white">
                 {emails.length > 0 ? 1 : 0}-{emails.length}
@@ -134,13 +134,13 @@ export default function EmailList({
             <div className="inline-flex items-center gap-1">
               <button
                 type="button"
-                className="p-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 text-neutral-400 rounded-xs transition-colors cursor-pointer"
+                className="p-1.5 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-3 h-3" />
               </button>
               <button
                 type="button"
-                className="p-1.5 bg-[#1c1c1e] hover:bg-[#1c1c1e] border border-white/10 text-neutral-400 rounded-xs transition-colors cursor-pointer"
+                className="p-1.5 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-3 h-3" />
               </button>
@@ -150,15 +150,15 @@ export default function EmailList({
 
         {/* Corpo da Tabela (Empty State "This inbox is empty" ou Lista de Emails) */}
         {emails.length === 0 ? (
-          <div className="py-6 px-4 text-center text-xs text-neutral-400 bg-[#1c1c1e]">
+          <div className="py-6 px-4 text-center text-xs text-[#A1A1AA] bg-[#141417]">
             This inbox is empty
           </div>
         ) : (
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-[#27272A]">
             {emails.map((mail) => (
               <div
                 key={mail.id}
-                className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#1c1c1e] text-xs text-white"
+                className="px-4 py-3 flex items-center justify-between gap-4 hover:bg-[#141417] text-xs text-white"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <input
@@ -171,16 +171,16 @@ export default function EmailList({
                           : [...prev, mail.id]
                       )
                     }
-                    className="w-3.5 h-3.5 accent-[#880E1B] cursor-pointer"
+                    className="w-3.5 h-3.5 accent-[#FAFAFA] cursor-pointer"
                   />
-                  <span className="font-semibold text-[#E8AC51] truncate w-44">
+                  <span className="font-semibold text-[#F4F4F5] truncate w-44">
                     {mail.to || '(Sem destinatário)'}
                   </span>
-                  <span className="text-neutral-400 truncate">
+                  <span className="text-[#A1A1AA] truncate">
                     {mail.subject || '(No Subject)'}
                   </span>
                 </div>
-                <span className="text-[11px] text-neutral-400 shrink-0">
+                <span className="text-[11px] text-[#A1A1AA] shrink-0">
                   {mail.date}
                 </span>
               </div>

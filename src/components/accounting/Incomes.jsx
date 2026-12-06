@@ -35,7 +35,7 @@ const STATUS_LEGEND = [
     color: 'bg-[#f57c00]',
     hasExclamation: true,
   },
-  { label: 'Pago', color: 'bg-[#E8AC51]', hasExclamation: false },
+  { label: 'Pago', color: 'bg-[#27272A]', hasExclamation: false },
   { label: 'Cancelado', color: 'bg-[#8e8e8e]', hasExclamation: false },
 ];
 
@@ -55,9 +55,9 @@ export default function Incomes({ isLoading: externalLoading }) {
   return (
     <div className="pt-2">
       {/* Barra de Ferramentas (Imagem 54) */}
-      <div className="bg-[#161617] border border-white/10 rounded-xs px-3 py-2 flex flex-wrap items-center justify-between gap-3 mb-2">
+      <div className="bg-[#09090B] border border-[#27272A] rounded-xs px-3 py-2 flex flex-wrap items-center justify-between gap-3 mb-2">
         {/* Esquerda: Legenda de Status com Círculos Coloridos */}
-        <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-400">
+        <div className="flex flex-wrap items-center gap-3 text-[11px] text-[#A1A1AA]">
           {STATUS_LEGEND.map((st) => (
             <div key={st.label} className="flex items-center gap-1.5">
               <span
@@ -76,7 +76,7 @@ export default function Incomes({ isLoading: externalLoading }) {
           <button
             type="button"
             title="Atualizar"
-            className="p-1.5 text-[#E8AC51] hover:text-[#d99b3f] cursor-pointer"
+            className="p-1.5 text-[#F4F4F5] hover:text-[#E4E4E7] cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
           </button>
@@ -88,13 +88,13 @@ export default function Incomes({ isLoading: externalLoading }) {
             title="Configurar Colunas"
             className="p-1.5 text-white hover:text-white cursor-pointer"
           >
-            <Settings className="w-3.5 h-3.5 fill-[#E8AC51]" />
+            <Settings className="w-3.5 h-3.5 fill-[#F4F4F5]" />
           </button>
 
           {/* EXPORTAÇÃO EXCEL (Azul Claro) */}
           <button
             type="button"
-            className="h-8 px-2.5 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-2.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3 h-3 stroke-[2.5]" />
             <span>EXPORTAÇÃO EXCEL</span>
@@ -114,7 +114,7 @@ export default function Incomes({ isLoading: externalLoading }) {
           <button
             type="button"
             onClick={() => setActiveModal('new')}
-            className="h-8 px-3 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
           >
             NOVA ENTRADA
           </button>
@@ -123,7 +123,7 @@ export default function Incomes({ isLoading: externalLoading }) {
           <button
             type="button"
             onClick={() => setActiveModal('direct')}
-            className="h-8 px-3 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
           >
             LANÇAMENTO DIRETO
           </button>
@@ -131,11 +131,11 @@ export default function Incomes({ isLoading: externalLoading }) {
       </div>
 
       {/* Tabela de Entradas */}
-      <div className="border border-white/10 rounded-xs overflow-hidden bg-[#1c1c1e]">
+      <div className="border border-[#27272A] rounded-xs overflow-hidden bg-[#141417]">
         <div className="overflow-x-auto whitespace-nowrap">
           <table className="w-full min-w-[1050px] border-collapse">
             <thead>
-              <tr className="bg-[#880E1B] text-white text-[10px] font-normal">
+              <tr className="bg-[#27272A] text-white text-[10px] font-normal">
                 <th className="py-2 px-1.5 text-center align-bottom w-11">
                   <div className="flex flex-col items-center gap-1">
                     <span>Status</span>
@@ -252,7 +252,7 @@ export default function Incomes({ isLoading: externalLoading }) {
                 <tr>
                   <td
                     colSpan={18}
-                    className="bg-[#161617] border-b border-white/10 py-3.5 text-center text-[11px] text-neutral-400 animate-content-fade"
+                    className="bg-[#09090B] border-b border-[#27272A] py-3.5 text-center text-[11px] text-[#A1A1AA] animate-content-fade"
                   >
                     Nenhum resultado encontrado
                   </td>
@@ -263,7 +263,7 @@ export default function Incomes({ isLoading: externalLoading }) {
         </div>
 
         {/* Área vazia abaixo da linha de empty state */}
-        <div className="min-h-[380px] bg-[#1c1c1e]" />
+        <div className="min-h-[380px] bg-[#141417]" />
       </div>
 
       {/* Modais sobrepostos */}

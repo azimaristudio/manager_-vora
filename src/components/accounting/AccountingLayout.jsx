@@ -35,27 +35,27 @@ export default function AccountingLayout() {
     ALL_TABS.find((t) => t.key === activeTab) || LEFT_TABS[0];
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#161617] flex flex-col justify-between py-4 px-4 sm:px-8">
+    <div className="min-h-[calc(100vh-4rem)] bg-[#09090B] flex flex-col justify-between py-4 px-4 sm:px-8">
       <div className="max-w-[1160px] w-full mx-auto">
         {/* Topo: Breadcrumb dinâmico ('Início > Contabilidade > Entradas') e Indicador de Saldo ('0.00 BRL') */}
-        <div className="bg-[#161617] border border-white/10 rounded-xs px-4 py-2.5 flex items-center justify-between gap-3 mb-5">
+        <div className="bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-2.5 flex items-center justify-between gap-3 mb-5">
           <div className="flex items-center gap-1.5 text-xs">
             <Link
               to="/"
-              className="text-[#E8AC51] hover:underline font-normal"
+              className="text-[#F4F4F5] hover:underline font-normal"
             >
               Início
             </Link>
-            <span className="text-neutral-400">&gt;</span>
+            <span className="text-[#A1A1AA]">&gt;</span>
             <button
               type="button"
               onClick={() => setActiveTab('entradas')}
-              className="text-[#E8AC51] hover:underline font-normal cursor-pointer"
+              className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
             >
               Contabilidade
             </button>
-            <span className="text-neutral-400">&gt;</span>
-            <span className="text-neutral-400 font-normal">
+            <span className="text-[#A1A1AA]">&gt;</span>
+            <span className="text-[#A1A1AA] font-normal">
               {currentTabInfo.label}
             </span>
           </div>
@@ -63,13 +63,13 @@ export default function AccountingLayout() {
           {/* Indicador de Saldo no canto superior direito */}
           <div className="flex items-center gap-2 text-xs">
             <span>
-              <strong className="text-[#E8AC51] font-bold">0.00</strong>{' '}
+              <strong className="text-[#F4F4F5] font-bold">0.00</strong>{' '}
               <span className="text-white font-semibold">BRL</span>
             </span>
             <button
               type="button"
               title="Detalhes do Saldo"
-              className="w-4 h-4 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center hover:bg-[#1c1c1e] cursor-pointer"
+              className="w-4 h-4 rounded-full bg-[#141417] text-white flex items-center justify-center hover:bg-[#141417] cursor-pointer"
             >
               <ChevronDown className="w-2.5 h-2.5 stroke-[3]" />
             </button>
@@ -77,7 +77,7 @@ export default function AccountingLayout() {
         </div>
 
         {/* Barra de Navegação com 3 Botões à Esquerda e 2 Botões à Direita */}
-        <div className="border-b border-white/10 flex flex-wrap items-end justify-between gap-2 mb-3">
+        <div className="border-b border-[#27272A] flex flex-wrap items-end justify-between gap-2 mb-3">
           {/* Esquerda: Entradas | Saídas | Fluxo de Caixa */}
           <div className="flex flex-wrap items-end gap-1.5">
             {LEFT_TABS.map(({ key, label, Icon }) => {
@@ -89,15 +89,15 @@ export default function AccountingLayout() {
                   onClick={() => setActiveTab(key)}
                   className={`px-3.5 py-2.5 rounded-t-xs flex items-center gap-2 text-xs transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#1c1c1e] border border-b-[#1c1c1e] border-white/10 -mb-px text-white font-medium shadow-[0_-1px_0_0_rgba(0,0,0,0.02)]'
-                      : 'bg-[#1c1c1e] border border-white/10 text-neutral-400 hover:text-white hover:bg-[#1c1c1e] font-normal'
+                      ? 'bg-[#141417] border border-b-[#141417] border-[#27272A] -mb-px text-white font-medium shadow-[0_-1px_0_0_rgba(0,0,0,0.02)]'
+                      : 'bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-white hover:bg-[#141417] font-normal'
                   }`}
                 >
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                       isActive
-                        ? 'bg-[#1c1c1e] text-white'
-                        : 'bg-[#1c1c1e] text-white'
+                        ? 'bg-[#141417] text-white'
+                        : 'bg-[#141417] text-white'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 stroke-[2.5]" />
@@ -119,15 +119,15 @@ export default function AccountingLayout() {
                   onClick={() => setActiveTab(key)}
                   className={`px-3.5 py-2.5 rounded-t-xs flex items-center gap-2 text-xs transition-colors cursor-pointer ${
                     isActive
-                      ? 'bg-[#1c1c1e] border border-b-[#1c1c1e] border-white/10 -mb-px text-white font-medium shadow-[0_-1px_0_0_rgba(0,0,0,0.02)]'
-                      : 'bg-[#1c1c1e] border border-white/10 text-neutral-400 hover:text-white hover:bg-[#1c1c1e] font-normal'
+                      ? 'bg-[#141417] border border-b-[#141417] border-[#27272A] -mb-px text-white font-medium shadow-[0_-1px_0_0_rgba(0,0,0,0.02)]'
+                      : 'bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-white hover:bg-[#141417] font-normal'
                   }`}
                 >
                   <span
                     className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 ${
                       isActive
-                        ? 'bg-[#1c1c1e] text-white'
-                        : 'bg-[#1c1c1e] text-white'
+                        ? 'bg-[#141417] text-white'
+                        : 'bg-[#141417] text-white'
                     }`}
                   >
                     <Icon className="w-3.5 h-3.5 stroke-[2.2]" />
@@ -148,32 +148,32 @@ export default function AccountingLayout() {
       </div>
 
       {/* Rodapé Padrão Évora Models */}
-      <footer className="mt-8 pb-6 text-center space-y-2 text-xs text-neutral-400">
+      <footer className="mt-8 pb-6 text-center space-y-2 text-xs text-[#A1A1AA]">
         <div className="flex items-center justify-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-neutral-400">
+          <span className="inline-flex items-center gap-1.5 text-[#A1A1AA]">
             <Globe className="w-3.5 h-3.5" />
             <span>Idiomas</span>
           </span>
           <button
             type="button"
-            className="text-[#E8AC51] underline font-normal text-[11px] uppercase cursor-pointer"
+            className="text-[#F4F4F5] underline font-normal text-[11px] uppercase cursor-pointer"
           >
             ENGLISH
           </button>
           <button
             type="button"
-            className="text-[#E8AC51] hover:underline font-normal text-[11px] uppercase cursor-pointer"
+            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
           >
             ESPAÑOL
           </button>
           <button
             type="button"
-            className="text-[#E8AC51] hover:underline font-normal text-[11px] uppercase cursor-pointer"
+            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
           >
             PORTUGUÊS
           </button>
         </div>
-        <p className="text-neutral-400 text-xs">© Évora Models</p>
+        <p className="text-[#A1A1AA] text-xs">© Évora Models</p>
       </footer>
     </div>
   );

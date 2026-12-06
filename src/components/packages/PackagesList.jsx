@@ -30,23 +30,23 @@ export default function PackagesList() {
   const [pageSize, setPageSize] = useState('30');
 
   return (
-    <div className="min-h-screen bg-[#161617] text-white flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-[#09090B] text-white flex flex-col font-sans select-none">
       {/* Cabeçalho Superior Responsivo */}
       <Header />
 
       {/* Container Principal (Imagens 46 e 48) */}
       <main className="flex-1 max-w-[1400px] w-full mx-auto p-4 md:px-6 md:pt-8 md:pb-6 flex flex-col">
-        <div className="flex-1 bg-[#1c1c1e] rounded-xs shadow-xs border border-white/10 p-4 sm:p-6 md:px-10 md:py-8 flex flex-col justify-between">
+        <div className="flex-1 bg-[#141417] rounded-xs shadow-xs border border-[#27272A] p-4 sm:p-6 md:px-10 md:py-8 flex flex-col justify-between">
           <div>
             {/* Navegação por Abas: PACOTES CRIADOS | PACOTES ENVIADOS */}
-            <div className="border-b border-white/10 flex items-center gap-6 mb-4">
+            <div className="border-b border-[#27272A] flex items-center gap-6 mb-4">
               <button
                 type="button"
                 onClick={() => setActiveTab('criados')}
                 className={`pb-2.5 text-xs tracking-wide uppercase transition-colors cursor-pointer ${
                   activeTab === 'criados'
-                    ? 'text-white font-bold border-b-2 border-white/10 -mb-px'
-                    : 'text-neutral-400 hover:text-white font-medium'
+                    ? 'text-white font-bold border-b-2 border-[#27272A] -mb-px'
+                    : 'text-[#A1A1AA] hover:text-white font-medium'
                 }`}
               >
                 PACOTES CRIADOS
@@ -57,8 +57,8 @@ export default function PackagesList() {
                 onClick={() => setActiveTab('enviados')}
                 className={`pb-2.5 text-xs tracking-wide uppercase transition-colors cursor-pointer ${
                   activeTab === 'enviados'
-                    ? 'text-white font-bold border-b-2 border-white/10 -mb-px'
-                    : 'text-neutral-400 hover:text-white font-medium'
+                    ? 'text-white font-bold border-b-2 border-[#27272A] -mb-px'
+                    : 'text-[#A1A1AA] hover:text-white font-medium'
                 }`}
               >
                 PACOTES ENVIADOS
@@ -74,14 +74,14 @@ export default function PackagesList() {
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="PESQUISAR  PACOTE"
-                  className="w-56 px-3 py-1.5 bg-[#1c1c1e] border border-white/10 text-xs text-white placeholder:text-neutral-400 rounded-xs outline-none focus:border-[#880E1B]"
+                  className="w-56 px-3 py-1.5 bg-[#141417] border border-[#27272A] text-xs text-white placeholder:text-[#A1A1AA] rounded-xs outline-none focus:border-[#FAFAFA]/45"
                 />
 
                 {/* Select Usuário */}
                 <select
                   value={selectedUser}
                   onChange={(e) => setSelectedUser(e.target.value)}
-                  className="px-3 py-1.5 bg-[#1c1c1e] text-white text-xs rounded-xs outline-none cursor-pointer"
+                  className="px-3 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
                 >
                   <option value="">Usuário</option>
                   <option value="mozart">Mozart de Marias</option>
@@ -92,7 +92,7 @@ export default function PackagesList() {
                 <select
                   value={selectedDateMode}
                   onChange={(e) => setSelectedDateMode(e.target.value)}
-                  className="w-36 px-3 py-1.5 bg-[#1c1c1e] text-white text-xs rounded-xs outline-none cursor-pointer"
+                  className="w-36 px-3 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
                 >
                   <option value="Datas">Datas</option>
                   <option value="Criado em">Data de Criação</option>
@@ -103,7 +103,7 @@ export default function PackagesList() {
                 <button
                   type="button"
                   title="Ordenar"
-                  className="p-1.5 text-neutral-400 hover:text-white cursor-pointer"
+                  className="p-1.5 text-[#A1A1AA] hover:text-white cursor-pointer"
                 >
                   <ArrowDownWideNarrow className="w-4 h-4" />
                 </button>
@@ -112,7 +112,7 @@ export default function PackagesList() {
                 <select
                   value={selectedYear}
                   onChange={(e) => setSelectedYear(e.target.value)}
-                  className="px-2.5 py-1.5 bg-[#1c1c1e] text-white text-xs rounded-xs outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
                 >
                   <option value="">Ano</option>
                   <option value="2026">2026</option>
@@ -123,7 +123,7 @@ export default function PackagesList() {
                 <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="px-2.5 py-1.5 bg-[#1c1c1e] text-white text-xs rounded-xs outline-none cursor-pointer"
+                  className="px-2.5 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
                 >
                   <option value="">Mês</option>
                   <option value="01">Janeiro</option>
@@ -139,14 +139,14 @@ export default function PackagesList() {
               <button
                 type="button"
                 onClick={() => navigate('/pacotes/novo')}
-                className="px-4 py-1.5 bg-[#E8AC51] hover:bg-[#d99b3f] active:scale-[0.99] text-white text-[11px] font-semibold uppercase tracking-wider rounded-xs shadow-2xs transition-all cursor-pointer"
+                className="px-4 py-1.5 bg-[#27272A] hover:bg-zinc-200 active:scale-[0.99] text-white text-[11px] font-semibold uppercase tracking-wider rounded-xs shadow-2xs transition-all cursor-pointer"
               >
                 CRIAR PACOTE
               </button>
             </div>
 
             {/* Cabeçalho de Dados: TOTAL DE PACOTES: 0 | Paginação ('30', '1 - 1 < | >') */}
-            <div className="py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] text-neutral-400">
+            <div className="py-2.5 border-b border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
               <div>
                 <span>TOTAL DE PACOTES: </span>
                 <strong className="font-bold text-white">0</strong>
@@ -156,14 +156,14 @@ export default function PackagesList() {
                 <select
                   value={pageSize}
                   onChange={(e) => setPageSize(e.target.value)}
-                  className="px-2 py-1 bg-[#161617] text-white text-[11px] rounded-xs outline-none cursor-pointer"
+                  className="px-2 py-1 bg-[#09090B] text-white text-[11px] rounded-xs outline-none cursor-pointer"
                 >
                   <option value="30">30</option>
                   <option value="50">50</option>
                   <option value="100">100</option>
                 </select>
 
-                <div className="flex items-center gap-1.5 text-neutral-400">
+                <div className="flex items-center gap-1.5 text-[#A1A1AA]">
                   <span>
                     <strong className="text-white">1</strong> - 1
                   </span>
@@ -173,7 +173,7 @@ export default function PackagesList() {
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-neutral-400">|</span>
+                  <span className="text-[#A1A1AA]">|</span>
                   <button
                     type="button"
                     className="p-0.5 hover:text-white cursor-pointer"
@@ -268,8 +268,8 @@ export default function PackagesList() {
 
           {/* Linha Divisória Inferior + Barra "/" Centralizada */}
           <div className="pt-4">
-            <div className="border-t border-white/10" />
-            <div className="pt-2 text-center text-xs text-neutral-400 font-medium">
+            <div className="border-t border-[#27272A]" />
+            <div className="pt-2 text-center text-xs text-[#A1A1AA] font-medium">
               /
             </div>
           </div>
@@ -277,7 +277,7 @@ export default function PackagesList() {
       </main>
 
       {/* Rodapé */}
-      <footer className="py-3 text-center text-[10px] tracking-wider uppercase text-neutral-400">
+      <footer className="py-3 text-center text-[10px] tracking-wider uppercase text-[#A1A1AA]">
         © Évora Models
       </footer>
     </div>

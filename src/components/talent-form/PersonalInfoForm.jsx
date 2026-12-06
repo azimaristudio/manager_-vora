@@ -35,7 +35,7 @@ import {
 } from '../../data/talentFormOptions';
 
 const INPUT_CLASS =
-  'w-full px-3 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none transition-colors';
+  'w-full px-3 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
 
 function CountryCodeSelector({ value = '+55', onChange, className = '' }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -76,25 +76,25 @@ function CountryCodeSelector({ value = '+55', onChange, className = '' }) {
           setSearch('');
         }}
         title={`${selectedCountry.name} (${selectedCountry.ddi})`}
-        className="w-full px-2 py-1.5 text-xs bg-[#161617] hover:bg-white/5 border border-white/10 focus:border-[#E8AC51]/60 rounded-lg flex items-center justify-between gap-1 font-medium text-white cursor-pointer transition-colors"
+        className="w-full px-2 py-1.5 text-xs bg-[#09090B] hover:bg-white/5 border border-[#27272A] focus:border-[#FAFAFA]/45 rounded-lg flex items-center justify-between gap-1 font-medium text-white cursor-pointer transition-colors"
       >
         <span className="truncate">
           {selectedCountry.flag} {selectedCountry.ddi}
         </span>
-        <ChevronDown className="w-3 h-3 text-[#E8AC51] shrink-0" />
+        <ChevronDown className="w-3 h-3 text-[#F4F4F5] shrink-0" />
       </button>
 
       {isOpen && (
-        <div className="absolute left-0 top-full mt-1 w-60 bg-[#1c1c1e] border border-white/15 rounded-xl shadow-2xl z-50 overflow-hidden">
-          <div className="p-2 border-b border-white/10 bg-[#161617] flex items-center gap-1.5">
-            <Search className="w-3.5 h-3.5 text-neutral-400 shrink-0" />
+        <div className="absolute left-0 top-full mt-1 w-60 bg-[#141417] border border-white/15 rounded-xl shadow-2xl z-50 overflow-hidden">
+          <div className="p-2 border-b border-[#27272A] bg-[#09090B] flex items-center gap-1.5">
+            <Search className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Buscar país ou DDI (+55)..."
               autoFocus
-              className="w-full bg-transparent text-xs text-white placeholder:text-neutral-500 outline-none"
+              className="w-full bg-transparent text-xs text-white placeholder:text-[#A1A1AA] outline-none"
             />
           </div>
           <div className="max-h-48 overflow-y-auto divide-y divide-white/5">
@@ -111,22 +111,22 @@ function CountryCodeSelector({ value = '+55', onChange, className = '' }) {
                     }}
                     className={`w-full px-3 py-2 text-left text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                       isSelected
-                        ? 'bg-[#880E1B] text-white font-semibold'
-                        : 'text-white hover:bg-[#161617]'
+                        ? 'bg-[#27272A] text-white font-semibold'
+                        : 'text-white hover:bg-[#09090B]'
                     }`}
                   >
                     <span className="flex items-center gap-2 truncate">
                       <span>{country.flag}</span>
                       <span className="truncate">{country.name}</span>
                     </span>
-                    <span className="text-[11px] shrink-0 text-[#E8AC51] font-semibold">
+                    <span className="text-[11px] shrink-0 text-[#F4F4F5] font-semibold">
                       {country.ddi}
                     </span>
                   </button>
                 );
               })
             ) : (
-              <div className="px-3 py-2.5 text-[11px] text-neutral-400 text-center">
+              <div className="px-3 py-2.5 text-[11px] text-[#A1A1AA] text-center">
                 Nenhum país encontrado
               </div>
             )}
@@ -282,9 +282,9 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
   return (
     <div className="space-y-5">
       {/* 1. Info Básica */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-          <Info className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-[#27272A]">
+          <Info className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">Info básica</h3>
         </div>
 
@@ -292,7 +292,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Unidade & Status */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Unidade
               </label>
               <select
@@ -309,7 +309,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Status
               </label>
               <select
@@ -328,7 +328,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
 
           {/* Categorias */}
           <div className="space-y-1.5">
-            <label className="block text-[11px] font-medium text-neutral-400">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
               Categorias
             </label>
             <div className="flex flex-wrap gap-1.5">
@@ -341,8 +341,8 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                     onClick={() => toggleCategory(cat.value)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
                       active
-                        ? 'bg-[#880E1B] text-white border-[#880E1B]'
-                        : 'bg-[#161617] text-neutral-300 border-white/10 hover:border-[#E8AC51]/40'
+                        ? 'bg-[#27272A] text-white border-[#27272A]'
+                        : 'bg-[#09090B] text-neutral-300 border-[#27272A] hover:border-zinc-500'
                     }`}
                   >
                     {cat.label}
@@ -355,7 +355,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Etiquetas & Gênero */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Etiquetas
               </label>
               <select
@@ -373,7 +373,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Gênero
               </label>
               <div className="flex flex-wrap items-center gap-3 pt-1">
@@ -388,7 +388,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       value={g.value}
                       checked={personal.gender === g.value}
                       onChange={(e) => handleField('gender', e.target.value)}
-                      className="accent-[#880E1B] cursor-pointer"
+                      className="accent-[#FAFAFA] cursor-pointer"
                     />
                     <span>{g.label}</span>
                   </label>
@@ -400,7 +400,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Identidade de Gênero & Pronome */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Identidade de Gênero
               </label>
               <select
@@ -418,7 +418,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Pronome
               </label>
               <select
@@ -439,7 +439,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Nome Artístico & Nome Completo */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Nome Artístico <span className="text-red-500">*</span>
               </label>
               <input
@@ -452,7 +452,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Nome Completo <span className="text-red-500">*</span>
               </label>
               <input
@@ -468,14 +468,14 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Data de Nascimento & Etnia */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Data de Nascimento
               </label>
               <div className="grid grid-cols-3 gap-1.5">
                 <select
                   value={personal.birthDay}
                   onChange={(e) => handleField('birthDay', e.target.value)}
-                  className="px-2 py-1.5 text-xs bg-[#161617] text-white border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                  className="px-2 py-1.5 text-xs bg-[#09090B] text-white border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
                 >
                   <option value="">Dia</option>
                   {Array.from({ length: 31 }, (_, i) => i + 1).map((d) => (
@@ -487,7 +487,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                 <select
                   value={personal.birthMonth}
                   onChange={(e) => handleField('birthMonth', e.target.value)}
-                  className="px-2 py-1.5 text-xs bg-[#161617] text-white border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                  className="px-2 py-1.5 text-xs bg-[#09090B] text-white border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
                 >
                   <option value="">Mês</option>
                   {[
@@ -512,7 +512,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                 <select
                   value={personal.birthYear}
                   onChange={(e) => handleField('birthYear', e.target.value)}
-                  className="px-2 py-1.5 text-xs bg-[#161617] text-white border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                  className="px-2 py-1.5 text-xs bg-[#09090B] text-white border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
                 >
                   <option value="">Ano</option>
                   {Array.from({ length: 70 }, (_, i) => 2024 - i).map((y) => (
@@ -525,7 +525,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Etnia
               </label>
               <select
@@ -546,7 +546,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Nacionalidade & Cidade de Nascimento */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Nacionalidade
               </label>
               <select
@@ -564,7 +564,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Cidade de Nascimento
               </label>
               <input
@@ -578,7 +578,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           </div>
 
           {/* Idiomas */}
-          <div className="pt-3 border-t border-white/10 space-y-2">
+          <div className="pt-3 border-t border-[#27272A] space-y-2">
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold text-neutral-300">
                 Idiomas
@@ -586,7 +586,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
               <button
                 type="button"
                 onClick={addLanguage}
-                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#880E1B] hover:bg-[#a31121] text-white text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold rounded-lg transition-colors cursor-pointer"
               >
                 <Plus className="w-3 h-3" />
                 <span>Adicionar</span>
@@ -630,7 +630,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                     <button
                       type="button"
                       onClick={() => removeLanguage(item.id)}
-                      className="p-1.5 text-neutral-400 hover:text-red-400 transition-colors cursor-pointer shrink-0"
+                      className="p-1.5 text-[#A1A1AA] hover:text-red-400 transition-colors cursor-pointer shrink-0"
                       title="Remover idioma"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -644,9 +644,9 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
       </div>
 
       {/* 2. Residência e endereço */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs space-y-3.5">
-        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-          <MapPin className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs space-y-3.5">
+        <div className="flex items-center gap-2 pb-3 border-b border-[#27272A]">
+          <MapPin className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">
             Residência e endereço
           </h3>
@@ -654,7 +654,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-neutral-400">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
               País
             </label>
             <select
@@ -671,7 +671,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-neutral-400">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
               Estado
             </label>
             <select
@@ -689,7 +689,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           </div>
 
           <div className="space-y-1">
-            <label className="block text-[11px] font-medium text-neutral-400">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
               Cidade
             </label>
             <input
@@ -703,7 +703,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
         </div>
 
         <div className="space-y-1">
-          <label className="block text-[11px] font-medium text-neutral-400">
+          <label className="block text-[11px] font-medium text-[#A1A1AA]">
             Endereço Atual (Complemento / Referência)
           </label>
           <input
@@ -756,9 +756,9 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
       </div>
 
       {/* 3. Comunicação & redes sociais */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 pb-3 border-b border-white/10">
-          <Users className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs space-y-4">
+        <div className="flex items-center gap-2 pb-3 border-b border-[#27272A]">
+          <Users className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">
             Comunicação &amp; redes sociais
           </h3>
@@ -768,11 +768,11 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {/* Esquerda: E-mails */}
           <div className="lg:col-span-5 space-y-3">
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Email Principal
               </label>
-              <div className="flex items-center bg-[#161617] border border-white/10 rounded-lg overflow-hidden focus-within:border-[#E8AC51]/60">
-                <span className="px-2.5 py-1.5 border-r border-white/10 text-neutral-400">
+              <div className="flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden focus-within:border-[#FAFAFA]/45">
+                <span className="px-2.5 py-1.5 border-r border-[#27272A] text-[#A1A1AA]">
                   <Mail className="w-3.5 h-3.5" />
                 </span>
                 <input
@@ -780,20 +780,20 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                   value={personal.email}
                   onChange={(e) => handleField('email', e.target.value)}
                   placeholder="talento@email.com"
-                  className="w-full px-2.5 py-1.5 text-xs bg-transparent text-white placeholder:text-neutral-500 outline-none"
+                  className="w-full px-2.5 py-1.5 text-xs bg-transparent text-white placeholder:text-[#A1A1AA] outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-neutral-400">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
                   Emails Alternativos
                 </label>
                 <button
                   type="button"
                   onClick={addAltEmail}
-                  className="w-5 h-5 rounded-full bg-[#880E1B] text-white flex items-center justify-center hover:bg-[#a31121] cursor-pointer"
+                  className="w-5 h-5 rounded-full bg-[#27272A] text-white flex items-center justify-center hover:bg-[#27272A]/80 cursor-pointer"
                   title="Adicionar Email Alternativo"
                 >
                   <Plus className="w-3 h-3" />
@@ -824,7 +824,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       <button
                         type="button"
                         onClick={() => removeAltEmail(item.id)}
-                        className="text-neutral-400 hover:text-red-400 p-1 cursor-pointer shrink-0"
+                        className="text-[#A1A1AA] hover:text-red-400 p-1 cursor-pointer shrink-0"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -839,13 +839,13 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           <div className="lg:col-span-7 space-y-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <label className="text-[11px] font-medium text-neutral-400">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
                   Telefones
                 </label>
                 <button
                   type="button"
                   onClick={addPhone}
-                  className="w-5 h-5 rounded-full bg-[#880E1B] text-white flex items-center justify-center hover:bg-[#a31121] cursor-pointer"
+                  className="w-5 h-5 rounded-full bg-[#27272A] text-white flex items-center justify-center hover:bg-[#27272A]/80 cursor-pointer"
                   title="Adicionar Telefone"
                 >
                   <Plus className="w-3 h-3" />
@@ -864,7 +864,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                         onChange={(e) =>
                           updatePhone(item.id, 'type', e.target.value)
                         }
-                        className="col-span-3 px-1.5 py-1.5 text-xs bg-[#161617] text-white border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                        className="col-span-3 px-1.5 py-1.5 text-xs bg-[#09090B] text-white border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
                       >
                         <option value="Celular">Celular</option>
                         <option value="Fixo">Fixo</option>
@@ -888,13 +888,13 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                         placeholder={currentCountry.placeholder}
                         className={`${
                           personal.phones.length > 1 ? 'col-span-4' : 'col-span-5'
-                        } px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none`}
+                        } px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none`}
                       />
                       {personal.phones.length > 1 && (
                         <button
                           type="button"
                           onClick={() => removePhone(item.id)}
-                          className="col-span-1 text-neutral-400 hover:text-red-400 flex justify-center cursor-pointer"
+                          className="col-span-1 text-[#A1A1AA] hover:text-red-400 flex justify-center cursor-pointer"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -906,12 +906,12 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
             </div>
 
             <div className="space-y-1.5">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Redes Sociais &amp; Portfólios Externos
               </label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <div className="flex items-center bg-[#161617] border border-white/10 rounded-lg overflow-hidden">
-                  <span className="px-2 py-1.5 border-r border-white/10 text-pink-500">
+                <div className="flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
+                  <span className="px-2 py-1.5 border-r border-[#27272A] text-pink-500">
                     <Instagram className="w-3.5 h-3.5" />
                   </span>
                   <input
@@ -921,12 +921,12 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       handleSocialChange('instagram', e.target.value)
                     }
                     placeholder="@usuario_instagram"
-                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-neutral-500 outline-none"
+                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-[#A1A1AA] outline-none"
                   />
                 </div>
 
-                <div className="flex items-center bg-[#161617] border border-white/10 rounded-lg overflow-hidden">
-                  <span className="px-2 py-1.5 border-r border-white/10 text-[#E8AC51]">
+                <div className="flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
+                  <span className="px-2 py-1.5 border-r border-[#27272A] text-[#F4F4F5]">
                     <MessageCircle className="w-3.5 h-3.5" />
                   </span>
                   <input
@@ -936,12 +936,12 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       handleSocialChange('tiktok', e.target.value)
                     }
                     placeholder="@usuario_tiktok"
-                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-neutral-500 outline-none"
+                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-[#A1A1AA] outline-none"
                   />
                 </div>
 
-                <div className="flex items-center bg-[#161617] border border-white/10 rounded-lg overflow-hidden">
-                  <span className="px-2 py-1.5 border-r border-white/10 text-red-500">
+                <div className="flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
+                  <span className="px-2 py-1.5 border-r border-[#27272A] text-red-500">
                     <Youtube className="w-3.5 h-3.5" />
                   </span>
                   <input
@@ -951,12 +951,12 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       handleSocialChange('youtube', e.target.value)
                     }
                     placeholder="Canal YouTube / Vimeo"
-                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-neutral-500 outline-none"
+                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-[#A1A1AA] outline-none"
                   />
                 </div>
 
-                <div className="flex items-center bg-[#161617] border border-white/10 rounded-lg overflow-hidden">
-                  <span className="px-2 py-1.5 border-r border-white/10 text-[#E8AC51]">
+                <div className="flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
+                  <span className="px-2 py-1.5 border-r border-[#27272A] text-[#F4F4F5]">
                     <Globe className="w-3.5 h-3.5" />
                   </span>
                   <input
@@ -966,14 +966,14 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                       handleSocialChange('modelsDotCom', e.target.value)
                     }
                     placeholder="Models.Com (Conta / URL)"
-                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-neutral-500 outline-none"
+                    className="w-full px-2 py-1.5 text-xs bg-transparent text-white placeholder:text-[#A1A1AA] outline-none"
                   />
                 </div>
               </div>
             </div>
 
             <div className="space-y-1">
-              <label className="block text-[11px] font-medium text-neutral-400">
+              <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Notas Pacotes
               </label>
               <textarea
@@ -989,16 +989,16 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
       </div>
 
       {/* 4. Contatos */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs space-y-3.5">
-        <div className="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs space-y-3.5">
+        <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#27272A]">
           <div className="flex items-center gap-2">
-            <Contact className="w-4 h-4 text-[#E8AC51] shrink-0" />
+            <Contact className="w-4 h-4 text-[#F4F4F5] shrink-0" />
             <h3 className="text-sm font-semibold text-white">Contatos</h3>
           </div>
           <button
             type="button"
             onClick={addEmergencyContact}
-            className="px-3 py-1 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-bold uppercase tracking-wider rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="px-3 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-bold uppercase tracking-wider rounded-lg inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             <UserPlus className="w-3 h-3" />
             <span>+ ADICIONAR CONTATOS</span>
@@ -1009,10 +1009,10 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           {personal.relatedContacts.map((contact) => (
             <div
               key={contact.id}
-              className="p-3 bg-[#161617] rounded-xl border border-white/10 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end relative"
+              className="p-3 bg-[#09090B] rounded-xl border border-[#27272A] grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end relative"
             >
               <div className="sm:col-span-3 space-y-1">
-                <label className="block text-[11px] text-neutral-400">
+                <label className="block text-[11px] text-[#A1A1AA]">
                   Relação
                 </label>
                 <select
@@ -1036,7 +1036,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
               </div>
 
               <div className="sm:col-span-4 space-y-1">
-                <label className="block text-[11px] text-neutral-400">
+                <label className="block text-[11px] text-[#A1A1AA]">
                   Nome
                 </label>
                 <input
@@ -1057,7 +1057,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                     : 'sm:col-span-5'
                 } space-y-1`}
               >
-                <label className="block text-[11px] text-neutral-400">
+                <label className="block text-[11px] text-[#A1A1AA]">
                   Telefone
                 </label>
                 <div className="grid grid-cols-12 items-center gap-1.5">
@@ -1085,7 +1085,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                     placeholder={
                       getCountryByDdi(contact.ddi || '+55').placeholder
                     }
-                    className="col-span-7 px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                    className="col-span-7 px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
                   />
                 </div>
               </div>
@@ -1095,7 +1095,7 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                   <button
                     type="button"
                     onClick={() => removeEmergencyContact(contact.id)}
-                    className="p-1.5 text-neutral-400 hover:text-red-400 cursor-pointer"
+                    className="p-1.5 text-[#A1A1AA] hover:text-red-400 cursor-pointer"
                     title="Remover contato"
                   >
                     <Trash2 className="w-3.5 h-3.5" />

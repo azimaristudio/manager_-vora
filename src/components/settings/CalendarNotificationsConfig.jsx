@@ -6,14 +6,14 @@ export default function CalendarNotificationsConfig() {
   return (
     <div className="pt-3">
       {/* Duas pequenas abas no topo: Email e Whatsapp + Linha separadora horizontal subtil */}
-      <div className="border-b border-white/10 flex items-end gap-0.5">
+      <div className="border-b border-[#27272A] flex items-end gap-0.5">
         <button
           type="button"
           onClick={() => setActiveChannel('email')}
           className={`px-3 py-2 text-[11px] transition-colors cursor-pointer ${
             activeChannel === 'email'
-              ? 'bg-[#1c1c1e] border-t border-l border-r border-white/10 rounded-t-xs -mb-px text-neutral-400'
-              : 'bg-[#161617] hover:bg-[#1c1c1e] border-t border-l border-r border-white/10 rounded-t-xs text-neutral-400'
+              ? 'bg-[#141417] border-t border-l border-r border-[#27272A] rounded-t-xs -mb-px text-[#A1A1AA]'
+              : 'bg-[#09090B] hover:bg-[#141417] border-t border-l border-r border-[#27272A] rounded-t-xs text-[#A1A1AA]'
           }`}
         >
           Email
@@ -24,8 +24,8 @@ export default function CalendarNotificationsConfig() {
           onClick={() => setActiveChannel('whatsapp')}
           className={`px-3 py-2 text-[11px] transition-colors cursor-pointer ${
             activeChannel === 'whatsapp'
-              ? 'bg-[#1c1c1e] border-t border-l border-r border-white/10 rounded-t-xs -mb-px text-neutral-400'
-              : 'bg-[#161617] hover:bg-[#1c1c1e] border-t border-l border-r border-white/10 rounded-t-xs text-neutral-400'
+              ? 'bg-[#141417] border-t border-l border-r border-[#27272A] rounded-t-xs -mb-px text-[#A1A1AA]'
+              : 'bg-[#09090B] hover:bg-[#141417] border-t border-l border-r border-[#27272A] rounded-t-xs text-[#A1A1AA]'
           }`}
         >
           Whatsapp

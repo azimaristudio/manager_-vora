@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   User,
+  Pencil,
   Trophy,
   Clock,
   CreditCard,
@@ -23,7 +24,12 @@ import SkillsAndCareerForm from './talent-form/SkillsAndCareerForm';
 import AdminAndBankForm from './talent-form/AdminAndBankForm';
 import { OnlineInfosheetModal } from './talent-form/OnlineInfosheetModal';
 import CompoMakeModal from './CompoMakeModal';
-import { createTalentWithMedia } from '../services/talentsService';
+import {
+  createTalentWithMedia,
+  getTalentById,
+  updateTalentWithMedia,
+} from '../services/talentsService';
+import { CATEGORY_OPTIONS, STATUS_OPTIONS } from '../data/talentFormOptions';
 
 const TABS = [
   { id: 'geral', label: 'Geral', icon: User },
@@ -138,13 +144,151 @@ const INITIAL_FORM_STATE = {
   ],
 };
 
-export default function AddTalent({ onBackToList, onTalentCreated }) {
+function hydrateFormFromTalent(talent) {
+  if (!talent) return INITIAL_FORM_STATE;
+
+  const p = talent.personal || {};
+  const m = talent.measurements || {};
+  const s = talent.skills || {};
+  const c = talent.career || {};
+  const a = talent.admin || {};
+
+  let resolvedStatus = p.status;
+  if (!resolvedStatus && talent.status) {
+    const matchedStatus = STATUS_OPTIONS.find(
+      (opt) => opt.label.toLowerCase() === String(talent.status).toLowerCase()
+    );
+    resolvedStatus = matchedStatus?.value || '1';
+  }
+
+  let resolvedCategories =
+    Array.isArray(p.categories) && p.categories.length > 0
+      ? p.categories
+      : null;
+  if (!resolvedCategories && Array.isArray(talent.categories)) {
+    const mapped = talent.categories
+      .map((label) => {
+        const match = CATEGORY_OPTIONS.find(
+          (opt) => opt.label.toLowerCase() === String(label).toLowerCase()
+        );
+        return match?.value;
+      })
+      .filter(Boolean);
+    resolvedCategories = mapped.length > 0 ? mapped : null;
+  }
+
+  return {
+    personal: {
+      ...INITIAL_FORM_STATE.personal,
+      ...p,
+      office: String(p.office || talent.officeId || INITIAL_FORM_STATE.personal.office),
+      status: String(resolvedStatus || INITIAL_FORM_STATE.personal.status),
+      categories: resolvedCategories || INITIAL_FORM_STATE.personal.categories,
+      stageName: p.stageName || talent.stageName || '',
+      fullName: p.fullName || talent.fullName || '',
+      email:
+        p.email ||
+        (talent.attributes?.email && talent.attributes.email !== '—'
+          ? talent.attributes.email
+          : ''),
+      languages:
+        Array.isArray(p.languages) && p.languages.length > 0
+          ? p.languages
+          : INITIAL_FORM_STATE.personal.languages,
+      altEmails:
+        Array.isArray(p.altEmails) && p.altEmails.length > 0
+          ? p.altEmails
+          : INITIAL_FORM_STATE.personal.altEmails,
+      phones:
+        Array.isArray(p.phones) && p.phones.length > 0
+          ? p.phones
+          : INITIAL_FORM_STATE.personal.phones,
+      socials: {
+        ...INITIAL_FORM_STATE.personal.socials,
+        ...(p.socials || {}),
+      },
+      relatedContacts:
+        Array.isArray(p.relatedContacts) && p.relatedContacts.length > 0
+          ? p.relatedContacts
+          : INITIAL_FORM_STATE.personal.relatedContacts,
+    },
+    measurements: {
+      ...INITIAL_FORM_STATE.measurements,
+      ...m,
+    },
+    skills: {
+      sport: Array.isArray(s.sport) ? s.sport : [],
+      drive_pilot: Array.isArray(s.drive_pilot) ? s.drive_pilot : [],
+      music: Array.isArray(s.music) ? s.music : [],
+      other_skills: Array.isArray(s.other_skills) ? s.other_skills : [],
+    },
+    career: {
+      ...INITIAL_FORM_STATE.career,
+      ...c,
+    },
+    admin: {
+      ...INITIAL_FORM_STATE.admin,
+      ...a,
+    },
+    bankAccounts:
+      Array.isArray(talent.bankAccounts) && talent.bankAccounts.length > 0
+        ? talent.bankAccounts
+        : INITIAL_FORM_STATE.bankAccounts,
+  };
+}
+
+function hydrateMediaFromTalent(talent) {
+  if (!talent) return [];
+
+  if (Array.isArray(talent.galleryMedia) && talent.galleryMedia.length > 0) {
+    return talent.galleryMedia
+      .filter((item) => item?.url)
+      .map((item, idx) => ({
+        id: item.id || `existing-${idx}`,
+        name: item.name || `Foto ${idx + 1}`,
+        sizeKB: item.sizeKB || 0,
+        mimeType: item.mimeType || 'image/jpeg',
+        category: item.category || 'Polaroid / Snap',
+        url: item.url,
+        previewUrl: item.url,
+      }));
+  }
+
+  if (Array.isArray(talent.galleryUrls) && talent.galleryUrls.length > 0) {
+    return talent.galleryUrls.filter(Boolean).map((url, idx) => ({
+      id: `existing-${idx}`,
+      name: `Foto ${idx + 1}`,
+      sizeKB: 0,
+      mimeType: 'image/jpeg',
+      category: 'Polaroid / Snap',
+      url,
+      previewUrl: url,
+    }));
+  }
+
+  return [];
+}
+
+export default function AddTalent({
+  onBackToList,
+  onTalentCreated,
+  onTalentUpdated,
+  talentToEdit = null,
+  talents = [],
+}) {
   const navigate = useNavigate();
+  const { id: routeTalentId } = useParams();
+  const editTalentId = talentToEdit?.id || routeTalentId || null;
+  const isEditMode = Boolean(editTalentId);
+
   const [activeTab, setActiveTab] = useState('geral');
   const [formData, setFormData] = useState(INITIAL_FORM_STATE);
   const [mediaItems, setMediaItems] = useState([]);
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
   const [profilePhotoUrl, setProfilePhotoUrl] = useState('');
+  const [existingTalent, setExistingTalent] = useState(null);
+  const [isLoadingTalent, setIsLoadingTalent] = useState(isEditMode);
+  const [loadError, setLoadError] = useState('');
   const [isSaving, setIsSaving] = useState(false);
 
   const [isInfosheetModalOpen, setIsInfosheetModalOpen] = useState(false);
@@ -152,6 +296,75 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
   const [toastMessage, setToastMessage] = useState(null);
 
   const createdObjectUrlsRef = useRef([]);
+  const hydratedIdRef = useRef(null);
+
+  useEffect(() => {
+    if (!isEditMode) {
+      if (hydratedIdRef.current !== null) {
+        hydratedIdRef.current = null;
+        setExistingTalent(null);
+        setFormData(INITIAL_FORM_STATE);
+        setMediaItems([]);
+        setProfilePhotoFile(null);
+        setProfilePhotoUrl('');
+        setLoadError('');
+      }
+      setIsLoadingTalent(false);
+      return;
+    }
+
+    if (hydratedIdRef.current === String(editTalentId)) {
+      return;
+    }
+
+    const applyLoadedTalent = (talent) => {
+      setExistingTalent(talent);
+      setFormData(hydrateFormFromTalent(talent));
+      setMediaItems(hydrateMediaFromTalent(talent));
+      setProfilePhotoFile(null);
+      setProfilePhotoUrl(talent.photoUrl || talent.coverUrl || '');
+      hydratedIdRef.current = String(editTalentId);
+      setLoadError('');
+      setIsLoadingTalent(false);
+    };
+
+    const candidateFromList =
+      talentToEdit ||
+      talents.find((t) => String(t.id) === String(editTalentId)) ||
+      null;
+
+    if (candidateFromList) {
+      applyLoadedTalent(candidateFromList);
+      return;
+    }
+
+    let cancelled = false;
+    setIsLoadingTalent(true);
+    setLoadError('');
+
+    getTalentById(editTalentId)
+      .then((fetched) => {
+        if (cancelled) return;
+        if (!fetched) {
+          setLoadError('Talento não encontrado ou foi removido do banco de dados.');
+          setIsLoadingTalent(false);
+          return;
+        }
+        applyLoadedTalent(fetched);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        console.error('Erro ao carregar talento para edição:', err);
+        setLoadError(
+          err?.message || 'Não foi possível carregar os dados do talento.'
+        );
+        setIsLoadingTalent(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [editTalentId, isEditMode, talentToEdit, talents]);
 
   useEffect(() => {
     return () => {
@@ -390,7 +603,7 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
     });
   };
 
-  const handleCreateTalent = async (e) => {
+  const handleSubmitTalent = async (e) => {
     if (e) e.preventDefault();
     if (isSaving) return;
 
@@ -410,34 +623,61 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
 
     setIsSaving(true);
     try {
-      const savedTalent = await createTalentWithMedia({
-        formData,
-        profilePhotoFile,
-        profilePhotoPreviewUrl: profilePhotoUrl,
-        mediaItems,
-      });
+      if (isEditMode) {
+        const updatedTalent = await updateTalentWithMedia({
+          talentId: editTalentId,
+          formData,
+          profilePhotoFile,
+          profilePhotoPreviewUrl: profilePhotoUrl,
+          mediaItems,
+          existingTalent,
+        });
 
-      if (onTalentCreated) {
-        onTalentCreated(savedTalent);
-      }
+        onTalentUpdated?.(updatedTalent);
 
-      navigate('/talentos', {
-        state: {
-          toast: {
-            type: 'success',
-            title: 'Talento cadastrado com sucesso!',
-            subtitle: `${
-              stageName || fullName
-            } foi salvo com fotos e informações completas.`,
+        navigate('/talentos', {
+          state: {
+            toast: {
+              type: 'success',
+              title: 'Talento atualizado com sucesso!',
+              subtitle: `${
+                stageName || fullName
+              } foi atualizado com fotos e informações completas.`,
+            },
           },
-        },
-      });
+        });
+      } else {
+        const savedTalent = await createTalentWithMedia({
+          formData,
+          profilePhotoFile,
+          profilePhotoPreviewUrl: profilePhotoUrl,
+          mediaItems,
+        });
+
+        if (onTalentCreated) {
+          onTalentCreated(savedTalent);
+        }
+
+        navigate('/talentos', {
+          state: {
+            toast: {
+              type: 'success',
+              title: 'Talento cadastrado com sucesso!',
+              subtitle: `${
+                stageName || fullName
+              } foi salvo com fotos e informações completas.`,
+            },
+          },
+        });
+      }
     } catch (error) {
       console.error('Erro ao salvar talento:', error);
       showToast(
         {
           type: 'error',
-          title: 'Não foi possível salvar o talento',
+          title: isEditMode
+            ? 'Não foi possível atualizar o talento'
+            : 'Não foi possível salvar o talento',
           subtitle:
             error?.message ||
             'Verifique sua conexão, as configurações do Cloudinary e as permissões do Firestore.',
@@ -448,33 +688,75 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
     }
   };
 
+  if (isEditMode && isLoadingTalent) {
+    return (
+      <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex items-center justify-center p-6">
+        <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-8 py-10 flex flex-col items-center gap-3 text-center max-w-sm w-full">
+          <Loader2 className="w-6 h-6 text-[#F4F4F5] animate-spin" />
+          <p className="text-sm font-medium text-[#F4F4F5]">
+            Carregando ficha do talento...
+          </p>
+          <p className="text-xs text-[#A1A1AA]">
+            Buscando medidas, portfólio e informações cadastrais.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (isEditMode && loadError) {
+    return (
+      <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex items-center justify-center p-6">
+        <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-8 py-8 flex flex-col items-center gap-4 text-center max-w-md w-full">
+          <div className="w-11 h-11 rounded-xl bg-red-500/10 border border-red-500/25 flex items-center justify-center text-[#EF4444]">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="font-serif text-xl font-medium text-[#F4F4F5]">
+              Talento indisponível
+            </h2>
+            <p className="text-xs text-[#A1A1AA] leading-relaxed">{loadError}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => (onBackToList ? onBackToList() : navigate('/talentos'))}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Voltar para listagem</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div className="min-h-screen bg-[#161617] text-white pb-24">
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] pb-24">
       <div className="max-w-[1600px] mx-auto px-4 md:px-6 lg:px-8 py-5 space-y-5">
         {/* Toast Flutuante */}
         {toastMessage && (
           <div
-            className={`fixed top-20 right-6 z-50 max-w-md bg-[#1c1c1e] text-white px-4 py-3.5 rounded-xl shadow-2xl border border-white/10 border-l-4 ${
+            className={`fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border border-[#27272A] border-l-4 ${
               toastMessage.type === 'error'
-                ? 'border-l-red-500'
-                : 'border-l-[#E8AC51]'
+                ? 'border-l-[#EF4444]'
+                : 'border-l-[#10B981]'
             } flex items-start gap-3 animate-content-fade`}
           >
             {toastMessage.type === 'error' ? (
-              <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+              <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" />
             ) : (
-              <CheckCircle2 className="w-5 h-5 text-[#E8AC51] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
             )}
             <div className="flex-1 text-xs">
-              <p className="font-semibold text-white">{toastMessage.title}</p>
-              <p className="text-neutral-400 mt-0.5 leading-relaxed">
+              <p className="font-semibold text-[#F4F4F5]">{toastMessage.title}</p>
+              <p className="text-[#A1A1AA] mt-0.5 leading-relaxed">
                 {toastMessage.subtitle}
               </p>
             </div>
             <button
               type="button"
               onClick={() => setToastMessage(null)}
-              className="text-neutral-400 hover:text-white cursor-pointer"
+              className="text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -486,23 +768,24 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
           <button
             type="button"
             onClick={() => (onBackToList ? onBackToList() : navigate('/talentos'))}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#1c1c1e] hover:bg-white/5 text-neutral-300 border border-white/10 rounded-full text-xs font-medium transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-transparent hover:bg-[#27272A]/60 text-[#A1A1AA] hover:text-[#F4F4F5] border border-[#27272A] rounded-full text-xs font-medium transition-colors cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
             <span>Voltar para listagem</span>
           </button>
 
-          <nav className="text-xs text-neutral-400 flex items-center gap-1.5">
-            <Link to="/dashboard" className="text-[#E8AC51] hover:underline">
+          <nav className="text-xs text-[#A1A1AA] flex items-center gap-1.5">
+            <Link to="/dashboard" className="text-[#F4F4F5] hover:underline">
               Início
             </Link>
             <span>&gt;</span>
-            <Link to="/talentos" className="text-[#E8AC51] hover:underline">
+            <Link to="/talentos" className="text-[#F4F4F5] hover:underline">
               Talentos
             </Link>
             <span>&gt;</span>
-            <strong className="text-neutral-200 font-medium">
-              {formData.personal.stageName || 'Novo perfil'}
+            <strong className="text-[#A1A1AA] font-medium">
+              {formData.personal.stageName ||
+                (isEditMode ? 'Editar perfil' : 'Novo perfil')}
             </strong>
           </nav>
         </div>
@@ -510,16 +793,22 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
         {/* Linha 2: Header Principal */}
         <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-[#1c1c1e] border border-[#E8AC51]/40 flex items-center justify-center text-[#E8AC51] shrink-0">
-              <User className="w-5 h-5" />
+            <div className="w-11 h-11 rounded-xl bg-[#141417] border border-[#27272A] flex items-center justify-center text-[#F4F4F5] shrink-0">
+              {isEditMode ? (
+                <Pencil className="w-5 h-5" />
+              ) : (
+                <User className="w-5 h-5" />
+              )}
             </div>
-            <div className="h-9 w-px bg-white/10 hidden sm:block shrink-0" />
+            <div className="h-9 w-px bg-[#27272A] hidden sm:block shrink-0" />
             <div>
-              <h1 className="font-serif text-2xl sm:text-3xl font-semibold tracking-tight text-[#E8AC51]">
-                Cadastro de Talento
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
+                {isEditMode ? 'Editar Talento' : 'Cadastro de Talento'}
               </h1>
-              <p className="text-xs sm:text-sm text-neutral-400 mt-0.5">
-                Crie um novo perfil de talento na base da agência.
+              <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
+                {isEditMode
+                  ? 'Atualize as informações, medidas e portfólio do talento.'
+                  : 'Crie um novo perfil de talento na base da agência.'}
               </p>
             </div>
           </div>
@@ -528,26 +817,28 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
             <button
               type="button"
               onClick={() => setIsInfosheetModalOpen(true)}
-              className="px-4 py-2.5 bg-[#E8AC51] hover:bg-[#d99b3f] text-[#161617] text-[11px] font-bold uppercase tracking-wider rounded-xl shadow-md inline-flex items-center gap-2 transition-colors cursor-pointer"
+              className="px-4 py-2.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-medium uppercase tracking-wider rounded-xl shadow-md inline-flex items-center gap-2 transition-colors cursor-pointer"
             >
               <Mail className="w-3.5 h-3.5" />
               <span>ENVIAR FICHA ONLINE</span>
             </button>
 
-            <button
-              type="button"
-              onClick={handleFillDemoData}
-              className="px-4 py-2.5 bg-[#1c1c1e] hover:bg-[#E8AC51]/10 text-[#E8AC51] border border-[#E8AC51]/50 text-[11px] font-semibold uppercase tracking-wider rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>PREENCHER DADOS DE TESTE</span>
-            </button>
+            {!isEditMode && (
+              <button
+                type="button"
+                onClick={handleFillDemoData}
+                className="px-4 py-2.5 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-[11px] font-medium uppercase tracking-wider rounded-xl inline-flex items-center gap-2 transition-colors cursor-pointer"
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                <span>PREENCHER DADOS DE TESTE</span>
+              </button>
+            )}
           </div>
         </header>
 
         {/* Formulário + Barra de 6 Abas */}
-        <form id="add-talent-form" onSubmit={handleCreateTalent} className="space-y-5">
-          <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-1 flex items-center gap-1 overflow-x-auto whitespace-nowrap">
+        <form id="add-talent-form" onSubmit={handleSubmitTalent} className="space-y-5">
+          <div className="bg-[#141417] border border-[#27272A] rounded-xl p-1 flex items-center gap-1 overflow-x-auto whitespace-nowrap">
             {TABS.map((tab) => {
               const Icon = tab.icon;
               const isActive = activeTab === tab.id;
@@ -558,22 +849,22 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
                   onClick={() => setActiveTab(tab.id)}
                   className={`px-4 py-2.5 rounded-lg inline-flex items-center gap-2 text-xs font-medium transition-colors cursor-pointer shrink-0 ${
                     isActive
-                      ? 'bg-[#880E1B] text-white font-semibold shadow-sm'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/[0.03]'
+                      ? 'bg-[#27272A] text-white font-medium shadow-sm'
+                      : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03]'
                   }`}
                 >
                   <Icon
                     className={`w-3.5 h-3.5 ${
-                      isActive ? 'text-white' : 'text-neutral-400'
+                      isActive ? 'text-white' : 'text-[#A1A1AA]'
                     }`}
                   />
                   <span>{tab.label}</span>
                   {tab.id === 'midia' && mediaItems.length > 0 && (
                     <span
-                      className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold ${
+                      className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-semibold tabular-nums ${
                         isActive
-                          ? 'bg-[#161617]/50 text-[#E8AC51]'
-                          : 'bg-[#880E1B] text-white'
+                          ? 'bg-[#09090B] text-[#F4F4F5]'
+                          : 'bg-[#27272A] text-[#F4F4F5]'
                       }`}
                     >
                       {mediaItems.length}
@@ -670,13 +961,13 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
       </div>
 
       {/* Barra Fixa Inferior: CANCELAR | SALVAR */}
-      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#161617]/95 backdrop-blur-md border-t border-white/10">
+      <div className="fixed bottom-0 left-0 right-0 z-40 bg-[#09090B]/95 backdrop-blur-md border-t border-[#27272A]">
         <div className="max-w-[1600px] mx-auto px-4 md:px-6 lg:px-8 py-3 flex items-center justify-end gap-3">
           <button
             type="button"
             disabled={isSaving}
             onClick={() => (onBackToList ? onBackToList() : navigate('/talentos'))}
-            className="px-5 py-2 bg-[#1c1c1e] hover:bg-white/5 text-neutral-300 border border-white/10 text-xs font-semibold uppercase tracking-wider rounded-lg transition-colors cursor-pointer disabled:opacity-50"
+            className="px-5 py-2 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-xs font-medium uppercase tracking-wider rounded-lg transition-colors cursor-pointer disabled:opacity-50"
           >
             CANCELAR
           </button>
@@ -685,7 +976,7 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
             type="submit"
             form="add-talent-form"
             disabled={isSaving}
-            className="px-6 py-2 bg-[#880E1B] hover:bg-[#a31121] active:scale-[0.99] text-white text-xs font-bold uppercase tracking-wider rounded-lg shadow-md inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
+            className="px-6 py-2 bg-[#FAFAFA] hover:bg-zinc-200 active:scale-[0.99] text-[#09090B] text-xs font-medium uppercase tracking-wider rounded-lg shadow-md inline-flex items-center gap-2 transition-all cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSaving ? (
               <>
@@ -695,7 +986,7 @@ export default function AddTalent({ onBackToList, onTalentCreated }) {
             ) : (
               <>
                 <Save className="w-3.5 h-3.5" />
-                <span>SALVAR</span>
+                <span>{isEditMode ? 'SALVAR ALTERAÇÕES' : 'SALVAR'}</span>
               </>
             )}
           </button>

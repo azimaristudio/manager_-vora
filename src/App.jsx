@@ -113,6 +113,44 @@ function AppRoutes() {
     );
   };
 
+  const handleTalentUpdated = (updatedTalent) => {
+    if (!updatedTalent?.id) return;
+    setTalents((prev) =>
+      prev.some((t) => String(t.id) === String(updatedTalent.id))
+        ? prev.map((t) =>
+            String(t.id) === String(updatedTalent.id) ? updatedTalent : t
+          )
+        : [updatedTalent, ...prev]
+    );
+  };
+
+  const handleTalentsDeleted = (deletedIds = []) => {
+    if (!Array.isArray(deletedIds) || deletedIds.length === 0) return;
+    const deletedSet = new Set(deletedIds.map(String));
+    setTalents((prev) => prev.filter((t) => !deletedSet.has(String(t.id))));
+  };
+
+  const handleTalentStatusUpdated = (talentId, newStatus) => {
+    if (!talentId) return;
+    setTalents((prev) =>
+      prev.map((t) =>
+        String(t.id) === String(talentId)
+          ? {
+              ...t,
+              status: newStatus,
+              overview: {
+                ...t.overview,
+                info: {
+                  ...t.overview?.info,
+                  status: newStatus,
+                },
+              },
+            }
+          : t
+      )
+    );
+  };
+
   const handleSaveContact = (groupKey, contactObj) => {
     const targetGroup = groupKey || 'fornecedores';
     setContactsData((prev) => {
@@ -234,6 +272,8 @@ function AppRoutes() {
                 isLoading={talentsLoading}
                 error={talentsError}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
+                onTalentsDeleted={handleTalentsDeleted}
+                onTalentStatusUpdated={handleTalentStatusUpdated}
               />
             </AppLayout>
           }
@@ -252,6 +292,26 @@ function AppRoutes() {
               <AddTalent
                 onBackToList={() => navigate('/talentos')}
                 onTalentCreated={handleTalentCreated}
+              />
+            </AppLayout>
+          }
+        />
+
+        {/* Rota (/talentos/editar/:id): Edição de Talento */}
+        <Route
+          path="/talentos/editar/:id"
+          element={
+            <AppLayout
+              hideSidebar={true}
+              hideSubHeader={true}
+              customTalents={talents}
+              onOpenAddTalent={() => navigate('/talentos/novo')}
+            >
+              <AddTalent
+                talents={talents}
+                onBackToList={() => navigate('/talentos')}
+                onTalentCreated={handleTalentCreated}
+                onTalentUpdated={handleTalentUpdated}
               />
             </AppLayout>
           }

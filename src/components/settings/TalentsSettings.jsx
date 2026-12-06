@@ -256,9 +256,9 @@ export default function TalentsSettings() {
   return (
     <div className="flex flex-col md:flex-row gap-8 lg:gap-12 pt-1 items-start">
       {/* Barra Lateral Esquerda (Fundo cinzento claro com item ativo branco) */}
-      <aside className="w-full md:w-52 shrink-0 bg-[#1c1c1e]">
+      <aside className="w-full md:w-52 shrink-0 bg-[#141417]">
         {/* Espaçamento superior cinzento conforme Imagem 65 */}
-        <div className="h-8 bg-[#1c1c1e]" />
+        <div className="h-8 bg-[#141417]" />
 
         <nav className="flex flex-col">
           {TALENT_SIDEBAR_SECTIONS.map((section) => {
@@ -271,8 +271,8 @@ export default function TalentsSettings() {
                 onClick={() => setActiveSection(section.key)}
                 className={`w-full text-left px-3 py-2 text-xs transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#1c1c1e] text-[#E8AC51] font-normal'
-                    : 'bg-[#1c1c1e] hover:bg-[#1c1c1e] text-[#E8AC51] font-normal'
+                    ? 'bg-[#141417] text-[#F4F4F5] font-normal'
+                    : 'bg-[#141417] hover:bg-[#141417] text-[#F4F4F5] font-normal'
                 }`}
               >
                 {section.label}
@@ -282,7 +282,7 @@ export default function TalentsSettings() {
         </nav>
 
         {/* Espaçamento inferior cinzento conforme Imagem 65 */}
-        <div className="h-6 bg-[#1c1c1e]" />
+        <div className="h-6 bg-[#141417]" />
       </aside>
 
       {/* Área de Conteúdo Principal (Direita) */}

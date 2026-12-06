@@ -69,18 +69,18 @@ export default function Contacts({
   return (
     <div className="w-full pb-20 select-none">
       {/* 1. Sub-Cabeçalho: Breadcrumb "Início > Contatos" + Busca + Botão "+" */}
-      <div className="w-full bg-[#161617] border border-white/10 rounded-xs px-4 py-2.5 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-neutral-400">
+      <div className="w-full bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-2.5 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
           <Link
             to="/"
-            className="text-[#E8AC51] hover:underline font-normal cursor-pointer"
+            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
           >
             Início
           </Link>
           <span>&gt;</span>
           <Link
             to="/contatos"
-            className="text-[#E8AC51] hover:underline font-normal cursor-pointer"
+            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
           >
             Contatos
           </Link>
@@ -88,8 +88,8 @@ export default function Contacts({
 
         {/* Barra de Busca "Buscar um contato" + Botão Azul "+" */}
         <div className="flex items-center gap-2">
-          <div className="flex items-center bg-[#1c1c1e] border border-white/10 rounded-xs overflow-hidden focus-within:border-[#880E1B] transition-colors w-full sm:w-64">
-            <span className="px-2.5 py-1.5 bg-[#161617] border-r border-white/10 text-neutral-400">
+          <div className="flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden focus-within:border-[#FAFAFA]/45 transition-colors w-full sm:w-64">
+            <span className="px-2.5 py-1.5 bg-[#09090B] border-r border-[#27272A] text-[#A1A1AA]">
               <Search className="w-3.5 h-3.5" />
             </span>
             <input
@@ -97,7 +97,7 @@ export default function Contacts({
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar um contato"
-              className="w-full px-2.5 py-1 text-xs text-white placeholder:text-neutral-400 outline-none"
+              className="w-full px-2.5 py-1 text-xs text-white placeholder:text-[#A1A1AA] outline-none"
             />
           </div>
 
@@ -105,7 +105,7 @@ export default function Contacts({
             type="button"
             onClick={handleGoToNewContact}
             title="Adicionar Novo Contato"
-            className="px-2.5 py-1.5 bg-[#880E1B] hover:bg-[#a31121] text-white rounded-xs shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
+            className="px-2.5 py-1.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
           >
             <Plus className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -113,7 +113,7 @@ export default function Contacts({
       </div>
 
       {/* 2. Navegação por Abas: Clientes | Fornecedores | Outros Contatos */}
-      <div className="flex flex-wrap items-end border-b border-white/10">
+      <div className="flex flex-wrap items-end border-b border-[#27272A]">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const isActive = activeTab === tab.id;
@@ -127,11 +127,11 @@ export default function Contacts({
               }}
               className={`px-4 py-3 flex items-center gap-2.5 text-xs border-t border-x rounded-t-xs transition-colors cursor-pointer mr-1 ${
                 isActive
-                  ? 'bg-[#1c1c1e] border-white/10 text-white font-semibold -mb-px pb-[13px]'
-                  : 'bg-[#161617] border-white/10 text-neutral-400 hover:bg-[#1c1c1e]'
+                  ? 'bg-[#141417] border-[#27272A] text-white font-semibold -mb-px pb-[13px]'
+                  : 'bg-[#09090B] border-[#27272A] text-[#A1A1AA] hover:bg-[#141417]'
               }`}
             >
-              <span className="w-6 h-6 rounded-full bg-[#1c1c1e] text-white flex items-center justify-center shrink-0">
+              <span className="w-6 h-6 rounded-full bg-[#141417] text-white flex items-center justify-center shrink-0">
                 <Icon className="w-3.5 h-3.5" />
               </span>
               <span>{tab.label}</span>
@@ -142,14 +142,14 @@ export default function Contacts({
 
       {/* 3. Barra Alfabética (TODOS + A..Z) + Botão Reset + Paginação */}
       <div className="py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center border border-white/10 rounded-xs overflow-hidden bg-[#161617]">
+        <div className="flex flex-wrap items-center border border-[#27272A] rounded-xs overflow-hidden bg-[#09090B]">
           <button
             type="button"
             onClick={() => setActiveLetter('TODOS')}
             className={`px-3.5 py-1.5 text-[11px] font-semibold uppercase transition-colors cursor-pointer ${
               activeLetter === 'TODOS'
-                ? 'bg-[#880E1B] text-white'
-                : 'text-neutral-400 hover:bg-[#1c1c1e]'
+                ? 'bg-[#27272A] text-white'
+                : 'text-[#A1A1AA] hover:bg-[#141417]'
             }`}
           >
             TODOS
@@ -161,10 +161,10 @@ export default function Contacts({
                 key={letter}
                 type="button"
                 onClick={() => setActiveLetter(letter)}
-                className={`w-6 py-1.5 text-[10px] border-l border-white/10 transition-colors cursor-pointer ${
+                className={`w-6 py-1.5 text-[10px] border-l border-[#27272A] transition-colors cursor-pointer ${
                   isCurrent
-                    ? 'bg-[#880E1B] text-white font-bold'
-                    : 'text-neutral-400 hover:bg-[#1c1c1e]'
+                    ? 'bg-[#27272A] text-white font-bold'
+                    : 'text-[#A1A1AA] hover:bg-[#141417]'
                 }`}
               >
                 {letter}
@@ -182,12 +182,12 @@ export default function Contacts({
               setSearchQuery('');
             }}
             title="Limpar filtro alfabético"
-            className="p-1.5 bg-[#E8AC51] hover:bg-[#d99b3f] text-white rounded-xs transition-colors cursor-pointer"
+            className="p-1.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs transition-colors cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
 
-          <div className="flex items-center gap-2 text-xs text-neutral-400">
+          <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
             <span>
               <strong className="font-bold text-white">1</strong> -{' '}
               <strong className="font-bold text-white">
@@ -199,16 +199,16 @@ export default function Contacts({
               </strong>
             </span>
 
-            <div className="inline-flex border border-white/10 rounded-xs overflow-hidden bg-[#161617]">
+            <div className="inline-flex border border-[#27272A] rounded-xs overflow-hidden bg-[#09090B]">
               <button
                 type="button"
-                className="p-1.5 text-neutral-400 hover:bg-[#1c1c1e] transition-colors cursor-pointer"
+                className="p-1.5 text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
               <button
                 type="button"
-                className="p-1.5 border-l border-white/10 text-neutral-400 hover:bg-[#1c1c1e] transition-colors cursor-pointer"
+                className="p-1.5 border-l border-[#27272A] text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -218,10 +218,10 @@ export default function Contacts({
       </div>
 
       {/* 4. Tabela de Dados de Contatos (Fiel às imagens 14, 15 e 16) */}
-      <div className="w-full border border-white/10 rounded-xs overflow-x-auto whitespace-nowrap shadow-2xs">
+      <div className="w-full border border-[#27272A] rounded-xs overflow-x-auto whitespace-nowrap shadow-2xs">
         <table className="w-full border-collapse text-left min-w-[820px]">
           <thead>
-            <tr className="bg-[#880E1B] text-white text-[11px] font-medium">
+            <tr className="bg-[#27272A] text-white text-[11px] font-medium">
               <th className="py-2.5 px-3 w-[6%]">
                 <div className="inline-flex items-center gap-1">
                   <span>#</span>
@@ -242,7 +242,7 @@ export default function Contacts({
                   <Search className="w-3 h-3 opacity-85" />
                 </div>
               </th>
-              <th className="py-2.5 px-3 w-[9%] bg-[#1c1c1e] text-center">
+              <th className="py-2.5 px-3 w-[9%] bg-[#141417] text-center">
                 <div className="inline-flex items-center justify-center gap-1">
                   <span>Ativo</span>
                   <Search className="w-3 h-3 opacity-85" />
@@ -292,10 +292,10 @@ export default function Contacts({
               filteredList.map((contact, idx) => (
                 <tr
                   key={contact.id}
-                  className="bg-[#161617] hover:bg-[#1c1c1e] border-b border-white/10 text-xs text-neutral-400 transition-colors animate-content-fade"
+                  className="bg-[#09090B] hover:bg-[#141417] border-b border-[#27272A] text-xs text-[#A1A1AA] transition-colors animate-content-fade"
                 >
                   {/* # */}
-                  <td className="py-2.5 px-3 text-neutral-400">{idx + 1}</td>
+                  <td className="py-2.5 px-3 text-[#A1A1AA]">{idx + 1}</td>
 
                   {/* Nome */}
                   <td className="py-2.5 px-3">
@@ -309,7 +309,7 @@ export default function Contacts({
                           },
                         })
                       }
-                      className="font-bold text-[#E8AC51] hover:underline cursor-pointer text-left"
+                      className="font-bold text-[#F4F4F5] hover:underline cursor-pointer text-left"
                     >
                       {contact.name}
                     </button>
@@ -317,7 +317,7 @@ export default function Contacts({
 
                   {/* Tipo (Ícone de Empresa ou Pessoa) */}
                   <td className="py-2.5 px-3 text-center">
-                    <div className="inline-flex items-center justify-center text-neutral-400">
+                    <div className="inline-flex items-center justify-center text-[#A1A1AA]">
                       {contact.entityType === 'person' ? (
                         <User className="w-3.5 h-3.5" />
                       ) : (
@@ -327,19 +327,19 @@ export default function Contacts({
                   </td>
 
                   {/* Ativo */}
-                  <td className="py-2.5 px-3 text-center text-neutral-400">
+                  <td className="py-2.5 px-3 text-center text-[#A1A1AA]">
                     {contact.statusLabel || 'Ativo'}
                   </td>
 
                   {/* Categoria (Tag Azul) */}
                   <td className="py-2.5 px-3">
-                    <span className="inline-block px-2 py-0.5 bg-[#880E1B] text-white text-[10px] font-semibold rounded-xs">
+                    <span className="inline-block px-2 py-0.5 bg-[#27272A] text-white text-[10px] font-semibold rounded-xs">
                       {contact.category || 'Agencia'}
                     </span>
                   </td>
 
                   {/* Localização */}
-                  <td className="py-2.5 px-3 text-neutral-400">
+                  <td className="py-2.5 px-3 text-[#A1A1AA]">
                     {contact.location || 'Recife, Brazil'}
                   </td>
 
@@ -356,7 +356,7 @@ export default function Contacts({
                             [contact.id]: e.target.value,
                           }))
                         }
-                        className="px-2 py-1 text-[11px] bg-[#1c1c1e] border border-white/10 rounded-xs text-neutral-400 outline-none focus:border-[#880E1B] max-w-[105px]"
+                        className="px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-xs text-[#A1A1AA] outline-none focus:border-[#FAFAFA]/45 max-w-[105px]"
                       >
                         <option value="">Faça uma seleção</option>
                         <option value="Sophia Booker">Sophia Booker</option>
@@ -373,7 +373,7 @@ export default function Contacts({
                             );
                           }
                         }}
-                        className="px-2 py-1 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-bold uppercase rounded-xs cursor-pointer"
+                        className="px-2 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-bold uppercase rounded-xs cursor-pointer"
                       >
                         OK
                       </button>
@@ -383,14 +383,14 @@ export default function Contacts({
                   {/* Classificação (Estrelas + Ícone de Lápis) */}
                   <td className="py-2.5 px-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5 text-neutral-400">
+                      <div className="flex items-center gap-0.5 text-[#A1A1AA]">
                         {[1, 2, 3, 4, 5].map((star) => (
                           <Star
                             key={star}
                             className={`w-3 h-3 ${
                               star <= (contact.rating || 0)
                                 ? 'text-amber-400 fill-amber-400'
-                                : 'text-neutral-400'
+                                : 'text-[#A1A1AA]'
                             }`}
                           />
                         ))}
@@ -406,7 +406,7 @@ export default function Contacts({
                           })
                         }
                         title="Editar Contato"
-                        className="text-[#E8AC51] hover:text-[#E8AC51] cursor-pointer"
+                        className="text-[#F4F4F5] hover:text-[#F4F4F5] cursor-pointer"
                       >
                         <Pencil className="w-3.5 h-3.5 fill-current" />
                       </button>
@@ -419,7 +419,7 @@ export default function Contacts({
               <tr>
                 <td
                   colSpan={8}
-                  className="bg-[#161617] py-10 px-4 text-center text-xs text-neutral-400 animate-content-fade"
+                  className="bg-[#09090B] py-10 px-4 text-center text-xs text-[#A1A1AA] animate-content-fade"
                 >
                   Nenhum resultado para esta consulta
                 </td>

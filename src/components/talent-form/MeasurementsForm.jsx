@@ -15,10 +15,10 @@ import {
 } from '../../data/talentFormOptions';
 
 const SELECT_CLASS =
-  'w-full px-2.5 py-1.5 text-xs bg-[#161617] text-white border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none transition-colors';
+  'w-full px-2.5 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
 
 const INPUT_CLASS =
-  'w-full px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none transition-colors';
+  'w-full px-2.5 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
 
 export default function MeasurementsForm({ formData, onNestedChange }) {
   const { measurements } = formData;
@@ -30,9 +30,9 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
   return (
     <div className="space-y-5">
       {/* 1. Medidas */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs">
-        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-white/10">
-          <Ruler className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
+        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#27272A]">
+          <Ruler className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">Medidas</h3>
         </div>
 
@@ -59,7 +59,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
             { field: 'hairColor', label: 'Cabelo', options: HAIR_COLOR_OPTIONS },
           ].map(({ field, label, options }) => (
             <div key={field} className="grid grid-cols-12 items-center gap-2">
-              <label className="col-span-5 text-xs font-medium text-neutral-400">
+              <label className="col-span-5 text-xs font-medium text-[#A1A1AA]">
                 {label}
               </label>
               <div className="col-span-7">
@@ -81,7 +81,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
 
           {/* Cor de Cabelo */}
           <div className="grid grid-cols-12 items-center gap-2 py-1">
-            <label className="col-span-5 text-xs font-medium text-neutral-400">
+            <label className="col-span-5 text-xs font-medium text-[#A1A1AA]">
               Cor de Cabelo
             </label>
             <div className="col-span-7 flex items-center gap-4">
@@ -99,7 +99,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                     value={opt.value}
                     checked={measurements.hairDye === opt.value}
                     onChange={(e) => handleField('hairDye', e.target.value)}
-                    className="accent-[#880E1B] cursor-pointer"
+                    className="accent-[#FAFAFA] cursor-pointer"
                   />
                   <span>{opt.label}</span>
                 </label>
@@ -127,7 +127,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
             { field: 'shoes', label: 'Sapato', options: SHOES_OPTIONS },
           ].map(({ field, label, options }) => (
             <div key={field} className="grid grid-cols-12 items-center gap-2">
-              <label className="col-span-5 text-xs font-medium text-neutral-400">
+              <label className="col-span-5 text-xs font-medium text-[#A1A1AA]">
                 {label}
               </label>
               <div className="col-span-7">
@@ -150,15 +150,15 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
       </div>
 
       {/* 2. Detalhes de corpo */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs">
-        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-white/10">
-          <Shirt className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
+        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#27272A]">
+          <Shirt className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">Detalhes de corpo</h3>
         </div>
 
         <div className="space-y-3">
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Tom da Pele
             </label>
             <div className="col-span-8">
@@ -178,7 +178,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
           </div>
 
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Cicatrizes
             </label>
             <div className="col-span-8">
@@ -194,7 +194,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
 
           {/* Tatuagem */}
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Tatuagem
             </label>
             <div className="col-span-8 flex flex-wrap items-center gap-2">
@@ -213,7 +213,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                       value={opt.value}
                       checked={measurements.hasTattoo === opt.value}
                       onChange={(e) => handleField('hasTattoo', e.target.value)}
-                      className="accent-[#880E1B] cursor-pointer"
+                      className="accent-[#FAFAFA] cursor-pointer"
                     />
                     <span>{opt.label}</span>
                   </label>
@@ -224,14 +224,14 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                 value={measurements.tattooNotes}
                 onChange={(e) => handleField('tattooNotes', e.target.value)}
                 placeholder="Notas Tatuagem (locais, tamanhos)"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
               />
             </div>
           </div>
 
           {/* Piercing */}
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Piercing
             </label>
             <div className="col-span-8 flex flex-wrap items-center gap-2">
@@ -252,7 +252,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                       onChange={(e) =>
                         handleField('hasPiercing', e.target.value)
                       }
-                      className="accent-[#880E1B] cursor-pointer"
+                      className="accent-[#FAFAFA] cursor-pointer"
                     />
                     <span>{opt.label}</span>
                   </label>
@@ -263,13 +263,13 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                 value={measurements.piercingNotes}
                 onChange={(e) => handleField('piercingNotes', e.target.value)}
                 placeholder="Notas Piercing"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Marcas de Nascimento
             </label>
             <div className="col-span-8">
@@ -284,7 +284,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
           </div>
 
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Restrições Corporais
             </label>
             <div className="col-span-8">
@@ -300,7 +300,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
 
           {/* Restrições Alimentares */}
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Restrições Alimentares
             </label>
             <div className="col-span-8 flex flex-wrap items-center gap-2">
@@ -321,7 +321,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                       onChange={(e) =>
                         handleField('hasFoodRestriction', e.target.value)
                       }
-                      className="accent-[#880E1B] cursor-pointer"
+                      className="accent-[#FAFAFA] cursor-pointer"
                     />
                     <span>{opt.label}</span>
                   </label>
@@ -334,7 +334,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                   handleField('foodRestrictionNotes', e.target.value)
                 }
                 placeholder="Notas De Restrições Alimentares"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none"
+                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
               />
             </div>
           </div>
@@ -342,9 +342,9 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
       </div>
 
       {/* 3. Restrições para sessão fotográfica */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs">
-        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-white/10">
-          <Camera className="w-4 h-4 text-[#E8AC51] shrink-0" />
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
+        <div className="flex items-center gap-2 pb-3 mb-4 border-b border-[#27272A]">
+          <Camera className="w-4 h-4 text-[#F4F4F5] shrink-0" />
           <h3 className="text-sm font-semibold text-white">
             Restrições para sessão fotográfica
           </h3>
@@ -352,7 +352,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
 
         <div className="space-y-3">
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Topless
             </label>
             <div className="col-span-8 flex items-center gap-4">
@@ -372,7 +372,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                     onChange={(e) =>
                       handleField('toplessRestriction', e.target.value)
                     }
-                    className="accent-[#880E1B] cursor-pointer"
+                    className="accent-[#FAFAFA] cursor-pointer"
                   />
                   <span>{opt.label}</span>
                 </label>
@@ -381,7 +381,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
           </div>
 
           <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-neutral-400">
+            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
               Nudez total
             </label>
             <div className="col-span-8 flex items-center gap-4">
@@ -401,7 +401,7 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
                     onChange={(e) =>
                       handleField('fullNudityRestriction', e.target.value)
                     }
-                    className="accent-[#880E1B] cursor-pointer"
+                    className="accent-[#FAFAFA] cursor-pointer"
                   />
                   <span>{opt.label}</span>
                 </label>

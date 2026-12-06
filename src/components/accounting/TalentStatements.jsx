@@ -27,19 +27,19 @@ export default function TalentStatements({ isLoading: externalLoading }) {
   return (
     <div className="pt-2">
       {/* Barra Superior de Extratos Talentos (Imagem 62) */}
-      <div className="bg-[#161617] border border-white/10 rounded-xs px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 mb-2">
+      <div className="bg-[#09090B] border border-[#27272A] rounded-xs px-3 py-2.5 flex flex-wrap items-center justify-between gap-3 mb-2">
         {/* Botões à Esquerda */}
         <div className="flex flex-wrap items-center gap-1.5">
           <button
             type="button"
-            className="h-8 px-3 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
           >
             NOVO EXTRATO
           </button>
 
           <button
             type="button"
-            className="h-8 px-3 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <RefreshCw className="w-3 h-3 stroke-[2.5]" />
             <span>ATUALIZAR SALDOS</span>
@@ -47,7 +47,7 @@ export default function TalentStatements({ isLoading: externalLoading }) {
 
           <button
             type="button"
-            className="h-8 px-3 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1 transition-colors cursor-pointer"
           >
             <Plus className="w-3 h-3 stroke-[3]" />
             <span>ADICIONAR ENTRADAS/SAÍDAS</span>
@@ -55,7 +55,7 @@ export default function TalentStatements({ isLoading: externalLoading }) {
 
           <button
             type="button"
-            className="h-8 px-3 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
             <Download className="w-3 h-3 stroke-[2.5]" />
             <span>EXPORTAÇÃO EXCEL</span>
@@ -63,11 +63,11 @@ export default function TalentStatements({ isLoading: externalLoading }) {
         </div>
 
         {/* Filtros à Direita: Status do talento, Currency e Paginação */}
-        <div className="flex flex-wrap items-center gap-2 text-xs text-neutral-400">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-[#A1A1AA]">
           <button
             type="button"
             title="Atualizar"
-            className="text-[#E8AC51] hover:text-[#d99b3f] cursor-pointer"
+            className="text-[#F4F4F5] hover:text-[#E4E4E7] cursor-pointer"
           >
             <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
           </button>
@@ -77,13 +77,13 @@ export default function TalentStatements({ isLoading: externalLoading }) {
             <select
               value={talentStatus}
               onChange={(e) => setTalentStatus(e.target.value)}
-              className="w-full h-8 px-2.5 pr-6 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] font-bold text-white appearance-none focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-8 px-2.5 pr-6 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
             >
               <option value="Ativo">Ativo</option>
               <option value="Inativo">Inativo</option>
               <option value="Todos">Todos</option>
             </select>
-            <ChevronDown className="w-3 h-3 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3 h-3 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           <span className="ml-1">Currency</span>
@@ -91,13 +91,13 @@ export default function TalentStatements({ isLoading: externalLoading }) {
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value)}
-              className="w-full h-8 px-2.5 pr-6 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] font-bold text-white appearance-none focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-8 px-2.5 pr-6 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
             >
               <option value="BRL">BRL</option>
               <option value="USD">USD</option>
               <option value="EUR">EUR</option>
             </select>
-            <ChevronDown className="w-3 h-3 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3 h-3 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
 
           <span className="px-2 text-xs text-white">
@@ -107,13 +107,13 @@ export default function TalentStatements({ isLoading: externalLoading }) {
           <div className="flex items-center gap-1">
             <button
               type="button"
-              className="w-6 h-7 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-neutral-400 rounded-xs flex items-center justify-center cursor-pointer"
+              className="w-6 h-7 bg-[#141417] hover:bg-[#141417] text-[#A1A1AA] rounded-xs flex items-center justify-center cursor-pointer"
             >
               <ChevronLeft className="w-3.5 h-3.5" />
             </button>
             <button
               type="button"
-              className="w-6 h-7 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-neutral-400 rounded-xs flex items-center justify-center cursor-pointer"
+              className="w-6 h-7 bg-[#141417] hover:bg-[#141417] text-[#A1A1AA] rounded-xs flex items-center justify-center cursor-pointer"
             >
               <ChevronRight className="w-3.5 h-3.5" />
             </button>
@@ -122,11 +122,11 @@ export default function TalentStatements({ isLoading: externalLoading }) {
       </div>
 
       {/* Tabela com Dados do Talento Simulado: sophia évora */}
-      <div className="border border-white/10 rounded-xs overflow-hidden bg-[#1c1c1e]">
+      <div className="border border-[#27272A] rounded-xs overflow-hidden bg-[#141417]">
         <div className="overflow-x-auto whitespace-nowrap">
           <table className="w-full min-w-[960px] border-collapse">
             <thead>
-              <tr className="bg-[#880E1B] text-white text-[10px] font-normal">
+              <tr className="bg-[#27272A] text-white text-[10px] font-normal">
                 <th className="py-2.5 px-3 text-left w-56">
                   <div className="inline-flex items-center gap-1">
                     <span>Talento</span>
@@ -154,11 +154,11 @@ export default function TalentStatements({ isLoading: externalLoading }) {
               {isLoading ? (
                 <TableRowSkeleton columns={11} rows={5} />
               ) : (
-                <tr className="border-b border-white/10 text-[11px] text-white hover:bg-[#1c1c1e] animate-content-fade">
+                <tr className="border-b border-[#27272A] text-[11px] text-white hover:bg-[#141417] animate-content-fade">
                   {/* Coluna Talento: avatar ÉVORA + sophia évora */}
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-full border border-white/10 bg-[#1c1c1e] flex flex-col items-center justify-center shrink-0">
+                      <div className="w-7 h-7 rounded-full border border-[#27272A] bg-[#141417] flex flex-col items-center justify-center shrink-0">
                         <span className="text-[5px] font-serif tracking-widest text-white">
                           ÉVORA
                         </span>
@@ -169,13 +169,13 @@ export default function TalentStatements({ isLoading: externalLoading }) {
                     </div>
                   </td>
                   <td className="py-3 px-2" />
-                  <td className="py-3 px-2 text-[10px] text-neutral-400 leading-tight">
+                  <td className="py-3 px-2 text-[10px] text-[#A1A1AA] leading-tight">
                     30/Oct/26 - 30/
                     <br />
                     Oct/31
                   </td>
-                  <td className="py-3 px-2 text-[10px] text-neutral-400">
-                    0.00 <span className="text-neutral-400">BRL</span>
+                  <td className="py-3 px-2 text-[10px] text-[#A1A1AA]">
+                    0.00 <span className="text-[#A1A1AA]">BRL</span>
                   </td>
                   <td className="py-3 px-2" />
                   <td className="py-3 px-2" />
@@ -184,7 +184,7 @@ export default function TalentStatements({ isLoading: externalLoading }) {
                   <td className="py-3 px-2" />
                   <td className="py-3 px-2" />
                   <td className="py-3 px-3 text-right font-bold text-white text-[11px]">
-                    0.00 <span className="font-normal text-neutral-400">BRL</span>
+                    0.00 <span className="font-normal text-[#A1A1AA]">BRL</span>
                   </td>
                 </tr>
               )}
@@ -193,7 +193,7 @@ export default function TalentStatements({ isLoading: externalLoading }) {
         </div>
 
         {/* Notas em rodapé com asteriscos explicando os valores */}
-        <div className="px-3 pt-3 pb-36 text-right text-[10px] text-neutral-400 space-y-1 bg-[#1c1c1e]">
+        <div className="px-3 pt-3 pb-36 text-right text-[10px] text-[#A1A1AA] space-y-1 bg-[#141417]">
           <p>* Valor disponível a receber</p>
           <p>**Valor pago diretamente ao talento pelo cliente</p>
         </div>

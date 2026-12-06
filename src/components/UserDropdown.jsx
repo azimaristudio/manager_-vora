@@ -14,18 +14,18 @@ export default function UserDropdown({ onClose }) {
 
   return (
     <div
-      className="absolute right-0 top-full mt-2.5 w-48 bg-[#1c1c1e] border border-white/10 rounded-xs shadow-lg py-2.5 z-50 text-xs text-neutral-400 select-none"
+      className="absolute right-0 top-full mt-2.5 w-48 bg-[#141417] border border-[#27272A] rounded-xs shadow-lg py-2.5 z-50 text-xs text-[#A1A1AA] select-none"
       onClick={(e) => e.stopPropagation()}
     >
       {/* Seta superior apontando para o ícone de perfil */}
-      <div className="absolute -top-1.5 right-4 w-3 h-3 bg-[#1c1c1e] border-t border-l border-white/10 rotate-45" />
+      <div className="absolute -top-1.5 right-4 w-3 h-3 bg-[#141417] border-t border-l border-[#27272A] rotate-45" />
 
       {/* Cabeçalho do Dropdown: Nome do utilizador e agência em negrito */}
       <div className="relative px-3.5 pb-2">
-        <p className="text-[12px] text-neutral-400 leading-tight font-normal">
+        <p className="text-[12px] text-[#A1A1AA] leading-tight font-normal">
           Mozart de Marias
         </p>
-        <p className="text-[11px] font-bold text-[#E8AC51] uppercase tracking-tight mt-0.5">
+        <p className="text-[11px] font-bold text-[#F4F4F5] uppercase tracking-tight mt-0.5">
           ÉVORA MODELS
         </p>
       </div>
@@ -35,57 +35,57 @@ export default function UserDropdown({ onClose }) {
         <button
           type="button"
           onClick={() => handleNavigate('/minha-conta')}
-          className="w-full px-3.5 py-1.5 text-left hover:bg-[#880E1B] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-1.5 text-left hover:bg-[#27272A] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
         >
-          <User className="w-3.5 h-3.5 fill-[#E8AC51] text-[#E8AC51] shrink-0" />
+          <User className="w-3.5 h-3.5 fill-[#F4F4F5] text-[#F4F4F5] shrink-0" />
           <span>Minha conta</span>
         </button>
       </div>
 
       {/* Separador */}
-      <div className="border-t border-white/10 my-1.5" />
+      <div className="border-t border-[#27272A] my-1.5" />
 
       {/* Segunda secção (links): Website, Tutoriais e Configurações */}
       <div className="space-y-0.5">
         <button
           type="button"
           onClick={() => handleNavigate('#')}
-          className="w-full px-3.5 py-1.5 text-left hover:bg-[#880E1B] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-1.5 text-left hover:bg-[#27272A] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
         >
-          <Monitor className="w-3.5 h-3.5 text-[#E8AC51] stroke-[2.2] shrink-0" />
+          <Monitor className="w-3.5 h-3.5 text-[#F4F4F5] stroke-[2.2] shrink-0" />
           <span>Website</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleNavigate('#')}
-          className="w-full px-3.5 py-1.5 text-left hover:bg-[#880E1B] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-1.5 text-left hover:bg-[#27272A] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
         >
-          <BookOpen className="w-3.5 h-3.5 fill-[#E8AC51] text-[#E8AC51] shrink-0" />
+          <BookOpen className="w-3.5 h-3.5 fill-[#F4F4F5] text-[#F4F4F5] shrink-0" />
           <span>Tutoriais</span>
         </button>
 
         <button
           type="button"
           onClick={() => handleNavigate('/configuracoes')}
-          className="w-full px-3.5 py-1.5 text-left hover:bg-[#880E1B] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-1.5 text-left hover:bg-[#27272A] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
         >
-          <Settings className="w-3.5 h-3.5 fill-[#E8AC51] text-[#E8AC51] shrink-0" />
+          <Settings className="w-3.5 h-3.5 fill-[#F4F4F5] text-[#F4F4F5] shrink-0" />
           <span>Configurações</span>
         </button>
       </div>
 
       {/* Separador */}
-      <div className="border-t border-white/10 my-1.5" />
+      <div className="border-t border-[#27272A] my-1.5" />
 
       {/* Rodapé do Dropdown: Sair */}
       <div className="pt-0.5">
         <button
           type="button"
           onClick={() => handleNavigate('/login')}
-          className="w-full px-3.5 py-1.5 text-left hover:bg-[#880E1B] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
+          className="w-full px-3.5 py-1.5 text-left hover:bg-[#27272A] flex items-center gap-2.5 text-xs text-neutral-100 hover:text-white transition-colors cursor-pointer"
         >
-          <Power className="w-3.5 h-3.5 text-[#E8AC51] stroke-[2.5] shrink-0" />
+          <Power className="w-3.5 h-3.5 text-[#F4F4F5] stroke-[2.5] shrink-0" />
           <span>Sair</span>
         </button>
       </div>

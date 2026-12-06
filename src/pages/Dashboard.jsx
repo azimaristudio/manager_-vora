@@ -17,8 +17,6 @@ import {
   ChevronRight,
   CheckCircle2,
   Sparkles,
-  Package,
-  Briefcase,
   Send,
   Eye,
   EyeOff,
@@ -30,7 +28,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Hoje',
     time: '09:30',
     type: 'Casting',
-    badgeBg: 'bg-[#f8b400] text-[#161617]',
+    badgeBg: 'bg-amber-500/15 text-amber-400 border border-amber-500/20',
     talent: 'Sophia Évora',
     client: 'Vogue Brasil • Editorial Resort',
     location: 'Estúdio Bob Wolfenson (SP)',
@@ -40,7 +38,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Hoje',
     time: '11:00',
     type: 'P. Roupa',
-    badgeBg: 'bg-[#3ab565] text-white',
+    badgeBg: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20',
     talent: 'Helena Valente',
     client: 'Animale • Coleção Inverno',
     location: 'Showroom Jardins',
@@ -50,7 +48,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Hoje',
     time: '14:30',
     type: 'Trabalho',
-    badgeBg: 'bg-[#2aa9d2] text-white',
+    badgeBg: 'bg-blue-500/15 text-blue-400 border border-blue-500/20',
     talent: 'Lucas Montenegro',
     client: 'Natura Homem • Campanha TV',
     location: 'O2 Filmes • Cotia',
@@ -60,7 +58,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Hoje',
     time: '17:00',
     type: 'Callback',
-    badgeBg: 'bg-[#c5299b] text-white',
+    badgeBg: 'bg-violet-500/15 text-violet-400 border border-violet-500/20',
     talent: 'Valentina Costa',
     client: 'Arezzo • Campanha Digital',
     location: 'Online / Zoom Casting',
@@ -70,7 +68,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Amanhã',
     time: '08:15',
     type: 'Vôo',
-    badgeBg: 'bg-[#512da8] text-white',
+    badgeBg: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/25',
     talent: 'Gabriel Albuquerque',
     client: 'LATAM LA3412 (REC → GRU)',
     location: 'Aeroporto Internacional do Recife',
@@ -80,7 +78,7 @@ const UPCOMING_EVENTS_48H = [
     dayLabel: 'Amanhã',
     time: '13:00',
     type: 'Ensaio fotográfico',
-    badgeBg: 'bg-[#9265cc] text-white',
+    badgeBg: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/25',
     talent: 'Amber Rodrigues',
     client: 'Atualização de Book & Polaroids',
     location: 'Azimari Studio • Recife',
@@ -155,8 +153,6 @@ const INCOMPLETE_PROFILES = [
 ];
 
 const MINI_CALENDAR_WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-
-// Dias de Novembro 2026 com eventos marcados (pontinhos dourados)
 const EVENT_DAYS_NOV = new Set([2, 4, 6, 9, 11, 14, 17, 18, 20, 23, 24, 26, 28, 30]);
 
 function FinancialBarColumn({ item, index, maxRevenue, showFinancials }) {
@@ -176,15 +172,17 @@ function FinancialBarColumn({ item, index, maxRevenue, showFinancials }) {
   return (
     <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
       <span
-        className={`text-[10px] font-semibold transition-opacity duration-300 ${
+        className={`text-[10px] font-semibold tabular-nums transition-opacity duration-300 ${
           showFinancials
-            ? 'text-[#E8AC51] opacity-85 group-hover:opacity-100'
-            : 'text-neutral-500 opacity-60'
+            ? item.isCurrent
+              ? 'text-emerald-400 opacity-95'
+              : 'text-[#A1A1AA] opacity-85 group-hover:opacity-100'
+            : 'text-[#A1A1AA] opacity-60'
         }`}
       >
         {formattedLabel}
       </span>
-      <div className="w-full max-w-[38px] bg-white/5 rounded-t-md h-24 flex items-end overflow-hidden p-0.5 border border-white/5">
+      <div className="w-full max-w-[38px] bg-white/5 rounded-t-md h-24 flex items-end overflow-hidden p-0.5 border border-[#27272A]">
         <div
           style={{
             height: showFinancials ? `${heightPercent}%` : '0%',
@@ -194,20 +192,20 @@ function FinancialBarColumn({ item, index, maxRevenue, showFinancials }) {
             showFinancials ? 'transition-all duration-700 ease-out' : 'transition-none'
           } ${
             item.isCurrent
-              ? 'bg-gradient-to-t from-[#880E1B] to-[#E8AC51]'
-              : 'bg-[#880E1B] group-hover:bg-[#a31121]'
+              ? 'bg-gradient-to-t from-emerald-600 to-emerald-400'
+              : 'bg-indigo-500/40 group-hover:bg-indigo-500/60'
           }`}
         />
       </div>
       <div className="text-center">
         <span
           className={`block text-[11px] font-semibold ${
-            item.isCurrent ? 'text-[#E8AC51]' : 'text-neutral-300'
+            item.isCurrent ? 'text-[#F4F4F5]' : 'text-[#A1A1AA]'
           }`}
         >
           {item.month}
         </span>
-        <span className="block text-[9px] text-neutral-400">
+        <span className="block text-[9px] text-[#A1A1AA] tabular-nums">
           {Math.round(animatedJobs)} jobs
         </span>
       </div>
@@ -218,6 +216,7 @@ function FinancialBarColumn({ item, index, maxRevenue, showFinancials }) {
 export default function Dashboard({
   talents = [],
   projectsMap = {},
+  workspaceName = 'Évora Models',
   isLoading: externalLoading,
 }) {
   const navigate = useNavigate();
@@ -275,7 +274,6 @@ export default function Dashboard({
 
   const maxRevenue = Math.max(...SIX_MONTH_PERFORMANCE.map((m) => m.revenue));
 
-  // Novembro 2026 começa num Domingo (offset 6 na grade Seg..Dom) e tem 30 dias
   const novOffset = 6;
   const novDays = Array.from({ length: 30 }, (_, i) => i + 1);
 
@@ -288,62 +286,62 @@ export default function Dashboard({
       {/* 1. CABEÇALHO DE BOAS-VINDAS & AÇÕES RÁPIDAS */}
       <div
         style={{ transitionDelay: '0ms' }}
-        className={`bg-[#1c1c1e] border border-white/10 rounded-xl p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg transition-all duration-500 ease-out ${entranceClass}`}
+        className={`bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg transition-all duration-500 ease-out ${entranceClass}`}
       >
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#E8AC51]">
-            <Sparkles className="w-3.5 h-3.5" />
-            <span>Painel Operacional • Évora Models</span>
+          <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#A1A1AA]">
+            <Sparkles className="w-3.5 h-3.5 text-[#F4F4F5]" />
+            <span>Painel Operacional • {workspaceName}</span>
           </div>
-          <h1 className="text-xl md:text-2xl font-bold text-white tracking-tight">
+          <h1 className="font-serif text-2xl md:text-3xl font-semibold text-[#F4F4F5] tracking-tight">
             Bem-vindo de volta, Mozart de Marias
           </h1>
-          <p className="text-xs text-neutral-400">
+          <p className="text-xs text-[#A1A1AA]">
             Resumo executivo de castings, talentos, pacotes e faturamento da agência em tempo real.
           </p>
         </div>
 
-        {/* Botões Compactos de Ação Rápida (#880E1B) */}
+        {/* 1 Primário (#FAFAFA) + 3 Secundários (Outline #27272A) */}
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => navigate('/talentos/novo')}
-            className="px-3.5 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#E8AC51]" />
+            <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
             <span>Novo Talento</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('/projetos')}
-            className="px-3.5 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#E8AC51]" />
+            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Novo Projeto</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('/pacotes/novo')}
-            className="px-3.5 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#E8AC51]" />
+            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Criar Pacote</span>
           </button>
 
           <button
             type="button"
             onClick={() => navigate('/calendario')}
-            className="px-3.5 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
+            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5] text-[#E8AC51]" />
+            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Agendar Casting</span>
           </button>
         </div>
       </div>
 
-      {/* 2. TOP KPI ROW (4 Cartões Clicáveis) */}
+      {/* 2. TOP KPI ROW */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {[0, 1, 2, 3].map((i) => (
@@ -352,179 +350,178 @@ export default function Dashboard({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-content-fade transition-opacity duration-300">
-          {/* KPI 1: Trabalhos & Castings Hoje */}
+          {/* KPI 1 */}
           <button
             type="button"
             onClick={() => navigate('/calendario')}
             style={{ transitionDelay: '60ms' }}
-            className={`group text-left bg-[#1c1c1e] hover:bg-[#1c1c1e]/90 border border-white/10 hover:border-[#E8AC51]/50 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
+            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                 <Calendar className="w-5 h-5" />
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E8AC51] group-hover:translate-x-0.5 transition-transform">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] group-hover:text-[#F4F4F5] group-hover:translate-x-0.5 transition-all">
                 <span>Ver agenda</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-xs font-medium text-neutral-400">
-              Trabalhos & Castings Hoje
+            <p className="text-xs font-medium text-[#A1A1AA]">
+              Trabalhos &amp; Castings Hoje
             </p>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white tabular-nums">
+              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
                 {Math.round(animatedTodayEvents)}
               </span>
-              <span className="text-[11px] text-[#E8AC51] font-medium">
+              <span className="text-[11px] text-[#10B981] font-medium tabular-nums">
                 +2 vs. ontem
               </span>
             </div>
-            <p className="mt-2 text-[11px] text-neutral-400">
+            <p className="mt-2 text-[11px] text-[#A1A1AA]">
               2 Trabalhos • 2 Castings • 1 Callback • 1 P. Roupa
             </p>
           </button>
 
-          {/* KPI 2: Talentos Ativos */}
+          {/* KPI 2 */}
           <button
             type="button"
             onClick={() => navigate('/talentos')}
             style={{ transitionDelay: '120ms' }}
-            className={`group text-left bg-[#1c1c1e] hover:bg-[#1c1c1e]/90 border border-white/10 hover:border-[#E8AC51]/50 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
+            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                 <Users className="w-5 h-5" />
               </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#E8AC51] group-hover:translate-x-0.5 transition-transform">
+              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] group-hover:text-[#F4F4F5] group-hover:translate-x-0.5 transition-all">
                 <span>Casting completo</span>
                 <ArrowUpRight className="w-3.5 h-3.5" />
               </span>
             </div>
-            <p className="text-xs font-medium text-neutral-400">Talentos Ativos</p>
+            <p className="text-xs font-medium text-[#A1A1AA]">Talentos Ativos</p>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white tabular-nums">
+              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
                 {Math.round(animatedActiveTalents)}
               </span>
-              <span className="text-[11px] text-neutral-400 tabular-nums">
+              <span className="text-[11px] text-[#A1A1AA] tabular-nums">
                 / {Math.round(animatedStandbyTalents)} em Stand-by
               </span>
             </div>
-            <p className="mt-2 text-[11px] text-neutral-400">
-              19 Feminino • 9 Masculino • 3 New Faces no mês
+            <p className="mt-2 text-[11px] text-[#A1A1AA]">
+              Base sincronizada em tempo real via Firestore
             </p>
           </button>
 
-          {/* KPI 3: Pendências & Contratos */}
+          {/* KPI 3 */}
           <button
             type="button"
             onClick={() => navigate('/projetos')}
             style={{ transitionDelay: '180ms' }}
-            className={`group text-left bg-[#1c1c1e] hover:bg-[#1c1c1e]/90 border border-white/10 hover:border-[#E8AC51]/50 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
+            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                 <FileSignature className="w-5 h-5" />
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#880E1B] text-white text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-[10px] font-semibold">
                 1 Urgente
               </span>
             </div>
-            <p className="text-xs font-medium text-neutral-400">
-              Pendências & Contratos
+            <p className="text-xs font-medium text-[#A1A1AA]">
+              Pendências &amp; Contratos
             </p>
             <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-white tabular-nums">
+              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
                 {Math.round(animatedPendingCount)}
               </span>
-              <span className="text-[11px] text-[#E8AC51] font-medium tabular-nums">
+              <span className="text-[11px] text-[#A1A1AA] font-medium tabular-nums">
                 {Math.round(animatedActiveProjects)} projetos ativos
               </span>
             </div>
-            <p className="mt-2 text-[11px] text-neutral-400">
+            <p className="mt-2 text-[11px] text-[#A1A1AA]">
               1 contrato (Sophia Évora) vence em 30/Nov • 3 opções
             </p>
           </button>
 
-          {/* KPI 4: Webmail & Pacotes */}
+          {/* KPI 4 */}
           <div
             style={{ transitionDelay: '240ms' }}
-            className={`bg-[#1c1c1e] border border-white/10 hover:border-[#E8AC51]/50 rounded-xl p-5 transition-all duration-500 ease-out shadow-md flex flex-col justify-between ${entranceClass}`}
+            className={`bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out shadow-md flex flex-col justify-between ${entranceClass}`}
           >
             <div>
               <div className="flex items-center justify-between mb-3">
-                <span className="w-10 h-10 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+                <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                   <Mail className="w-5 h-5" />
                 </span>
                 <div className="flex items-center gap-1.5">
                   <button
                     type="button"
                     onClick={() => navigate('/webmail/inbox')}
-                    className="px-2 py-1 rounded-md bg-[#161617] hover:bg-[#880E1B] text-[10px] font-semibold text-[#E8AC51] hover:text-white border border-white/10 transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded-md bg-transparent hover:bg-[#27272A]/60 text-[10px] font-medium text-[#F4F4F5] border border-[#27272A] transition-colors cursor-pointer"
                   >
                     Webmail
                   </button>
                   <button
                     type="button"
                     onClick={() => navigate('/pacotes')}
-                    className="px-2 py-1 rounded-md bg-[#161617] hover:bg-[#880E1B] text-[10px] font-semibold text-[#E8AC51] hover:text-white border border-white/10 transition-colors cursor-pointer"
+                    className="px-2 py-1 rounded-md bg-transparent hover:bg-[#27272A]/60 text-[10px] font-medium text-[#F4F4F5] border border-[#27272A] transition-colors cursor-pointer"
                   >
                     Pacotes
                   </button>
                 </div>
               </div>
-              <p className="text-xs font-medium text-neutral-400">
-                Webmail & Pacotes
+              <p className="text-xs font-medium text-[#A1A1AA]">
+                Webmail &amp; Pacotes
               </p>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-white tabular-nums">
+                <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
                   {Math.round(animatedWebmailPackages)}
                 </span>
-                <span className="text-[11px] text-[#E8AC51] font-medium">
+                <span className="text-[11px] text-[#A1A1AA] font-medium">
                   5 pacotes abertos
                 </span>
               </div>
             </div>
-            <p className="mt-2 text-[11px] text-neutral-400">
+            <p className="mt-2 text-[11px] text-[#A1A1AA]">
               4 e-mails não lidos • 5 pacotes visualizados por clientes
             </p>
           </div>
         </div>
       )}
 
-      {/* 3. MIDDLE GRID (2 Colunas no Desktop: Agenda do Dia + Mini Calendário | Desempenho & Financeiro) */}
+      {/* 3. MIDDLE GRID */}
       <div
         style={{ transitionDelay: '300ms' }}
         className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch transition-all duration-500 ease-out ${entranceClass}`}
       >
-        {/* COLUNA ESQUERDA (7 cols): Agenda do Dia (Próximas 48h) + Mini-Calendário */}
-        <div className="lg:col-span-7 bg-[#1c1c1e] border border-white/10 rounded-xl p-5 md:p-6 flex flex-col justify-between shadow-md">
+        {/* COLUNA ESQUERDA: Agenda + Mini-Calendário */}
+        <div className="lg:col-span-7 bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col justify-between shadow-md">
           <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[#27272A]">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                   <Clock className="w-4 h-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
                     Agenda do Dia (Próximas 48h)
                   </h2>
-                  <p className="text-[11px] text-neutral-400">
+                  <p className="text-[11px] text-[#A1A1AA]">
                     Cronograma de castings, provas de roupa, vôos e trabalhos confirmados
                   </p>
                 </div>
               </div>
 
-              {/* Filtro Rápido Hoje / Amanhã / Todos */}
-              <div className="flex items-center gap-1 bg-[#161617] p-1 rounded-lg border border-white/10 self-start sm:self-auto">
+              <div className="flex items-center gap-1 bg-[#09090B] p-1 rounded-lg border border-[#27272A] self-start sm:self-auto">
                 {['TODOS', 'Hoje', 'Amanhã'].map((tab) => (
                   <button
                     key={tab}
                     type="button"
                     onClick={() => setEventFilter(tab)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-semibold transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
                       eventFilter === tab
-                        ? 'bg-[#880E1B] text-white'
-                        : 'text-neutral-400 hover:text-white'
+                        ? 'bg-[#27272A] text-white'
+                        : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
                     }`}
                   >
                     {tab}
@@ -533,9 +530,7 @@ export default function Dashboard({
               </div>
             </div>
 
-            {/* Layout Interno: Lista Cronológica + Mini-Calendário Mensal ao lado/abaixo */}
             <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              {/* Lista Cronológica de Eventos (7 cols) */}
               <div className="md:col-span-7">
                 {isLoading ? (
                   <div className="space-y-2.5">
@@ -549,14 +544,14 @@ export default function Dashboard({
                       <div
                         key={ev.id}
                         onClick={() => navigate('/calendario')}
-                        className="p-3 rounded-lg bg-[#161617] hover:bg-[#161617]/80 border border-white/10 hover:border-[#E8AC51]/40 transition-all cursor-pointer flex items-start justify-between gap-3"
+                        className="p-3 rounded-lg bg-[#09090B] hover:bg-[#09090B]/80 border border-[#27272A] hover:border-zinc-500 transition-all cursor-pointer flex items-start justify-between gap-3"
                       >
                         <div className="flex items-start gap-3 min-w-0">
                           <div className="text-center shrink-0 pt-0.5">
-                            <span className="block text-xs font-bold text-[#E8AC51]">
+                            <span className="block text-xs font-semibold text-[#F4F4F5] tabular-nums">
                               {ev.time}
                             </span>
-                            <span className="block text-[9px] uppercase tracking-wider text-neutral-400">
+                            <span className="block text-[9px] uppercase tracking-wider text-[#A1A1AA]">
                               {ev.dayLabel}
                             </span>
                           </div>
@@ -564,18 +559,18 @@ export default function Dashboard({
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide ${ev.badgeBg}`}
+                                className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${ev.badgeBg}`}
                               >
                                 {ev.type}
                               </span>
-                              <span className="text-xs font-bold text-white truncate">
+                              <span className="text-xs font-semibold text-[#F4F4F5] truncate">
                                 {ev.talent}
                               </span>
                             </div>
-                            <p className="text-[11px] text-neutral-300 mt-1 truncate">
+                            <p className="text-[11px] text-zinc-300 mt-1 truncate">
                               {ev.client}
                             </p>
-                            <p className="text-[10px] text-neutral-400 truncate">
+                            <p className="text-[10px] text-[#A1A1AA] truncate">
                               {ev.location}
                             </p>
                           </div>
@@ -586,17 +581,17 @@ export default function Dashboard({
                 )}
               </div>
 
-              {/* Mini-Calendário Mensal Compacto com pontos dourados #E8AC51 (5 cols) */}
-              <div className="md:col-span-5 bg-[#161617] border border-white/10 rounded-xl p-4">
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-white/10">
-                  <span className="text-xs font-bold text-white">
+              {/* Mini-Calendário */}
+              <div className="md:col-span-5 bg-[#09090B] border border-[#27272A] rounded-xl p-4">
+                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#27272A]">
+                  <span className="text-xs font-semibold text-[#F4F4F5]">
                     Novembro 2026
                   </span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       onClick={() => navigate('/calendario')}
-                      className="p-1 text-neutral-400 hover:text-[#E8AC51] rounded cursor-pointer"
+                      className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] rounded cursor-pointer"
                       title="Abrir Calendário Completo"
                     >
                       <ChevronLeft className="w-3.5 h-3.5" />
@@ -604,7 +599,7 @@ export default function Dashboard({
                     <button
                       type="button"
                       onClick={() => navigate('/calendario')}
-                      className="p-1 text-neutral-400 hover:text-[#E8AC51] rounded cursor-pointer"
+                      className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] rounded cursor-pointer"
                       title="Abrir Calendário Completo"
                     >
                       <ChevronRight className="w-3.5 h-3.5" />
@@ -612,19 +607,17 @@ export default function Dashboard({
                   </div>
                 </div>
 
-                {/* Cabeçalho Seg..Dom */}
                 <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
                   {MINI_CALENDAR_WEEKDAYS.map((wd, idx) => (
                     <span
                       key={idx}
-                      className="text-[10px] font-bold text-neutral-400"
+                      className="text-[10px] font-semibold text-[#A1A1AA]"
                     >
                       {wd}
                     </span>
                   ))}
                 </div>
 
-                {/* Dias do Mês com Pontos Dourados (#E8AC51) */}
                 <div className="grid grid-cols-7 gap-1 text-center">
                   {Array.from({ length: novOffset }).map((_, idx) => (
                     <div key={`empty-${idx}`} className="h-7" />
@@ -637,30 +630,34 @@ export default function Dashboard({
                         key={day}
                         type="button"
                         onClick={() => setSelectedCalDay(day)}
-                        className={`h-7 rounded-md text-[11px] flex flex-col items-center justify-center relative transition-colors cursor-pointer ${
+                        className={`h-7 rounded-md text-[11px] tabular-nums flex flex-col items-center justify-center relative transition-colors cursor-pointer ${
                           isSelected
-                            ? 'bg-[#880E1B] text-white font-bold'
-                            : 'text-neutral-300 hover:bg-[#1c1c1e]'
+                            ? 'bg-[#FAFAFA] text-[#09090B] font-semibold'
+                            : 'text-zinc-300 hover:bg-[#141417]'
                         }`}
                       >
                         <span className="leading-none">{day}</span>
                         {hasEvent && (
-                          <span className="w-1 h-1 rounded-full bg-[#E8AC51] mt-0.5" />
+                          <span
+                            className={`w-1 h-1 rounded-full mt-0.5 ${
+                              isSelected ? 'bg-amber-500' : 'bg-amber-400'
+                            }`}
+                          />
                         )}
                       </button>
                     );
                   })}
                 </div>
 
-                <div className="mt-3 pt-3 border-t border-white/10 flex items-center justify-between text-[10px] text-neutral-400">
+                <div className="mt-3 pt-3 border-t border-[#27272A] flex items-center justify-between text-[10px] text-[#A1A1AA]">
                   <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-[#E8AC51]" />
+                    <span className="w-2 h-2 rounded-full bg-amber-400" />
                     <span>Dias com atividades</span>
                   </span>
                   <button
                     type="button"
                     onClick={() => navigate('/calendario')}
-                    className="text-[#E8AC51] hover:underline font-semibold cursor-pointer"
+                    className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
                   >
                     Ver mês →
                   </button>
@@ -669,57 +666,48 @@ export default function Dashboard({
             </div>
           </div>
 
-          {/* Rodapé de Legenda Rápida */}
-          <div className="mt-5 pt-3.5 border-t border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] text-neutral-400">
+          <div className="mt-5 pt-3.5 border-t border-[#27272A] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A1A1AA]">
             <div className="flex flex-wrap items-center gap-3">
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#f8b400]" />
+                <span className="w-2 h-2 rounded-full bg-amber-400" />
                 <span>Casting</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#c5299b]" />
-                <span>Callback</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#3ab565]" />
+                <span className="w-2 h-2 rounded-full bg-emerald-400" />
                 <span>P. Roupa</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#2aa9d2]" />
+                <span className="w-2 h-2 rounded-full bg-blue-400" />
                 <span>Trabalho</span>
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#9265cc]" />
-                <span>Ensaio</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-[#512da8]" />
-                <span>Vôo</span>
+                <span className="w-2 h-2 rounded-full bg-violet-400" />
+                <span>Callback</span>
               </span>
             </div>
 
             <button
               type="button"
               onClick={() => navigate('/calendario')}
-              className="text-[#E8AC51] hover:underline font-semibold cursor-pointer"
+              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
             >
               Abrir Calendário Completo →
             </button>
           </div>
         </div>
 
-        {/* COLUNA DIREITA (5 cols): Desempenho & Financeiro */}
-        <div className="lg:col-span-5 bg-[#1c1c1e] border border-white/10 rounded-xl p-5 md:p-6 flex flex-col shadow-md">
-          <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-white/10">
+        {/* COLUNA DIREITA: Desempenho & Financeiro */}
+        <div className="lg:col-span-5 bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col shadow-md">
+          <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-[#27272A]">
             <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+              <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                 <TrendingUp className="w-4 h-4" />
               </span>
               <div>
-                <h2 className="text-sm font-bold text-white">
-                  Desempenho & Financeiro
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Desempenho &amp; Financeiro
                 </h2>
-                <p className="text-[11px] text-neutral-400">
+                <p className="text-[11px] text-[#A1A1AA]">
                   Faturamento e trabalhos fechados (últimos 6 meses)
                 </p>
               </div>
@@ -732,7 +720,7 @@ export default function Dashboard({
                   onClick={() => setShowFinancials(false)}
                   title="Ocultar valores financeiros"
                   aria-label="Ocultar valores financeiros"
-                  className="p-1.5 rounded-lg bg-[#161617] border border-white/10 text-neutral-400 hover:text-[#E8AC51] hover:border-[#E8AC51]/40 transition-colors cursor-pointer"
+                  className="p-1.5 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 transition-colors cursor-pointer"
                 >
                   <EyeOff className="w-3.5 h-3.5" />
                 </button>
@@ -740,7 +728,7 @@ export default function Dashboard({
               <button
                 type="button"
                 onClick={() => navigate('/contabilidade')}
-                className="text-[11px] font-semibold text-[#E8AC51] hover:underline cursor-pointer"
+                className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] hover:underline cursor-pointer"
               >
                 Contabilidade →
               </button>
@@ -761,15 +749,15 @@ export default function Dashboard({
                   setShowFinancials(true);
                 }
               }}
-              className={`absolute inset-0 flex flex-col items-center justify-center bg-[#161617]/55 backdrop-blur-sm rounded-xl z-10 transition-all duration-500 ease-out ${
+              className={`absolute inset-0 flex flex-col items-center justify-center bg-[#09090B]/60 backdrop-blur-sm rounded-xl z-10 transition-all duration-500 ease-out ${
                 showFinancials
                   ? 'opacity-0 scale-105 pointer-events-none'
                   : 'opacity-100 scale-100 cursor-pointer'
               }`}
             >
-              <div className="px-4 py-2.5 rounded-xl bg-[#1c1c1e]/95 border border-white/10 shadow-lg flex items-center gap-2.5 hover:border-[#E8AC51]/50 hover:scale-[1.02] transition-all">
-                <Eye className="w-4 h-4 text-[#E8AC51]" />
-                <span className="text-xs font-semibold text-white">
+              <div className="px-4 py-2.5 rounded-xl bg-[#141417]/95 border border-[#27272A] shadow-lg flex items-center gap-2.5 hover:border-zinc-500 hover:scale-[1.02] transition-all">
+                <Eye className="w-4 h-4 text-[#F4F4F5]" />
+                <span className="text-xs font-medium text-[#F4F4F5]">
                   Clique para visualizar
                 </span>
               </div>
@@ -783,18 +771,18 @@ export default function Dashboard({
               }`}
             >
               <div>
-                {/* Gráfico de Barras Responsivo (Últimos 6 Meses) */}
-                <div className="bg-[#161617] border border-white/10 rounded-xl p-4 mb-5">
+                {/* Gráfico de Barras Monocromático */}
+                <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 mb-5">
                   <div className="flex items-center justify-between text-xs mb-4">
                     <div>
-                      <span className="text-neutral-400">Acumulado Semestral: </span>
-                      <strong className="text-white font-bold tabular-nums">
+                      <span className="text-[#A1A1AA]">Acumulado Semestral: </span>
+                      <strong className="text-[#F4F4F5] font-bold tabular-nums">
                         {showFinancials
                           ? `R$ ${Math.round(animatedSemestralTotal).toLocaleString('pt-BR')}`
                           : 'R$ 0'}
                       </strong>
                     </div>
-                    <span className="px-2 py-0.5 rounded bg-[#E8AC51]/15 text-[#E8AC51] text-[10px] font-bold tabular-nums">
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold tabular-nums">
                       {showFinancials
                         ? `+${animatedSemestralGrowth.toFixed(1).replace('.', ',')}% vs. semestre ant.`
                         : '0% vs. semestre ant.'}
@@ -814,19 +802,18 @@ export default function Dashboard({
                   </div>
                 </div>
 
-                {/* Barras de Progresso Horizontais (Metas & Conversão) */}
+                {/* Barras de Progresso Horizontais */}
                 <div className="space-y-4">
-                  {/* Meta Mensal de Faturamento */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-neutral-300 font-medium">
+                      <span className="text-zinc-300 font-medium">
                         Meta de Faturamento Mensal (Nov)
                       </span>
-                      <span className="font-bold text-white tabular-nums">
+                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
                         {showFinancials
                           ? `R$ ${Math.round(animatedMonthlyRev).toLocaleString('pt-BR')}`
                           : 'R$ 0'}{' '}
-                        <span className="text-neutral-400 font-normal">
+                        <span className="text-[#A1A1AA] font-normal">
                           / {showFinancials
                             ? `R$ ${Math.round(animatedMonthlyGoal).toLocaleString('pt-BR')}`
                             : 'R$ 0'}{' '}
@@ -836,9 +823,9 @@ export default function Dashboard({
                         </span>
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-white/10">
+                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
                       <div
-                        className={`h-full bg-gradient-to-r from-[#880E1B] to-[#E8AC51] rounded-full ${
+                        className={`h-full bg-emerald-500 rounded-full ${
                           showFinancials
                             ? 'transition-all duration-1000 ease-out'
                             : 'transition-none'
@@ -848,23 +835,22 @@ export default function Dashboard({
                     </div>
                   </div>
 
-                  {/* Taxa de Conversão: Castings -> Trabalhos */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-neutral-300 font-medium">
+                      <span className="text-zinc-300 font-medium">
                         Taxa de Conversão (Castings → Trabalhos)
                       </span>
-                      <span className="font-bold text-[#E8AC51] tabular-nums">
+                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
                         {showFinancials ? `${Math.round(animatedConvPct)}%` : '0%'}{' '}
-                        <span className="text-neutral-400 font-normal">
+                        <span className="text-[#A1A1AA] font-normal">
                           ({Math.round(animatedClosedJobs)} fechados de{' '}
                           {Math.round(animatedTotalCastings)} castings)
                         </span>
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-white/10">
+                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
                       <div
-                        className={`h-full bg-[#E8AC51] rounded-full ${
+                        className={`h-full bg-amber-500 rounded-full ${
                           showFinancials
                             ? 'transition-all duration-1000 ease-out'
                             : 'transition-none'
@@ -874,23 +860,22 @@ export default function Dashboard({
                     </div>
                   </div>
 
-                  {/* Taxa de Engajamento de Pacotes */}
                   <div className="space-y-1.5">
                     <div className="flex items-center justify-between text-xs">
-                      <span className="text-neutral-300 font-medium">
+                      <span className="text-zinc-300 font-medium">
                         Pacotes com Seleção de Clientes
                       </span>
-                      <span className="font-bold text-white tabular-nums">
+                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
                         {showFinancials ? `${Math.round(animatedPkgPct)}%` : '0%'}{' '}
-                        <span className="text-neutral-400 font-normal">
+                        <span className="text-[#A1A1AA] font-normal">
                           ({Math.round(animatedSelectedPkgs)} de{' '}
                           {Math.round(animatedSentPkgs)} pacotes enviados)
                         </span>
                       </span>
                     </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-white/10">
+                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
                       <div
-                        className={`h-full bg-[#880E1B] rounded-full ${
+                        className={`h-full bg-blue-500 rounded-full ${
                           showFinancials
                             ? 'transition-all duration-1000 ease-out'
                             : 'transition-none'
@@ -902,7 +887,7 @@ export default function Dashboard({
                 </div>
               </div>
 
-              <div className="mt-5 pt-3.5 border-t border-white/10 flex items-center justify-between text-[11px] text-neutral-400">
+              <div className="mt-5 pt-3.5 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
                 <span className="tabular-nums">
                   Comissões líquidas do mês:{' '}
                   {showFinancials
@@ -912,9 +897,9 @@ export default function Dashboard({
                 <button
                   type="button"
                   onClick={() => navigate('/estatisticas')}
-                  className="text-[#E8AC51] hover:underline font-semibold cursor-pointer"
+                  className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
                 >
-                  Ver Ranking & Estatísticas →
+                  Ver Ranking &amp; Estatísticas →
                 </button>
               </div>
             </div>
@@ -922,30 +907,30 @@ export default function Dashboard({
         </div>
       </div>
 
-      {/* 4. BOTTOM ROW — CENTRAL DE ALERTAS (Aniversariantes do Dia & Perfis Incompletos) */}
+      {/* 4. BOTTOM ROW — CENTRAL DE ALERTAS */}
       <div
         style={{ transitionDelay: '380ms' }}
         className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-500 ease-out ${entranceClass}`}
       >
-        {/* Card Esquerdo: Aniversariantes do Dia */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
+        {/* Card Esquerdo: Aniversariantes */}
+        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-white/10">
+            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-[#27272A]">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
                   <Cake className="w-4 h-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
                     Aniversariantes do Dia
                   </h2>
-                  <p className="text-[11px] text-neutral-400">
+                  <p className="text-[11px] text-[#A1A1AA]">
                     Talentos e contatos de clientes celebrando aniversário hoje
                   </p>
                 </div>
               </div>
 
-              <span className="px-2.5 py-0.5 rounded-full bg-[#E8AC51]/15 text-[#E8AC51] text-[11px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#27272A] text-[#F4F4F5] text-[11px] font-medium tabular-nums">
                 {BIRTHDAYS_TODAY.length} hoje
               </span>
             </div>
@@ -954,25 +939,25 @@ export default function Dashboard({
               {BIRTHDAYS_TODAY.map((person) => (
                 <div
                   key={person.id}
-                  className="p-3.5 rounded-lg bg-[#161617] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 rounded-lg bg-[#09090B] border border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-[#880E1B] text-white font-serif font-bold text-xs flex items-center justify-center shrink-0 border border-[#E8AC51]/40">
+                    <div className="w-9 h-9 rounded-full bg-[#141417] text-[#F4F4F5] font-serif font-semibold text-xs flex items-center justify-center shrink-0 border border-[#27272A]">
                       {person.name.charAt(0)}
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-bold text-white truncate">
+                        <p className="text-xs font-semibold text-[#F4F4F5] truncate">
                           {person.name}
                         </p>
-                        <span className="px-1.5 py-0.2 rounded bg-[#1c1c1e] border border-white/10 text-[9px] font-semibold text-[#E8AC51] uppercase">
+                        <span className="px-1.5 py-0.5 rounded bg-[#141417] border border-[#27272A] text-[9px] font-medium text-[#A1A1AA] uppercase">
                           {person.category}
                         </span>
                       </div>
-                      <p className="text-[11px] text-neutral-300 truncate">
+                      <p className="text-[11px] text-zinc-300 truncate">
                         {person.role}
                       </p>
-                      <p className="text-[10px] text-neutral-400">
+                      <p className="text-[10px] text-[#A1A1AA]">
                         {person.ageOrNote}
                       </p>
                     </div>
@@ -981,9 +966,9 @@ export default function Dashboard({
                   <button
                     type="button"
                     onClick={() => navigate('/webmail/new')}
-                    className="px-3 py-1.5 bg-[#880E1B] hover:bg-[#a31121] text-white text-[11px] font-semibold rounded-md inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center transition-colors cursor-pointer"
+                    className="px-3 py-1.5 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-[11px] font-medium rounded-lg inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center transition-colors cursor-pointer"
                   >
-                    <Send className="w-3 h-3 text-[#E8AC51]" />
+                    <Send className="w-3 h-3 text-[#A1A1AA]" />
                     <span>Parabenizar</span>
                   </button>
                 </div>
@@ -991,12 +976,12 @@ export default function Dashboard({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-neutral-400">
+          <div className="mt-4 pt-3 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
             <span>Próximos 7 dias: 5 aniversários programados</span>
             <button
               type="button"
               onClick={() => navigate('/contatos')}
-              className="text-[#E8AC51] hover:underline font-semibold cursor-pointer"
+              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
             >
               Ver todos os contatos →
             </button>
@@ -1004,24 +989,24 @@ export default function Dashboard({
         </div>
 
         {/* Card Direito: Perfis Incompletos */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
+        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
           <div>
-            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-white/10">
+            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-[#27272A]">
               <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#161617] border border-white/10 flex items-center justify-center text-[#E8AC51]">
+                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F59E0B]">
                   <AlertTriangle className="w-4 h-4" />
                 </span>
                 <div>
-                  <h2 className="text-sm font-bold text-white">
+                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
                     Perfis Incompletos — Central de Alertas
                   </h2>
-                  <p className="text-[11px] text-neutral-400">
+                  <p className="text-[11px] text-[#A1A1AA]">
                     Talentos ativos com pendências de Book, Snaps ou Documentação
                   </p>
                 </div>
               </div>
 
-              <span className="px-2.5 py-0.5 rounded-full bg-[#880E1B] text-white text-[11px] font-bold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-[11px] font-semibold tabular-nums">
                 {INCOMPLETE_PROFILES.length} alertas
               </span>
             </div>
@@ -1030,23 +1015,23 @@ export default function Dashboard({
               {INCOMPLETE_PROFILES.map((item) => (
                 <div
                   key={item.id}
-                  className="p-3.5 rounded-lg bg-[#161617] border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  className="p-3.5 rounded-lg bg-[#09090B] border border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-bold text-white">
+                      <span className="text-xs font-semibold text-[#F4F4F5]">
                         {item.talentName}
                       </span>
                       {item.missing.map((badge) => (
                         <span
                           key={badge}
-                          className="px-2 py-0.5 rounded bg-[#880E1B]/40 border border-[#880E1B] text-[#E8AC51] text-[10px] font-bold uppercase"
+                          className="px-2 py-0.5 rounded bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] text-[10px] font-semibold uppercase"
                         >
                           Falta: {badge}
                         </span>
                       ))}
                     </div>
-                    <p className="text-[11px] text-neutral-400 leading-snug">
+                    <p className="text-[11px] text-[#A1A1AA] leading-snug">
                       {item.note}
                     </p>
                   </div>
@@ -1054,7 +1039,7 @@ export default function Dashboard({
                   <button
                     type="button"
                     onClick={() => navigate('/talentos/novo')}
-                    className="px-3 py-1.5 bg-[#1c1c1e] hover:bg-[#880E1B] border border-white/10 text-[#E8AC51] hover:text-white text-[11px] font-semibold rounded-md shrink-0 self-start sm:self-center transition-colors cursor-pointer"
+                    className="px-3 py-1.5 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-[11px] font-medium rounded-lg shrink-0 self-start sm:self-center transition-colors cursor-pointer"
                   >
                     Completar Perfil
                   </button>
@@ -1063,15 +1048,15 @@ export default function Dashboard({
             </div>
           </div>
 
-          <div className="mt-4 pt-3 border-t border-white/10 flex items-center justify-between text-[11px] text-neutral-400">
+          <div className="mt-4 pt-3 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
             <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#E8AC51]" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
               <span>86% do casting ativo está com book e documentos 100% em dia</span>
             </span>
             <button
               type="button"
               onClick={() => navigate('/talentos')}
-              className="text-[#E8AC51] hover:underline font-semibold cursor-pointer"
+              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
             >
               Auditar Talentos →
             </button>

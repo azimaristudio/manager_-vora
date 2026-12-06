@@ -90,20 +90,20 @@ export default function SkillsConfig() {
       {/* Barra Superior de Inserção (Alinhada à direita conforme Imagem 81) */}
       <form
         onSubmit={handleAddSkill}
-        className="flex flex-wrap items-center justify-end gap-1.5 pb-4 mb-5 border-b border-white/10"
+        className="flex flex-wrap items-center justify-end gap-1.5 pb-4 mb-5 border-b border-[#27272A]"
       >
         <input
           type="text"
           value={newSkillText}
           onChange={(e) => setNewSkillText(e.target.value)}
           placeholder="Declare aqui uma habilidade"
-          className="w-44 h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+          className="w-44 h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
         />
 
         <select
           value={selectedGroup}
           onChange={(e) => setSelectedGroup(e.target.value)}
-          className="w-32 h-8 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+          className="w-32 h-8 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
         >
           {GROUP_KEYS.map((group) => (
             <option key={group} value={group}>
@@ -114,7 +114,7 @@ export default function SkillsConfig() {
 
         <button
           type="submit"
-          className="px-3.5 h-8 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
+          className="px-3.5 h-8 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
         >
           ADICIONAR
         </button>
@@ -128,10 +128,10 @@ export default function SkillsConfig() {
           return (
             <div
               key={groupTitle}
-              className="bg-[#1c1c1e] border border-white/10 rounded-xs shadow-xs overflow-hidden"
+              className="bg-[#141417] border border-[#27272A] rounded-xs shadow-xs overflow-hidden"
             >
               {/* Cabeçalho Azul Claro */}
-              <div className="bg-[#E8AC51] text-white px-3.5 py-2 text-xs font-medium">
+              <div className="bg-[#27272A] text-white px-3.5 py-2 text-xs font-medium">
                 {groupTitle}
               </div>
 
@@ -145,13 +145,13 @@ export default function SkillsConfig() {
                     return (
                       <label
                         key={skill}
-                        className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer select-none"
+                        className="flex items-center gap-2 text-xs text-[#A1A1AA] cursor-pointer select-none"
                       >
                         <input
                           type="checkbox"
                           checked={isChecked}
                           onChange={() => handleToggleCheck(groupTitle, skill)}
-                          className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] focus:ring-[#880E1B] cursor-pointer"
+                          className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] focus:ring-[#FAFAFA]/30 cursor-pointer"
                         />
                         <span>{skill}</span>
                       </label>
@@ -160,7 +160,7 @@ export default function SkillsConfig() {
                 </div>
 
                 {/* Barra horizontal decorativa na base do card igual à Imagem 81 */}
-                <div className="mt-3 mx-1 h-1 bg-[#1c1c1e] rounded-full" />
+                <div className="mt-3 mx-1 h-1 bg-[#141417] rounded-full" />
               </div>
             </div>
           );

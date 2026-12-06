@@ -139,7 +139,7 @@ export default function AccentsConfig() {
           <h2 className="text-sm font-bold text-white">
             Sotaques de Idioma
           </h2>
-          <p className="text-[11px] text-neutral-400 mt-0.5">
+          <p className="text-[11px] text-[#A1A1AA] mt-0.5">
             Gerenciar sotaques de idioma para o seu banco de talentos
           </p>
         </div>
@@ -147,7 +147,7 @@ export default function AccentsConfig() {
         <button
           type="button"
           onClick={() => setIsAddOpen((prev) => !prev)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#880E1B] hover:bg-[#a31121] text-white text-[11px] font-medium rounded-xs shadow-2xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-medium rounded-xs shadow-2xs transition-colors cursor-pointer"
         >
           <span className="w-3.5 h-3.5 rounded-full bg-white/25 flex items-center justify-center">
             <Plus className="w-2.5 h-2.5 text-white stroke-[3]" />
@@ -160,10 +160,10 @@ export default function AccentsConfig() {
       {isAddOpen && (
         <form
           onSubmit={handleAddAccent}
-          className="mb-4 p-3.5 bg-[#1c1c1e] border border-white/10 rounded-xs flex flex-wrap items-end gap-2.5"
+          className="mb-4 p-3.5 bg-[#141417] border border-[#27272A] rounded-xs flex flex-wrap items-end gap-2.5"
         >
           <div className="flex-1 min-w-[160px]">
-            <label className="block text-[10px] font-semibold text-neutral-400 mb-1">
+            <label className="block text-[10px] font-semibold text-[#A1A1AA] mb-1">
               Nome do Sotaque
             </label>
             <input
@@ -171,11 +171,11 @@ export default function AccentsConfig() {
               value={newAccentName}
               onChange={(e) => setNewAccentName(e.target.value)}
               placeholder="Ex: Português Nordestino"
-              className="w-full h-7 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-white focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-7 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
             />
           </div>
           <div className="w-36">
-            <label className="block text-[10px] font-semibold text-neutral-400 mb-1">
+            <label className="block text-[10px] font-semibold text-[#A1A1AA] mb-1">
               Idioma
             </label>
             <input
@@ -183,12 +183,12 @@ export default function AccentsConfig() {
               value={newAccentLang}
               onChange={(e) => setNewAccentLang(e.target.value)}
               placeholder="Ex: Português"
-              className="w-full h-7 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-xs text-white focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-7 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
             />
           </div>
           <button
             type="submit"
-            className="px-3 h-7 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs cursor-pointer"
+            className="px-3 h-7 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs cursor-pointer"
           >
             Salvar
           </button>
@@ -196,18 +196,18 @@ export default function AccentsConfig() {
       )}
 
       {/* Bloco Central: Seleção de Idioma */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xs mb-3.5 shadow-2xs">
-        <div className="px-4 py-3 border-b border-white/10">
+      <div className="bg-[#141417] border border-[#27272A] rounded-xs mb-3.5 shadow-2xs">
+        <div className="px-4 py-3 border-b border-[#27272A]">
           <div className="flex items-center gap-1.5 text-xs font-bold text-white">
-            <Globe className="w-3.5 h-3.5 text-neutral-400" />
+            <Globe className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Seleção de Idioma</span>
           </div>
-          <p className="text-[10px] text-neutral-400 mt-0.5">
+          <p className="text-[10px] text-[#A1A1AA] mt-0.5">
             Selecione um idioma para ver e gerenciar seus sotaques
           </p>
         </div>
 
-        <div className="px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#161617]">
+        <div className="px-4 py-3.5 grid grid-cols-1 sm:grid-cols-2 gap-3 bg-[#09090B]">
           <div>
             <label className="block text-[10px] font-semibold text-white mb-1">
               Idioma
@@ -215,7 +215,7 @@ export default function AccentsConfig() {
             <select
               value={selectedLanguage}
               onChange={(e) => setSelectedLanguage(e.target.value)}
-              className="w-full h-7 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-white focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-7 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-white focus:outline-none focus:border-[#FAFAFA]/45"
             >
               {availableLanguages.map((lang) => (
                 <option key={lang} value={lang}>
@@ -234,33 +234,33 @@ export default function AccentsConfig() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Buscar por nome de sotaque ou idioma..."
-              className="w-full h-7 px-2 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+              className="w-full h-7 px-2 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-white placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
             />
           </div>
         </div>
       </div>
 
       {/* Tabela Inferior: Sotaques - Todos os Idiomas */}
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xs shadow-2xs p-4">
+      <div className="bg-[#141417] border border-[#27272A] rounded-xs shadow-2xs p-4">
         <div className="flex items-start justify-between gap-2 mb-3">
           <div>
             <h3 className="text-xs font-bold text-white">
               Sotaques - {selectedLanguage}
             </h3>
-            <p className="text-[10px] text-neutral-400 mt-0.5">
+            <p className="text-[10px] text-[#A1A1AA] mt-0.5">
               {filteredAccents.length} Sotaques encontrado(s)
             </p>
           </div>
 
-          <span className="px-2 py-0.5 bg-[#161617] text-neutral-400 text-[10px] rounded-xs border border-white/10">
+          <span className="px-2 py-0.5 bg-[#09090B] text-[#A1A1AA] text-[10px] rounded-xs border border-[#27272A]">
             Total de Talentos: 0
           </span>
         </div>
 
-        <div className="overflow-x-auto whitespace-nowrap border border-white/10 rounded-xs">
+        <div className="overflow-x-auto whitespace-nowrap border border-[#27272A] rounded-xs">
           <table className="w-full min-w-[520px] text-left border-collapse text-[11px]">
             <thead>
-              <tr className="bg-[#880E1B] text-white">
+              <tr className="bg-[#27272A] text-white">
                 <th className="py-2 px-3 font-semibold">Nome do Sotaque</th>
                 <th className="py-2 px-3 font-semibold">Idioma</th>
                 <th className="py-2 px-3 font-semibold text-center leading-tight">
@@ -271,18 +271,18 @@ export default function AccentsConfig() {
                 <th className="py-2 px-3 font-semibold text-center">Ações</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-white/10">
+            <tbody className="divide-y divide-[#27272A]">
               {filteredAccents.map((acc) => (
                 <tr
                   key={acc.id}
-                  className="hover:bg-[#1c1c1e] transition-colors"
+                  className="hover:bg-[#141417] transition-colors"
                 >
                   <td className="py-2 px-3 font-semibold text-white">
                     {acc.name}
                   </td>
-                  <td className="py-2 px-3 text-neutral-400">{acc.language}</td>
+                  <td className="py-2 px-3 text-[#A1A1AA]">{acc.language}</td>
                   <td className="py-2 px-3 text-center">
-                    <span className="inline-block px-1.5 py-0.5 bg-[#161617] text-neutral-400 text-[10px] rounded-xs">
+                    <span className="inline-block px-1.5 py-0.5 bg-[#09090B] text-[#A1A1AA] text-[10px] rounded-xs">
                       {acc.count}
                     </span>
                   </td>
@@ -294,14 +294,14 @@ export default function AccentsConfig() {
                           prev === acc.id ? null : acc.id
                         )
                       }
-                      className="inline-flex items-center justify-center w-5 h-5 bg-[#1c1c1e] hover:bg-[#1c1c1e] text-neutral-400 rounded-xs cursor-pointer"
+                      className="inline-flex items-center justify-center w-5 h-5 bg-[#141417] hover:bg-[#141417] text-[#A1A1AA] rounded-xs cursor-pointer"
                       title="Ações"
                     >
                       <MoreVertical className="w-3 h-3" />
                     </button>
 
                     {openMenuId === acc.id && (
-                      <div className="absolute right-6 top-7 bg-[#1c1c1e] border border-white/10 rounded-xs shadow-md py-1 px-2 z-20">
+                      <div className="absolute right-6 top-7 bg-[#141417] border border-[#27272A] rounded-xs shadow-md py-1 px-2 z-20">
                         <button
                           type="button"
                           onClick={() => handleDeleteAccent(acc.id)}

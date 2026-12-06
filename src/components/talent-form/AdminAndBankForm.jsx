@@ -17,7 +17,7 @@ import {
 } from '../../data/talentFormOptions';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2 text-xs bg-[#161617] text-white placeholder:text-neutral-500 border border-white/10 rounded-lg focus:border-[#E8AC51]/60 outline-none transition-colors';
+  'w-full px-3 py-2 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
 
 export default function AdminAndBankForm({
   mode = 'admin',
@@ -59,18 +59,17 @@ export default function AdminAndBankForm({
 
   if (mode === 'bank') {
     return (
-      <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 sm:p-6 shadow-xs space-y-6">
-        {/* Cabeçalho Contas Bancárias */}
-        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 sm:p-6 shadow-xs space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-[#27272A]">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#E8AC51]/10 border border-[#E8AC51]/30 flex items-center justify-center text-[#E8AC51] shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5] shrink-0">
               <Landmark className="w-5 h-5" />
             </div>
             <div>
-              <h3 className="font-serif text-lg font-semibold text-white">
+              <h3 className="font-serif text-lg font-semibold text-[#F4F4F5]">
                 Contas Bancárias
               </h3>
-              <p className="text-xs text-neutral-400">
+              <p className="text-xs text-[#A1A1AA]">
                 Cadastre as contas bancárias do talento para recebimentos,
                 pagamentos e repasses.
               </p>
@@ -80,31 +79,29 @@ export default function AdminAndBankForm({
           <button
             type="button"
             onClick={addBankAccount}
-            className="px-4 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-[11px] font-bold uppercase tracking-wider rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-[11px] font-medium uppercase tracking-wider rounded-lg inline-flex items-center gap-1.5 transition-colors cursor-pointer"
           >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+            <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
             <span>ADICIONAR CONTA BANCÁRIA</span>
           </button>
         </div>
 
-        {/* Lista de Contas Bancárias */}
         <div className="space-y-5">
           {bankAccounts.map((acc, index) => (
             <div
               key={acc.id}
-              className="bg-[#161617] border border-white/10 border-b-2 border-b-[#880E1B] rounded-xl overflow-hidden"
+              className="bg-[#09090B] border border-[#27272A] rounded-xl overflow-hidden"
             >
-              {/* Barra Dourada da Conta */}
-              <div className="px-5 py-3 bg-[#E8AC51]/10 border-b border-white/10 flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#E8AC51]">
-                  <CreditCard className="w-4 h-4" />
+              <div className="px-5 py-3 bg-[#141417] border-b border-[#27272A] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-[#F4F4F5]">
+                  <CreditCard className="w-4 h-4 text-[#A1A1AA]" />
                   <span>Conta Bancária #{index + 1}</span>
                 </div>
                 {bankAccounts.length > 1 && (
                   <button
                     type="button"
                     onClick={() => removeBankAccount(acc.id)}
-                    className="inline-flex items-center gap-1 text-xs text-neutral-400 hover:text-red-400 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] hover:text-[#EF4444] transition-colors cursor-pointer"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     <span>Remover</span>
@@ -112,17 +109,15 @@ export default function AdminAndBankForm({
                 )}
               </div>
 
-              {/* 2 Colunas: Dados da Conta | Informações Complementares */}
               <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {/* Coluna Esquerda: DADOS DA CONTA */}
-                <div className="space-y-3.5 lg:border-r lg:border-white/10 lg:pr-6">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#E8AC51]">
+                <div className="space-y-3.5 lg:border-r lg:border-[#27272A] lg:pr-6">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
                     <Landmark className="w-3.5 h-3.5" />
                     <span>DADOS DA CONTA</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Banco / Nome
                     </label>
                     <div className="sm:col-span-8">
@@ -139,7 +134,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Agência
                     </label>
                     <div className="sm:col-span-8">
@@ -156,7 +151,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Número
                     </label>
                     <div className="sm:col-span-8">
@@ -177,7 +172,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Beneficiário
                     </label>
                     <div className="sm:col-span-8">
@@ -198,15 +193,14 @@ export default function AdminAndBankForm({
                   </div>
                 </div>
 
-                {/* Coluna Direita: INFORMAÇÕES COMPLEMENTARES */}
                 <div className="space-y-3.5">
-                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#E8AC51]">
+                  <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
                     <Users className="w-3.5 h-3.5" />
                     <span>INFORMAÇÕES COMPLEMENTARES</span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Pessoa
                     </label>
                     <div className="sm:col-span-8">
@@ -232,7 +226,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-start gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400 pt-2">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA] pt-2">
                       Endereço
                     </label>
                     <div className="sm:col-span-8">
@@ -249,7 +243,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-center gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
                       Tipo
                     </label>
                     <div className="sm:col-span-8">
@@ -275,7 +269,7 @@ export default function AdminAndBankForm({
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-12 items-start gap-2">
-                    <label className="sm:col-span-4 text-xs font-medium text-neutral-400 pt-2">
+                    <label className="sm:col-span-4 text-xs font-medium text-[#A1A1AA] pt-2">
                       Notas / PIX
                     </label>
                     <div className="sm:col-span-8">
@@ -299,31 +293,31 @@ export default function AdminAndBankForm({
     );
   }
 
-  // Aba: Informações Administrativas
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Coluna Esquerda: Informações administrativas */}
-      <div className="lg:col-span-6 bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs">
-        <div className="flex items-start gap-3 pb-4 border-b border-white/10">
-          <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+      <div className="lg:col-span-6 bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
+        <div className="flex items-start gap-3 pb-4 border-b border-[#27272A]">
+          <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
             <FileSpreadsheet className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="text-sm font-semibold text-white">
+            <h3 className="text-sm font-semibold text-[#F4F4F5]">
               Informações administrativas
             </h3>
-            <p className="text-[11px] text-neutral-400 mt-0.5">
+            <p className="text-[11px] text-[#A1A1AA] mt-0.5">
               Dados pessoais e fiscais utilizados em contratos, pagamentos e
               obrigações legais.
             </p>
           </div>
         </div>
 
-        <div className="divide-y divide-white/10">
+        <div className="divide-y divide-[#27272A]">
           <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">Estado Civil</div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-xs font-semibold text-[#F4F4F5]">
+                Estado Civil
+              </div>
+              <div className="text-[11px] text-[#A1A1AA]">
                 Situação civil do talento.
               </div>
             </div>
@@ -347,8 +341,8 @@ export default function AdminAndBankForm({
 
           <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">Filhos</div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-xs font-semibold text-[#F4F4F5]">Filhos</div>
+              <div className="text-[11px] text-[#A1A1AA]">
                 Possui filhos? (para controle interno e contratos).
               </div>
             </div>
@@ -370,8 +364,8 @@ export default function AdminAndBankForm({
 
           <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">RG</div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-xs font-semibold text-[#F4F4F5]">RG</div>
+              <div className="text-[11px] text-[#A1A1AA]">
                 Registro Geral (RG).
               </div>
             </div>
@@ -388,8 +382,8 @@ export default function AdminAndBankForm({
 
           <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">CPF</div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-xs font-semibold text-[#F4F4F5]">CPF</div>
+              <div className="text-[11px] text-[#A1A1AA]">
                 Cadastro de Pessoa Física.
               </div>
             </div>
@@ -406,10 +400,10 @@ export default function AdminAndBankForm({
 
           <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">
+              <div className="text-xs font-semibold text-[#F4F4F5]">
                 Fatura Como Empresa
               </div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-[11px] text-[#A1A1AA]">
                 Emite nota fiscal como pessoa jurídica?
               </div>
             </div>
@@ -430,10 +424,10 @@ export default function AdminAndBankForm({
 
           <div className="pt-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
             <div className="sm:col-span-5">
-              <div className="text-xs font-semibold text-white">
+              <div className="text-xs font-semibold text-[#F4F4F5]">
                 Inscrição Municipal
               </div>
-              <div className="text-[11px] text-neutral-500">
+              <div className="text-[11px] text-[#A1A1AA]">
                 Número da inscrição municipal (se houver).
               </div>
             </div>
@@ -452,17 +446,15 @@ export default function AdminAndBankForm({
         </div>
       </div>
 
-      {/* Coluna Direita: Termos + DRT */}
       <div className="lg:col-span-6 space-y-5">
-        {/* Card Termos */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs space-y-4">
-          <div className="flex items-start gap-3 pb-3.5 border-b border-white/10">
-            <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs space-y-4">
+          <div className="flex items-start gap-3 pb-3.5 border-b border-[#27272A]">
+            <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
               <FileText className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">Termos</h3>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">Termos</h3>
+              <p className="text-[11px] text-[#A1A1AA] mt-0.5">
                 Autorizações e consentimentos do talento.
               </p>
             </div>
@@ -470,10 +462,10 @@ export default function AdminAndBankForm({
 
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="space-y-0.5 max-w-sm">
-              <div className="text-xs font-semibold text-white">
+              <div className="text-xs font-semibold text-[#F4F4F5]">
                 Autorização De Uso De Imagem
               </div>
-              <p className="text-[11px] text-neutral-500 leading-relaxed">
+              <p className="text-[11px] text-[#A1A1AA] leading-relaxed">
                 Autoriza o uso de sua imagem em materiais da agência
                 (divulgação, portfólio, campanhas etc.).
               </p>
@@ -489,8 +481,8 @@ export default function AdminAndBankForm({
                   key={opt.value}
                   className={`inline-flex items-center gap-1.5 text-xs cursor-pointer ${
                     admin.imageRightsAuthorized === opt.value
-                      ? 'text-[#E8AC51] font-semibold'
-                      : 'text-neutral-400'
+                      ? 'text-[#F4F4F5] font-semibold'
+                      : 'text-[#A1A1AA]'
                   }`}
                 >
                   <input
@@ -501,7 +493,7 @@ export default function AdminAndBankForm({
                     onChange={(e) =>
                       handleAdminField('imageRightsAuthorized', e.target.value)
                     }
-                    className="accent-[#880E1B] cursor-pointer"
+                    className="accent-[#FAFAFA] cursor-pointer"
                   />
                   <span>{opt.label}</span>
                 </label>
@@ -510,25 +502,24 @@ export default function AdminAndBankForm({
           </div>
         </div>
 
-        {/* Card DRT */}
-        <div className="bg-[#1c1c1e] border border-white/10 rounded-xl p-5 shadow-xs">
-          <div className="flex items-start gap-3 pb-4 border-b border-white/10">
-            <div className="w-8 h-8 rounded-lg bg-[#E8AC51]/10 border border-[#E8AC51]/25 flex items-center justify-center text-[#E8AC51] shrink-0">
+        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
+          <div className="flex items-start gap-3 pb-4 border-b border-[#27272A]">
+            <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
               <BadgeCheck className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm font-semibold text-white">DRT</h3>
-              <p className="text-[11px] text-neutral-400 mt-0.5">
+              <h3 className="text-sm font-semibold text-[#F4F4F5]">DRT</h3>
+              <p className="text-[11px] text-[#A1A1AA] mt-0.5">
                 Registros profissionais do talento (SATED / DRT).
               </p>
             </div>
           </div>
 
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-[#27272A]">
             <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
               <div className="sm:col-span-5">
-                <div className="text-xs font-semibold text-white">Ator</div>
-                <div className="text-[11px] text-neutral-500">
+                <div className="text-xs font-semibold text-[#F4F4F5]">Ator</div>
+                <div className="text-[11px] text-[#A1A1AA]">
                   Número do registro DRT de ator.
                 </div>
               </div>
@@ -545,8 +536,10 @@ export default function AdminAndBankForm({
 
             <div className="py-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
               <div className="sm:col-span-5">
-                <div className="text-xs font-semibold text-white">Modelo</div>
-                <div className="text-[11px] text-neutral-500">
+                <div className="text-xs font-semibold text-[#F4F4F5]">
+                  Modelo
+                </div>
+                <div className="text-[11px] text-[#A1A1AA]">
                   Número do registro SATED / DRT de modelo.
                 </div>
               </div>
@@ -563,10 +556,10 @@ export default function AdminAndBankForm({
 
             <div className="pt-3.5 grid grid-cols-1 sm:grid-cols-12 items-center gap-3">
               <div className="sm:col-span-5">
-                <div className="text-xs font-semibold text-white">
+                <div className="text-xs font-semibold text-[#F4F4F5]">
                   Apresentador
                 </div>
-                <div className="text-[11px] text-neutral-500">
+                <div className="text-[11px] text-[#A1A1AA]">
                   Número do registro DRT de apresentador.
                 </div>
               </div>

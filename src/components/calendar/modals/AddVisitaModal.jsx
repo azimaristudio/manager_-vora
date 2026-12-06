@@ -54,19 +54,19 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
       onClick={onClose}
     >
       <div
-        className="bg-[#1c1c1e] w-full max-w-[540px] rounded-xs shadow-2xl border border-white/10 overflow-hidden my-auto"
+        className="bg-[#141417] w-full max-w-[540px] rounded-xs shadow-2xl border border-[#27272A] overflow-hidden my-auto"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Cabeçalho */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-white/10">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-[#27272A]">
           <h2 className="text-[17px] text-white font-bold tracking-tight">
-            Visita <span className="font-normal text-neutral-400">/ Novo</span>
+            Visita <span className="font-normal text-[#A1A1AA]">/ Novo</span>
           </h2>
           <button
             type="button"
             onClick={onClose}
             title="Fechar"
-            className="text-neutral-400 hover:text-white p-1 transition-colors cursor-pointer"
+            className="text-[#A1A1AA] hover:text-white p-1 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4 stroke-[2.5]" />
           </button>
@@ -74,10 +74,10 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
 
         {/* Corpo do Modal (Imagem 44) */}
         <form onSubmit={handleSubmit}>
-          <div className="px-6 py-6 space-y-3.5 text-[11px] text-neutral-400">
+          <div className="px-6 py-6 space-y-3.5 text-[11px] text-[#A1A1AA]">
             {/* Título */}
             <div className="grid grid-cols-12 items-center gap-3">
-              <label className="col-span-2 text-right text-neutral-400">
+              <label className="col-span-2 text-right text-[#A1A1AA]">
                 Título
               </label>
               <div className="col-span-10">
@@ -85,14 +85,14 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                   type="text"
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
-                  className="w-full h-8 px-2.5 border border-white/10 rounded-xs text-white text-xs focus:outline-none focus:border-[#880E1B]"
+                  className="w-full h-8 px-2.5 border border-[#27272A] rounded-xs text-white text-xs focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
 
             {/* Cliente* */}
             <div className="grid grid-cols-12 items-center gap-3">
-              <label className="col-span-2 text-right text-neutral-400">
+              <label className="col-span-2 text-right text-[#A1A1AA]">
                 Cliente<span className="text-red-500">*</span>
               </label>
               <div className="col-span-10">
@@ -100,14 +100,14 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                   type="text"
                   value={client}
                   onChange={(e) => setClient(e.target.value)}
-                  className="w-full h-8 px-2.5 border border-white/10 rounded-xs text-white text-xs focus:outline-none focus:border-[#880E1B]"
+                  className="w-full h-8 px-2.5 border border-[#27272A] rounded-xs text-white text-xs focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
 
             {/* Endereço * */}
             <div className="grid grid-cols-12 items-start gap-3">
-              <label className="col-span-2 text-right text-neutral-400 pt-1">
+              <label className="col-span-2 text-right text-[#A1A1AA] pt-1">
                 Endereço <span className="text-red-500">*</span>
               </label>
               <div className="col-span-10">
@@ -115,14 +115,14 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                   rows={2}
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  className="w-full p-2 border border-white/10 rounded-xs text-white text-xs focus:outline-none focus:border-[#880E1B]"
+                  className="w-full p-2 border border-[#27272A] rounded-xs text-white text-xs focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
 
             {/* Data * */}
             <div className="grid grid-cols-12 items-start gap-3">
-              <label className="col-span-2 text-right text-neutral-400 pt-1.5">
+              <label className="col-span-2 text-right text-[#A1A1AA] pt-1.5">
                 Data <span className="text-red-500">*</span>
               </label>
               <div className="col-span-10 space-y-2">
@@ -131,16 +131,16 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                     key={idx}
                     className="flex flex-wrap items-center gap-1.5"
                   >
-                    <Calendar className="w-4 h-4 text-[#E8AC51] shrink-0" />
+                    <Calendar className="w-4 h-4 text-[#F4F4F5] shrink-0" />
                     <input
                       type="text"
                       value={row.date}
                       onChange={(e) =>
                         handleDateChange(idx, 'date', e.target.value)
                       }
-                      className="w-24 h-8 px-2 border border-white/10 rounded-xs text-center font-semibold text-xs text-white focus:outline-none focus:border-[#880E1B]"
+                      className="w-24 h-8 px-2 border border-[#27272A] rounded-xs text-center font-semibold text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
                     />
-                    <Clock className="w-4 h-4 text-[#E8AC51] ml-4 shrink-0" />
+                    <Clock className="w-4 h-4 text-[#F4F4F5] ml-4 shrink-0" />
                     <input
                       type="text"
                       value={row.startTime}
@@ -148,9 +148,9 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                         handleDateChange(idx, 'startTime', e.target.value)
                       }
                       placeholder="__:__"
-                      className="w-12 h-8 px-1 border border-white/10 rounded-xs text-center font-semibold text-xs text-white focus:outline-none focus:border-[#880E1B]"
+                      className="w-12 h-8 px-1 border border-[#27272A] rounded-xs text-center font-semibold text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
                     />
-                    <span className="text-neutral-400">-</span>
+                    <span className="text-[#A1A1AA]">-</span>
                     <input
                       type="text"
                       value={row.endTime}
@@ -158,21 +158,21 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                         handleDateChange(idx, 'endTime', e.target.value)
                       }
                       placeholder="__:__"
-                      className="w-12 h-8 px-1 border border-white/10 rounded-xs text-center text-xs text-white placeholder:text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+                      className="w-12 h-8 px-1 border border-[#27272A] rounded-xs text-center text-xs text-white placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
                     />
                     <button
                       type="button"
                       onClick={handleAddDateRow}
-                      className="text-[#E8AC51] hover:text-[#E8AC51] cursor-pointer"
+                      className="text-[#F4F4F5] hover:text-[#F4F4F5] cursor-pointer"
                     >
-                      <PlusCircle className="w-4 h-4 fill-[#E8AC51] text-white" />
+                      <PlusCircle className="w-4 h-4 fill-[#F4F4F5] text-white" />
                     </button>
                   </div>
                 ))}
                 <button
                   type="button"
                   onClick={handleAddDateRow}
-                  className="inline-flex items-center gap-1 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold px-2.5 py-1.5 rounded-xs cursor-pointer"
+                  className="inline-flex items-center gap-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold px-2.5 py-1.5 rounded-xs cursor-pointer"
                 >
                   <Plus className="w-3 h-3 stroke-[3]" />
                   <span>DATA</span>
@@ -182,7 +182,7 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
 
             {/* Notas */}
             <div className="grid grid-cols-12 items-start gap-3">
-              <label className="col-span-2 text-right text-neutral-400 pt-1.5">
+              <label className="col-span-2 text-right text-[#A1A1AA] pt-1.5">
                 Notas
               </label>
               <div className="col-span-10">
@@ -197,7 +197,7 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
 
             {/* Talento */}
             <div className="grid grid-cols-12 items-center gap-3 pt-2">
-              <label className="col-span-2 text-right text-neutral-400">
+              <label className="col-span-2 text-right text-[#A1A1AA]">
                 Talento
               </label>
               <div className="col-span-10">
@@ -206,24 +206,24 @@ export default function AddVisitaModal({ isOpen, onClose, onSave }) {
                   value={talent}
                   onChange={(e) => setTalent(e.target.value)}
                   placeholder="Pesquisar Talento..."
-                  className="w-full h-8 px-2.5 border border-white/10 rounded-xs text-white placeholder:text-neutral-400 text-xs focus:outline-none focus:border-[#880E1B]"
+                  className="w-full h-8 px-2.5 border border-[#27272A] rounded-xs text-white placeholder:text-[#A1A1AA] text-xs focus:outline-none focus:border-[#FAFAFA]/45"
                 />
               </div>
             </div>
           </div>
 
           {/* Rodapé com botão SAVE (conforme Imagem 44) */}
-          <div className="px-6 py-4 border-t border-white/10 flex items-center justify-end gap-4 bg-[#1c1c1e]">
+          <div className="px-6 py-4 border-t border-[#27272A] flex items-center justify-end gap-4 bg-[#141417]">
             <button
               type="button"
               onClick={onClose}
-              className="text-[11px] text-[#E8AC51] hover:underline uppercase font-medium px-2 py-1.5 cursor-pointer"
+              className="text-[11px] text-[#F4F4F5] hover:underline uppercase font-medium px-2 py-1.5 cursor-pointer"
             >
               CANCELAR
             </button>
             <button
               type="submit"
-              className="bg-[#880E1B] hover:bg-[#a31121] text-white text-[11px] font-semibold uppercase px-4 py-2 rounded-xs transition-colors cursor-pointer"
+              className="bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold uppercase px-4 py-2 rounded-xs transition-colors cursor-pointer"
             >
               SAVE
             </button>

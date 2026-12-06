@@ -29,9 +29,9 @@ export default function BankStatements() {
   return (
     <div className="pt-2">
       {/* Container Principal de Extratos Bancários (Imagem 61) */}
-      <div className="border border-white/10 rounded-xs overflow-hidden bg-[#1c1c1e]">
+      <div className="border border-[#27272A] rounded-xs overflow-hidden bg-[#141417]">
         {/* Painel de Filtro Cinzento */}
-        <div className="bg-[#161617] border-b border-white/10 p-4">
+        <div className="bg-[#09090B] border-b border-[#27272A] p-4">
           <div className="grid grid-cols-1 lg:grid-cols-12 items-start gap-4">
             {/* Título 'Filtro' à esquerda */}
             <div className="lg:col-span-1 pt-5">
@@ -43,58 +43,58 @@ export default function BankStatements() {
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                 {/* Conta */}
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-neutral-400">Conta</label>
+                  <label className="text-[10px] text-[#A1A1AA]">Conta</label>
                   <div className="relative">
                     <select
                       value={account}
                       onChange={(e) => setAccount(e.target.value)}
-                      className="w-full h-8 px-2.5 pr-6 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                      className="w-full h-8 px-2.5 pr-6 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                     >
                       <option value="DEFAULT ACCOUNT -">
                         DEFAULT ACCOUNT -
                       </option>
                       <option value="Todas as contas">Todas as contas</option>
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
 
                 {/* De */}
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-neutral-400">De</label>
+                  <label className="text-[10px] text-[#A1A1AA]">De</label>
                   <input
                     type="text"
                     value={dateFrom}
                     onChange={(e) => setDateFrom(e.target.value)}
-                    className="w-full h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
                   />
                 </div>
 
                 {/* Até */}
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-neutral-400">Até</label>
+                  <label className="text-[10px] text-[#A1A1AA]">Até</label>
                   <input
                     type="text"
                     value={dateTo}
                     onChange={(e) => setDateTo(e.target.value)}
-                    className="w-full h-8 px-2.5 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 focus:outline-none focus:border-[#880E1B]"
+                    className="w-full h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
                   />
                 </div>
 
                 {/* Moeda */}
                 <div className="flex flex-col gap-1">
-                  <label className="text-[10px] text-neutral-400">Moeda</label>
+                  <label className="text-[10px] text-[#A1A1AA]">Moeda</label>
                   <div className="relative">
                     <select
                       value={currency}
                       onChange={(e) => setCurrency(e.target.value)}
-                      className="w-full h-8 px-2.5 pr-6 bg-[#1c1c1e] border border-white/10 rounded-xs text-[11px] text-neutral-400 appearance-none focus:outline-none focus:border-[#880E1B]"
+                      className="w-full h-8 px-2.5 pr-6 bg-[#141417] border border-[#27272A] rounded-xs text-[11px] text-[#A1A1AA] appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
                     >
                       <option value="Todos">Todos</option>
                       <option value="BRL">BRL</option>
                       <option value="USD">USD</option>
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-neutral-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               </div>
@@ -112,7 +112,7 @@ export default function BankStatements() {
 
                 <button
                   type="button"
-                  className="h-8 px-3 bg-[#E8AC51] hover:bg-[#d99b3f] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Download className="w-3 h-3 stroke-[2.5]" />
                   <span>EXPORTAÇÃO EXCEL</span>
@@ -120,7 +120,7 @@ export default function BankStatements() {
 
                 <button
                   type="button"
-                  className="h-8 px-3 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Search className="w-3 h-3 stroke-[2.5]" />
                   <span>PESQUISA</span>
@@ -133,7 +133,7 @@ export default function BankStatements() {
         {/* Tabela Vazia com Cabeçalhos Simples e Totais */}
         <div className="px-4 py-5">
           <div className="pl-0 lg:pl-20 overflow-x-auto whitespace-nowrap">
-            <div className="min-w-[720px] grid grid-cols-9 border-b border-white/10 pb-2 text-[10px] text-neutral-400">
+            <div className="min-w-[720px] grid grid-cols-9 border-b border-[#27272A] pb-2 text-[10px] text-[#A1A1AA]">
               {STATEMENT_COLUMNS.map((col) => (
                 <span key={col}>{col}</span>
               ))}
@@ -142,7 +142,7 @@ export default function BankStatements() {
 
           {/* Nota à esquerda + Totais Saldo do Período e Balanço Geral */}
           <div className="pt-4 grid grid-cols-1 sm:grid-cols-12 items-start gap-4 text-[10px]">
-            <div className="sm:col-span-6 text-neutral-400">
+            <div className="sm:col-span-6 text-[#A1A1AA]">
               * registros gerados desde a ficha de Talento
             </div>
 
@@ -155,7 +155,7 @@ export default function BankStatements() {
 
           {/* Secção Arquivos Anexados */}
           <div className="pt-12 pb-2">
-            <h3 className="text-xs font-bold text-white border-b border-white/10 pb-1.5">
+            <h3 className="text-xs font-bold text-white border-b border-[#27272A] pb-1.5">
               Arquivos Anexados
             </h3>
           </div>

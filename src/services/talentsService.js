@@ -1,11 +1,15 @@
 import {
   collection,
+  deleteDoc,
   doc,
+  getDoc,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
 import { db } from '../firebase';
 import { uploadImageToCloudinary } from './cloudinaryService';
@@ -166,17 +170,12 @@ export function subscribeToTalents(onData, onError) {
   );
 }
 
-export async function createTalentWithMedia({
-  formData,
+async function processTalentMedia({
   profilePhotoFile,
   profilePhotoPreviewUrl,
   mediaItems = [],
+  isEdit = false,
 }) {
-  const talentRef = doc(collection(db, 'talents'));
-  const talentId = talentRef.id;
-  const nowIso = new Date().toISOString();
-
-  // 1. Upload paralelo para o Cloudinary (foto de perfil + imagens da galeria)
   const galleryItemsToProcess = Array.isArray(mediaItems) ? mediaItems : [];
 
   const profileUploadPromise =
@@ -198,7 +197,15 @@ export async function createTalentWithMedia({
       };
     }
     if (item?.url) {
-      return item;
+      return {
+        id: item.id,
+        name: item.name || 'Imagem',
+        category: item.category || 'Polaroid / Snap',
+        sizeKB: item.sizeKB || 0,
+        mimeType: item.mimeType || 'image/jpeg',
+        previewUrl: item.previewUrl || item.url,
+        url: item.url,
+      };
     }
     return null;
   });
@@ -210,16 +217,21 @@ export async function createTalentWithMedia({
 
   const uploadedGalleryMedia = rawGalleryResults.filter(Boolean);
 
-  // 2. Define photoUrl prioritária (foto de perfil dedicada -> item estrelado da galeria -> primeira foto)
   let photoUrl = dedicatedProfileUrl;
   if (!photoUrl && profilePhotoPreviewUrl) {
     const matchedItem = uploadedGalleryMedia.find(
-      (m) => m.previewUrl === profilePhotoPreviewUrl
+      (m) =>
+        m.previewUrl === profilePhotoPreviewUrl ||
+        m.url === profilePhotoPreviewUrl
     );
-    photoUrl = matchedItem?.url || null;
+    if (matchedItem?.url) {
+      photoUrl = matchedItem.url;
+    } else if (!String(profilePhotoPreviewUrl).startsWith('blob:')) {
+      photoUrl = profilePhotoPreviewUrl;
+    }
   }
 
-  if (!photoUrl && uploadedGalleryMedia.length > 0) {
+  if (!photoUrl && !isEdit && uploadedGalleryMedia.length > 0) {
     photoUrl = uploadedGalleryMedia[0].url;
   }
 
@@ -228,7 +240,18 @@ export async function createTalentWithMedia({
   );
   const galleryUrls = galleryMedia.map((m) => m.url).filter(Boolean);
 
-  // 3. Normalização dos campos para cards, filtros e painel overview
+  return { photoUrl: photoUrl || null, galleryMedia, galleryUrls };
+}
+
+function buildTalentDocumentFields({
+  talentId,
+  formData,
+  photoUrl,
+  galleryMedia,
+  galleryUrls,
+  existingTalent = null,
+  nowIso,
+}) {
   const { personal, measurements, skills, career, admin, bankAccounts } =
     formData;
   const stageNameRaw =
@@ -331,9 +354,11 @@ export async function createTalentWithMedia({
       status: `${m.sizeKB} KB`,
     }));
 
-  const code = `EV-${talentId.slice(0, 4).toUpperCase()}`;
+  const code =
+    existingTalent?.code || `EV-${String(talentId).slice(0, 4).toUpperCase()}`;
+  const existingOverview = existingTalent?.overview || {};
 
-  const docPayload = {
+  return {
     id: talentId,
     code,
     stageName: stageNameRaw.toLowerCase(),
@@ -349,8 +374,8 @@ export async function createTalentWithMedia({
     coverUrl: photoUrl,
     galleryUrls,
     galleryMedia,
-    createdAtIso: nowIso,
     updatedAtIso: nowIso,
+    updatedAtLabel: formatDateLabel(nowIso),
     personal,
     measurements,
     skills,
@@ -391,6 +416,8 @@ export async function createTalentWithMedia({
     overview: {
       info: {
         codigo: code,
+        nomeArtistico: stageNameRaw,
+        nomeCompleto: fullNameRaw,
         unidade: officeLabel,
         status: statusLabel,
         categorias: finalCategories.join(', '),
@@ -412,22 +439,79 @@ export async function createTalentWithMedia({
         instagram: personal.socials?.instagram || '—',
         agenciaMae: career.motherAgency || '—',
       },
-      agenda: [],
-      atividades: [],
-      contratos: [],
-      voos: [],
+      agenda: Array.isArray(existingOverview.agenda) ? existingOverview.agenda : [],
+      atividades: Array.isArray(existingOverview.atividades)
+        ? existingOverview.atividades
+        : [],
+      contratos: Array.isArray(existingOverview.contratos)
+        ? existingOverview.contratos
+        : [],
+      voos: Array.isArray(existingOverview.voos) ? existingOverview.voos : [],
       compo: compoItems,
-      book: bookItems.length > 0 ? bookItems : galleryMedia.map((m) => ({
-        id: m.id,
-        title: m.name,
-        subtitle: m.category,
-        url: m.url,
-        status: `${m.sizeKB} KB`,
-      })),
+      book:
+        bookItems.length > 0
+          ? bookItems
+          : galleryMedia.map((m) => ({
+              id: m.id,
+              title: m.name,
+              subtitle: m.category,
+              url: m.url,
+              status: `${m.sizeKB} KB`,
+            })),
       snaps: snapItems,
-      video: [],
-      docs: [],
+      video: Array.isArray(existingOverview.video) ? existingOverview.video : [],
+      docs: Array.isArray(existingOverview.docs) ? existingOverview.docs : [],
     },
+  };
+}
+
+export async function getTalentById(talentId) {
+  if (!talentId) return null;
+  const talentRef = doc(db, 'talents', String(talentId));
+  const snap = await getDoc(talentRef);
+  return snap.exists() ? normalizeTalentDoc(snap) : null;
+}
+
+export async function updateTalent(talentId, updatedData = {}) {
+  if (!talentId) {
+    throw new Error('ID do talento inválido para atualização.');
+  }
+  const talentRef = doc(db, 'talents', String(talentId));
+  await updateDoc(talentRef, {
+    ...updatedData,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function createTalentWithMedia({
+  formData,
+  profilePhotoFile,
+  profilePhotoPreviewUrl,
+  mediaItems = [],
+}) {
+  const talentRef = doc(collection(db, 'talents'));
+  const talentId = talentRef.id;
+  const nowIso = new Date().toISOString();
+
+  const { photoUrl, galleryMedia, galleryUrls } = await processTalentMedia({
+    profilePhotoFile,
+    profilePhotoPreviewUrl,
+    mediaItems,
+    isEdit: false,
+  });
+
+  const baseFields = buildTalentDocumentFields({
+    talentId,
+    formData,
+    photoUrl,
+    galleryMedia,
+    galleryUrls,
+    nowIso,
+  });
+
+  const docPayload = {
+    ...baseFields,
+    createdAtIso: nowIso,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
@@ -439,4 +523,96 @@ export async function createTalentWithMedia({
     createdAt: nowIso,
     updatedAt: nowIso,
   });
+}
+
+export async function updateTalentWithMedia({
+  talentId,
+  formData,
+  profilePhotoFile,
+  profilePhotoPreviewUrl,
+  mediaItems = [],
+  existingTalent = null,
+}) {
+  if (!talentId) {
+    throw new Error('ID do talento inválido para atualização.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const { photoUrl, galleryMedia, galleryUrls } = await processTalentMedia({
+    profilePhotoFile,
+    profilePhotoPreviewUrl,
+    mediaItems,
+    isEdit: true,
+  });
+
+  const updatePayload = buildTalentDocumentFields({
+    talentId,
+    formData,
+    photoUrl,
+    galleryMedia,
+    galleryUrls,
+    existingTalent,
+    nowIso,
+  });
+
+  await updateTalent(talentId, updatePayload);
+
+  return normalizeTalentDoc({
+    ...(existingTalent || {}),
+    ...updatePayload,
+    id: String(talentId),
+    createdAt: existingTalent?.createdAt || nowIso,
+    updatedAt: nowIso,
+  });
+}
+
+export async function deleteTalent(talentId) {
+  if (!talentId) {
+    throw new Error('ID do talento inválido para exclusão.');
+  }
+  const talentRef = doc(db, 'talents', String(talentId));
+  await deleteDoc(talentRef);
+}
+
+export async function deleteTalentsBatch(talentIds = []) {
+  const uniqueIds = Array.from(
+    new Set((Array.isArray(talentIds) ? talentIds : []).filter(Boolean).map(String))
+  );
+  if (uniqueIds.length === 0) return;
+
+  // Firestore writeBatch supports up to 500 operations per batch
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < uniqueIds.length; i += CHUNK_SIZE) {
+    const chunk = uniqueIds.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach((id) => {
+      batch.delete(doc(db, 'talents', id));
+    });
+    await batch.commit();
+  }
+}
+
+export async function updateTalentStatus(talentId, newStatus = 'Inativo') {
+  if (!talentId) {
+    throw new Error('ID do talento inválido para atualização de status.');
+  }
+
+  const normalizedStatus = String(newStatus || 'Inativo').trim() || 'Inativo';
+  const statusOption = STATUS_OPTIONS.find(
+    (item) => item.label.toLowerCase() === normalizedStatus.toLowerCase()
+  );
+
+  const talentRef = doc(db, 'talents', String(talentId));
+  const payload = {
+    status: normalizedStatus,
+    'overview.info.status': normalizedStatus,
+    updatedAt: serverTimestamp(),
+    updatedAtIso: new Date().toISOString(),
+  };
+
+  if (statusOption?.value) {
+    payload['personal.status'] = statusOption.value;
+  }
+
+  await updateDoc(talentRef, payload);
 }

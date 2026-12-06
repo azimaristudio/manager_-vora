@@ -17,21 +17,21 @@ export default function OptionsAccConfig() {
   return (
     <div className="pt-2">
       {/* Título Opções */}
-      <div className="pb-2.5 mb-6 border-b border-white/10">
-        <h2 className="text-[19px] font-normal text-neutral-400">Opções</h2>
+      <div className="pb-2.5 mb-6 border-b border-[#27272A]">
+        <h2 className="text-[19px] font-normal text-[#A1A1AA]">Opções</h2>
       </div>
 
       {/* Secção Entradas */}
       <div className="mb-8">
-        <h3 className="text-[17px] font-normal text-neutral-400 mb-3">
+        <h3 className="text-[17px] font-normal text-[#A1A1AA] mb-3">
           Entradas
         </h3>
-        <label className="flex items-center gap-2 text-xs text-neutral-400 cursor-pointer select-none">
+        <label className="flex items-center gap-2 text-xs text-[#A1A1AA] cursor-pointer select-none">
           <input
             type="checkbox"
             checked={onlyClosedJobsInIncomes}
             onChange={(e) => setOnlyClosedJobsInIncomes(e.target.checked)}
-            className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] accent-[#880E1B] cursor-pointer"
+            className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] accent-[#FAFAFA] cursor-pointer"
           />
           <span>
             Os trabalhos devem aparecer nas Entradas só quando estiverem
@@ -42,16 +42,16 @@ export default function OptionsAccConfig() {
 
       {/* Secção Extratos */}
       <div className="mb-8">
-        <h3 className="text-[17px] font-normal text-neutral-400 mb-3">
+        <h3 className="text-[17px] font-normal text-[#A1A1AA] mb-3">
           Extratos
         </h3>
-        <div className="space-y-3 text-xs text-neutral-400">
+        <div className="space-y-3 text-xs text-[#A1A1AA]">
           <label className="flex items-center gap-2 cursor-pointer select-none">
             <input
               type="checkbox"
               checked={onlyClosedInStatements}
               onChange={(e) => setOnlyClosedInStatements(e.target.checked)}
-              className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] accent-[#880E1B] cursor-pointer"
+              className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] accent-[#FAFAFA] cursor-pointer"
             />
             <span>Mostrar apenas trabalhos fechados</span>
           </label>
@@ -61,7 +61,7 @@ export default function OptionsAccConfig() {
               type="checkbox"
               checked={ignoreCanceledProjects}
               onChange={(e) => setIgnoreCanceledProjects(e.target.checked)}
-              className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] accent-[#880E1B] cursor-pointer"
+              className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] accent-[#FAFAFA] cursor-pointer"
             />
             <span>Desconsiderar projetos cancelados</span>
           </label>
@@ -73,7 +73,7 @@ export default function OptionsAccConfig() {
               onChange={(e) =>
                 setOnlyGeneratedInvoicesInStatements(e.target.checked)
               }
-              className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] accent-[#880E1B] cursor-pointer"
+              className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] accent-[#FAFAFA] cursor-pointer"
             />
             <span>
               Os trabalhos devem aparecer em Extrato somente se a fatura
@@ -86,7 +86,7 @@ export default function OptionsAccConfig() {
               type="checkbox"
               checked={autoShowTalentQuantity}
               onChange={(e) => setAutoShowTalentQuantity(e.target.checked)}
-              className="w-3.5 h-3.5 rounded-xs border-white/10 text-[#E8AC51] accent-[#880E1B] cursor-pointer"
+              className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5] accent-[#FAFAFA] cursor-pointer"
             />
             <span>
               Mostrar automaticamente a excelente quantidade de talentos em seu
@@ -97,16 +97,16 @@ export default function OptionsAccConfig() {
       </div>
 
       {/* Rodapé com botão azul SALVAR ALTERAÇÕES à direita */}
-      <div className="pt-4 border-t border-white/10 flex items-center justify-end gap-3">
+      <div className="pt-4 border-t border-[#27272A] flex items-center justify-end gap-3">
         {savedFeedback && (
-          <span className="text-xs text-[#E8AC51] font-medium">
+          <span className="text-xs text-[#F4F4F5] font-medium">
             Opções salvas!
           </span>
         )}
         <button
           type="button"
           onClick={handleSave}
-          className="px-3.5 py-2 bg-[#880E1B] hover:bg-[#a31121] text-white text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
+          className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase tracking-wide rounded-xs shadow-2xs transition-colors cursor-pointer"
         >
           SALVAR ALTERAÇÕES
         </button>
