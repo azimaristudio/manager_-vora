@@ -1,8 +1,9 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import React, { useState, useEffect, useMemo } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Search,
   Plus,
+  Users,
   User,
   Handshake,
   IdCard,
@@ -12,6 +13,7 @@ import {
   Building2,
   Star,
   Pencil,
+  Check,
 } from 'lucide-react';
 import { TableRowSkeleton } from './ui/Skeleton';
 
@@ -29,7 +31,7 @@ export default function Contacts({
   isLoading: externalLoading,
 }) {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('fornecedores'); // 'clientes' | 'fornecedores' | 'outros'
+  const [activeTab, setActiveTab] = useState('fornecedores');
   const [activeLetter, setActiveLetter] = useState('TODOS');
   const [searchQuery, setSearchQuery] = useState('');
   const [bookerDrafts, setBookerDrafts] = useState({});
@@ -43,6 +45,18 @@ export default function Contacts({
     }, 400);
     return () => clearTimeout(timer);
   }, []);
+
+  const counts = useMemo(() => {
+    const clientes = contactsData?.clientes?.length || 0;
+    const fornecedores = contactsData?.fornecedores?.length || 0;
+    const outros = contactsData?.outros?.length || 0;
+    return {
+      total: clientes + fornecedores + outros,
+      clientes,
+      fornecedores,
+      outros,
+    };
+  }, [contactsData]);
 
   const currentList = contactsData?.[activeTab] || [];
 
@@ -66,93 +80,136 @@ export default function Contacts({
     });
   };
 
+  const hasActiveFilters =
+    activeLetter !== 'TODOS' || Boolean(searchQuery.trim());
+
   return (
-    <div className="w-full pb-20 select-none">
-      {/* 1. Sub-Cabeçalho: Breadcrumb "Início > Contatos" + Busca + Botão "+" */}
-      <div className="w-full bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-2.5 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
-          <Link
-            to="/"
-            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
-          >
-            Início
-          </Link>
-          <span>&gt;</span>
-          <Link
-            to="/contatos"
-            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
-          >
+    <div className="w-full space-y-6 pb-12 select-none">
+      {/* Editorial Header */}
+      <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="border-l-2 border-white pl-4">
+          <h1 className="font-serif text-3xl text-[#F4F4F5] tracking-tight">
             Contatos
-          </Link>
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Gestão de clientes, fornecedores e parceiros
+          </p>
         </div>
 
-        {/* Barra de Busca "Buscar um contato" + Botão Azul "+" */}
-        <div className="flex items-center gap-2">
-          <div className="flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden focus-within:border-[#FAFAFA]/45 transition-colors w-full sm:w-64">
-            <span className="px-2.5 py-1.5 bg-[#09090B] border-r border-[#27272A] text-[#A1A1AA]">
-              <Search className="w-3.5 h-3.5" />
-            </span>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar um contato"
-              className="w-full px-2.5 py-1 text-xs text-white placeholder:text-[#A1A1AA] outline-none"
-            />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
+            <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
+                <Users className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
+                  {counts.total}
+                </div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">Total</div>
+              </div>
+            </div>
+
+            <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
+                <User className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
+                  {counts.clientes}
+                </div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">Clientes</div>
+              </div>
+            </div>
+
+            <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-2.5 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
+                <Handshake className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
+                  {counts.fornecedores}
+                </div>
+                <div className="text-[11px] text-[#A1A1AA] mt-1">
+                  Fornecedores
+                </div>
+              </div>
+            </div>
           </div>
 
           <button
             type="button"
             onClick={handleGoToNewContact}
-            title="Adicionar Novo Contato"
-            className="px-2.5 py-1.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs shadow-2xs transition-colors flex items-center justify-center cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] font-medium text-xs sm:text-sm transition-colors cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4 stroke-[2.5]" />
+            <Plus className="w-4 h-4 stroke-[2.25]" />
+            <span>Novo contato</span>
           </button>
+        </div>
+      </header>
+
+      {/* Segmented Control & Search Bar */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+        <div className="bg-[#141417] border border-[#27272A] p-1 rounded-xl inline-flex flex-wrap items-center gap-1 self-start">
+          {TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            const tabCount = counts[tab.id] || 0;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => {
+                  setActiveTab(tab.id);
+                  setActiveLetter('TODOS');
+                }}
+                className={`px-3.5 py-2 rounded-lg inline-flex items-center gap-2 text-xs transition-colors cursor-pointer ${
+                  isActive
+                    ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                    : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
+                }`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
+                <span>{tab.label}</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-full text-[10px] tabular-nums ${
+                    isActive
+                      ? 'bg-[#09090B] text-[#F4F4F5]'
+                      : 'bg-[#09090B]/70 text-[#A1A1AA]'
+                  }`}
+                >
+                  {tabCount}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="relative w-full lg:w-80">
+          <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Buscar contato, cidade ou categoria..."
+            className="w-full pl-9 pr-3 py-2 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition-colors"
+          />
         </div>
       </div>
 
-      {/* 2. Navegação por Abas: Clientes | Fornecedores | Outros Contatos */}
-      <div className="flex flex-wrap items-end border-b border-[#27272A]">
-        {TABS.map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => {
-                setActiveTab(tab.id);
-                setActiveLetter('TODOS');
-              }}
-              className={`px-4 py-3 flex items-center gap-2.5 text-xs border-t border-x rounded-t-xs transition-colors cursor-pointer mr-1 ${
-                isActive
-                  ? 'bg-[#141417] border-[#27272A] text-white font-semibold -mb-px pb-[13px]'
-                  : 'bg-[#09090B] border-[#27272A] text-[#A1A1AA] hover:bg-[#141417]'
-              }`}
-            >
-              <span className="w-6 h-6 rounded-full bg-[#141417] text-white flex items-center justify-center shrink-0">
-                <Icon className="w-3.5 h-3.5" />
-              </span>
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      {/* 3. Barra Alfabética (TODOS + A..Z) + Botão Reset + Paginação */}
-      <div className="py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center border border-[#27272A] rounded-xs overflow-hidden bg-[#09090B]">
+      {/* A-Z Alphabet Filter Bar */}
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl px-2.5 py-2 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1">
           <button
             type="button"
             onClick={() => setActiveLetter('TODOS')}
-            className={`px-3.5 py-1.5 text-[11px] font-semibold uppercase transition-colors cursor-pointer ${
+            className={`px-3 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
               activeLetter === 'TODOS'
-                ? 'bg-[#27272A] text-white'
-                : 'text-[#A1A1AA] hover:bg-[#141417]'
+                ? 'bg-[#27272A] text-white border border-zinc-600/60'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.04] border border-transparent'
             }`}
           >
-            TODOS
+            Todos
           </button>
           {ALPHABET.map((letter) => {
             const isCurrent = activeLetter === letter;
@@ -161,10 +218,10 @@ export default function Contacts({
                 key={letter}
                 type="button"
                 onClick={() => setActiveLetter(letter)}
-                className={`w-6 py-1.5 text-[10px] border-l border-[#27272A] transition-colors cursor-pointer ${
+                className={`w-7 h-7 rounded-lg text-[11px] font-medium transition-colors cursor-pointer flex items-center justify-center ${
                   isCurrent
-                    ? 'bg-[#27272A] text-white font-bold'
-                    : 'text-[#A1A1AA] hover:bg-[#141417]'
+                    ? 'bg-[#27272A] text-white border border-zinc-600/60'
+                    : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.04]'
                 }`}
               >
                 {letter}
@@ -173,262 +230,264 @@ export default function Contacts({
           })}
         </div>
 
-        {/* Botão Reset Azul Claro + Contador de Paginação */}
-        <div className="flex items-center gap-4 ml-auto">
+        <div className="flex items-center gap-2.5 ml-auto">
           <button
             type="button"
             onClick={() => {
               setActiveLetter('TODOS');
               setSearchQuery('');
             }}
-            title="Limpar filtro alfabético"
-            className="p-1.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs transition-colors cursor-pointer"
+            title="Limpar filtros"
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs transition-colors cursor-pointer"
           >
-            <RotateCcw className="w-3.5 h-3.5" />
+            <RotateCcw className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span className="hidden sm:inline">Limpar</span>
           </button>
 
-          <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
-            <span>
-              <strong className="font-bold text-white">1</strong> -{' '}
-              <strong className="font-bold text-white">
-                {filteredList.length}
-              </strong>{' '}
-              de{' '}
-              <strong className="font-bold text-white">
-                {filteredList.length}
-              </strong>
-            </span>
+          <span className="text-xs text-[#A1A1AA] tabular-nums px-1">
+            <strong className="font-semibold text-[#F4F4F5]">
+              {filteredList.length > 0 ? 1 : 0}
+            </strong>{' '}
+            -{' '}
+            <strong className="font-semibold text-[#F4F4F5]">
+              {filteredList.length}
+            </strong>{' '}
+            de{' '}
+            <strong className="font-semibold text-[#F4F4F5]">
+              {filteredList.length}
+            </strong>
+          </span>
 
-            <div className="inline-flex border border-[#27272A] rounded-xs overflow-hidden bg-[#09090B]">
-              <button
-                type="button"
-                className="p-1.5 text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                className="p-1.5 border-l border-[#27272A] text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
-            </div>
+          <div className="inline-flex items-center gap-1">
+            <button
+              type="button"
+              aria-label="Página anterior"
+              className="p-1.5 rounded-lg border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              aria-label="Próxima página"
+              className="p-1.5 rounded-lg border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-3.5 h-3.5" />
+            </button>
           </div>
         </div>
       </div>
 
-      {/* 4. Tabela de Dados de Contatos (Fiel às imagens 14, 15 e 16) */}
-      <div className="w-full border border-[#27272A] rounded-xs overflow-x-auto whitespace-nowrap shadow-2xs">
-        <table className="w-full border-collapse text-left min-w-[820px]">
-          <thead>
-            <tr className="bg-[#27272A] text-white text-[11px] font-medium">
-              <th className="py-2.5 px-3 w-[6%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>#</span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[18%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>Nome</span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[10%] text-center">
-                <div className="inline-flex items-center justify-center gap-1">
-                  <span>
-                    {activeTab === 'clientes' ? 'Todos os tipos' : 'Tipo'}
-                  </span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[9%] bg-[#141417] text-center">
-                <div className="inline-flex items-center justify-center gap-1">
-                  <span>Ativo</span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[14%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>Categoria</span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[16%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>
-                    {activeTab === 'clientes'
-                      ? 'Todas as localizações'
-                      : 'Localização'}
-                  </span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[15%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>
-                    {activeTab === 'clientes' ? 'Todos os bookers' : 'Booker'}
-                  </span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-              <th className="py-2.5 px-3 w-[12%]">
-                <div className="inline-flex items-center gap-1">
-                  <span>
-                    {activeTab === 'clientes'
-                      ? 'Todas as classificações'
-                      : 'Classificação'}
-                  </span>
-                  <Search className="w-3 h-3 opacity-85" />
-                </div>
-              </th>
-            </tr>
-          </thead>
+      {/* Contacts Table */}
+      <div className="w-full rounded-2xl border border-[#27272A] bg-[#141417] overflow-hidden">
+        <div className="overflow-x-auto whitespace-nowrap">
+          <table className="w-full border-collapse text-left min-w-[880px]">
+            <thead>
+              <tr className="bg-[#09090B]/70 border-b border-[#27272A] text-[11px] uppercase tracking-wider text-[#A1A1AA] font-medium">
+                <th className="py-3 px-4 w-[6%]">#</th>
+                <th className="py-3 px-4 w-[20%]">Nome</th>
+                <th className="py-3 px-4 w-[9%] text-center">
+                  {activeTab === 'clientes' ? 'Todos os tipos' : 'Tipo'}
+                </th>
+                <th className="py-3 px-4 w-[11%] text-center">Status</th>
+                <th className="py-3 px-4 w-[13%]">Categoria</th>
+                <th className="py-3 px-4 w-[15%]">
+                  {activeTab === 'clientes' ? 'Localizações' : 'Localização'}
+                </th>
+                <th className="py-3 px-4 w-[15%]">
+                  {activeTab === 'clientes' ? 'Bookers' : 'Booker'}
+                </th>
+                <th className="py-3 px-4 w-[11%]">Classificação</th>
+              </tr>
+            </thead>
 
-          <tbody>
-            {isLoading ? (
-              <TableRowSkeleton columns={8} rows={5} />
-            ) : filteredList.length > 0 ? (
-              filteredList.map((contact, idx) => (
-                <tr
-                  key={contact.id}
-                  className="bg-[#09090B] hover:bg-[#141417] border-b border-[#27272A] text-xs text-[#A1A1AA] transition-colors animate-content-fade"
-                >
-                  {/* # */}
-                  <td className="py-2.5 px-3 text-[#A1A1AA]">{idx + 1}</td>
-
-                  {/* Nome */}
-                  <td className="py-2.5 px-3">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        navigate('/contatos/novo', {
-                          state: {
-                            contactGroup: activeTab,
-                            contactToEdit: contact,
-                          },
-                        })
-                      }
-                      className="font-bold text-[#F4F4F5] hover:underline cursor-pointer text-left"
+            <tbody>
+              {isLoading ? (
+                <TableRowSkeleton columns={8} rows={5} />
+              ) : filteredList.length > 0 ? (
+                filteredList.map((contact, idx) => {
+                  const statusText = contact.statusLabel || 'Ativo';
+                  const isActiveStatus = statusText.toLowerCase() === 'ativo';
+                  return (
+                    <tr
+                      key={contact.id}
+                      className="border-b last:border-b-0 border-[#27272A]/80 hover:bg-white/[0.02] text-xs text-[#A1A1AA] transition-colors animate-content-fade"
                     >
-                      {contact.name}
-                    </button>
-                  </td>
+                      <td className="py-3 px-4 tabular-nums text-zinc-500">
+                        {idx + 1}
+                      </td>
 
-                  {/* Tipo (Ícone de Empresa ou Pessoa) */}
-                  <td className="py-2.5 px-3 text-center">
-                    <div className="inline-flex items-center justify-center text-[#A1A1AA]">
-                      {contact.entityType === 'person' ? (
-                        <User className="w-3.5 h-3.5" />
-                      ) : (
-                        <Building2 className="w-3.5 h-3.5" />
-                      )}
-                    </div>
-                  </td>
-
-                  {/* Ativo */}
-                  <td className="py-2.5 px-3 text-center text-[#A1A1AA]">
-                    {contact.statusLabel || 'Ativo'}
-                  </td>
-
-                  {/* Categoria (Tag Azul) */}
-                  <td className="py-2.5 px-3">
-                    <span className="inline-block px-2 py-0.5 bg-[#27272A] text-white text-[10px] font-semibold rounded-xs">
-                      {contact.category || 'Agencia'}
-                    </span>
-                  </td>
-
-                  {/* Localização */}
-                  <td className="py-2.5 px-3 text-[#A1A1AA]">
-                    {contact.location || 'Recife, Brazil'}
-                  </td>
-
-                  {/* Booker (Select + Botão OK) */}
-                  <td className="py-2.5 px-3">
-                    <div className="flex items-center gap-1">
-                      <select
-                        value={
-                          bookerDrafts[contact.id] ?? contact.booker ?? ''
-                        }
-                        onChange={(e) =>
-                          setBookerDrafts((prev) => ({
-                            ...prev,
-                            [contact.id]: e.target.value,
-                          }))
-                        }
-                        className="px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-xs text-[#A1A1AA] outline-none focus:border-[#FAFAFA]/45 max-w-[105px]"
-                      >
-                        <option value="">Faça uma seleção</option>
-                        <option value="Sophia Booker">Sophia Booker</option>
-                        <option value="Equipe Évora">Equipe Évora</option>
-                      </select>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (onUpdateContactBooker) {
-                            onUpdateContactBooker(
-                              activeTab,
-                              contact.id,
-                              bookerDrafts[contact.id] ?? ''
-                            );
+                      <td className="py-3 px-4">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            navigate('/contatos/novo', {
+                              state: {
+                                contactGroup: activeTab,
+                                contactToEdit: contact,
+                              },
+                            })
                           }
-                        }}
-                        className="px-2 py-1 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-bold uppercase rounded-xs cursor-pointer"
-                      >
-                        OK
-                      </button>
-                    </div>
-                  </td>
+                          className="font-semibold text-[#F4F4F5] hover:underline cursor-pointer text-left"
+                        >
+                          {contact.name}
+                        </button>
+                      </td>
 
-                  {/* Classificação (Estrelas + Ícone de Lápis) */}
-                  <td className="py-2.5 px-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-0.5 text-[#A1A1AA]">
-                        {[1, 2, 3, 4, 5].map((star) => (
-                          <Star
-                            key={star}
-                            className={`w-3 h-3 ${
-                              star <= (contact.rating || 0)
-                                ? 'text-amber-400 fill-amber-400'
-                                : 'text-[#A1A1AA]'
+                      <td className="py-3 px-4 text-center">
+                        <div className="inline-flex items-center justify-center w-7 h-7 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA]">
+                          {contact.entityType === 'person' ? (
+                            <User className="w-3.5 h-3.5" />
+                          ) : (
+                            <Building2 className="w-3.5 h-3.5" />
+                          )}
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-medium border ${
+                            isActiveStatus
+                              ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20'
+                              : 'bg-zinc-500/15 text-zinc-300 border-zinc-500/20'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${
+                              isActiveStatus ? 'bg-emerald-400' : 'bg-zinc-400'
                             }`}
                           />
-                        ))}
+                          {statusText}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-zinc-800/80 text-zinc-300 border border-[#27272A]">
+                          {contact.category || 'Agencia'}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-4 text-[#A1A1AA]">
+                        {contact.location || 'Recife, Brazil'}
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex items-center gap-1.5">
+                          <select
+                            value={
+                              bookerDrafts[contact.id] ?? contact.booker ?? ''
+                            }
+                            onChange={(e) =>
+                              setBookerDrafts((prev) => ({
+                                ...prev,
+                                [contact.id]: e.target.value,
+                              }))
+                            }
+                            className="px-2.5 py-1.5 text-xs bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-[#F4F4F5] outline-none max-w-[130px] cursor-pointer"
+                          >
+                            <option value="">Selecionar</option>
+                            <option value="Sophia Booker">Sophia Booker</option>
+                            <option value="Equipe Évora">Equipe Évora</option>
+                          </select>
+                          <button
+                            type="button"
+                            title="Salvar booker"
+                            onClick={() => {
+                              if (onUpdateContactBooker) {
+                                onUpdateContactBooker(
+                                  activeTab,
+                                  contact.id,
+                                  bookerDrafts[contact.id] ?? ''
+                                );
+                              }
+                            }}
+                            className="p-1.5 bg-transparent border border-[#27272A] hover:bg-[#27272A] text-[#F4F4F5] rounded-lg transition-colors cursor-pointer"
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-0.5">
+                            {[1, 2, 3, 4, 5].map((star) => (
+                              <Star
+                                key={star}
+                                className={`w-3 h-3 ${
+                                  star <= (contact.rating || 0)
+                                    ? 'text-amber-400 fill-amber-400'
+                                    : 'text-zinc-600'
+                                }`}
+                              />
+                            ))}
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              navigate('/contatos/novo', {
+                                state: {
+                                  contactGroup: activeTab,
+                                  contactToEdit: contact,
+                                },
+                              })
+                            }
+                            title="Editar contato"
+                            className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              ) : (
+                <tr>
+                  <td colSpan={8} className="p-0">
+                    <div className="py-16 px-6 flex flex-col items-center justify-center text-center animate-content-fade">
+                      <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] mb-4">
+                        <Users className="w-5 h-5" />
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          navigate('/contatos/novo', {
-                            state: {
-                              contactGroup: activeTab,
-                              contactToEdit: contact,
-                            },
-                          })
-                        }
-                        title="Editar Contato"
-                        className="text-[#F4F4F5] hover:text-[#F4F4F5] cursor-pointer"
-                      >
-                        <Pencil className="w-3.5 h-3.5 fill-current" />
-                      </button>
+                      <h3 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                        Nenhum contato encontrado
+                      </h3>
+                      <p className="text-xs text-[#A1A1AA] mt-1.5 max-w-md leading-relaxed whitespace-normal">
+                        {hasActiveFilters
+                          ? 'Ajuste a busca ou o filtro alfabético para visualizar contatos nesta categoria.'
+                          : 'Adicione clientes, fornecedores ou parceiros para centralizar os relacionamentos da agência.'}
+                      </p>
+                      <div className="mt-5 flex items-center gap-2.5">
+                        {hasActiveFilters ? (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setActiveLetter('TODOS');
+                              setSearchQuery('');
+                            }}
+                            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Limpar filtros</span>
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={handleGoToNewContact}
+                            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] font-medium text-xs transition-colors cursor-pointer"
+                          >
+                            <Plus className="w-4 h-4 stroke-[2.25]" />
+                            <span>Novo contato</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </td>
                 </tr>
-              ))
-            ) : (
-              /* Empty State para Clientes e Outros Contatos (Imagens 14 e 16) */
-              <tr>
-                <td
-                  colSpan={8}
-                  className="bg-[#09090B] py-10 px-4 text-center text-xs text-[#A1A1AA] animate-content-fade"
-                >
-                  Nenhum resultado para esta consulta
-                </td>
-              </tr>
-            )}
-          </tbody>
-        </table>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );
 }
-

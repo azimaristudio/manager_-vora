@@ -27,7 +27,7 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
   const [oneByOneMode, setOneByOneMode] = useState(true);
   const [to, setTo] = useState('');
   const [subject, setSubject] = useState('');
-  const [body, setBody] = useState('Hi /*contact_name*/,');
+  const [body, setBody] = useState('Olá /*contact_name*/,');
   const [attachments, setAttachments] = useState([]);
   const [fontSize, setFontSize] = useState('11');
   const [fontFamily, setFontFamily] = useState('HELVETICA NEUE');
@@ -37,7 +37,11 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
     if (files.length > 0) {
       setAttachments((prev) => [
         ...prev,
-        ...files.map((f) => ({ id: Date.now() + Math.random(), name: f.name, type: 'file' })),
+        ...files.map((f) => ({
+          id: Date.now() + Math.random(),
+          name: f.name,
+          type: 'file',
+        })),
       ]);
     }
     e.target.value = '';
@@ -48,7 +52,7 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
       ...prev,
       {
         id: Date.now(),
-        name: 'Casting_Evora_Models_Package.pdf',
+        name: 'Selecao_Talentos_Pacote.pdf',
         type: 'package',
       },
     ]);
@@ -59,13 +63,12 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
     const payload = {
       id: `mail_${Date.now()}`,
       to: to.trim() || 'cliente@agencia.com',
-      subject: subject.trim() || 'Casting Évora Models',
+      subject: subject.trim() || 'Seleção de Talentos',
       body,
       oneByOneMode,
       attachments,
       date: new Date().toLocaleDateString('pt-BR'),
     };
-    console.log('📨 [NewEmail] Email enviado (Simulado):', payload);
     if (onSendEmail) {
       onSendEmail(payload);
     }
@@ -81,7 +84,6 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
       attachments,
       date: new Date().toLocaleDateString('pt-BR'),
     };
-    console.log('💾 [NewEmail] Rascunho salvo (Simulado):', payload);
     if (onSaveDraft) {
       onSaveDraft(payload);
     }
@@ -90,100 +92,101 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
   return (
     <form
       onSubmit={handleSend}
-      className="border border-[#27272A] rounded-xs bg-[#141417] overflow-hidden shadow-2xs select-none"
+      className="border border-[#27272A] rounded-2xl bg-[#141417] overflow-hidden select-none"
     >
-      {/* 1. Cabeçalho de Ações: SEND, SAVE e Toggle "One by One Mode: YES" */}
-      <div className="bg-[#09090B] border-b border-[#27272A] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
+      {/* Top Action Bar */}
+      <div className="bg-[#09090B]/60 border-b border-[#27272A] px-5 py-3.5 flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="submit"
-            className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 active:scale-[0.99] text-[#09090B] text-[11px] font-semibold uppercase tracking-wider rounded-xs flex items-center gap-1.5 shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
           >
-            <Send className="w-3.5 h-3.5 fill-white" />
-            <span>SEND</span>
+            <Send className="w-3.5 h-3.5" />
+            <span>Enviar</span>
           </button>
 
           <button
             type="button"
             onClick={handleSave}
-            className="px-3 py-2 bg-[#27272A] hover:bg-[#27272A] text-[#F4F4F5] text-[11px] font-semibold uppercase tracking-wider rounded-xs flex items-center gap-1.5 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
           >
-            <Save className="w-3.5 h-3.5" />
-            <span>SAVE</span>
+            <Save className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span>Salvar rascunho</span>
           </button>
         </div>
 
-        {/* Toggle "One by One Mode" */}
+        {/* Toggle "Modo individual" */}
         <div className="flex items-center gap-2.5">
-          <span className="text-xs text-[#A1A1AA]">One by One Mode</span>
+          <span className="text-xs text-[#A1A1AA]">Modo individual</span>
           <button
             type="button"
             onClick={() => setOneByOneMode((prev) => !prev)}
-            className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase flex items-center gap-1.5 transition-colors cursor-pointer ${
+            className={`px-2.5 py-1 rounded-full text-[11px] font-medium border flex items-center gap-1.5 transition-colors cursor-pointer ${
               oneByOneMode
-                ? 'bg-[#27272A] text-white'
-                : 'bg-[#141417] text-[#A1A1AA]'
+                ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/20'
+                : 'bg-[#09090B] text-[#A1A1AA] border-[#27272A]'
             }`}
           >
-            <span>{oneByOneMode ? 'YES' : 'NO'}</span>
-            {oneByOneMode && <Check className="w-3 h-3 stroke-[3]" />}
+            <span>{oneByOneMode ? 'Sim' : 'Não'}</span>
+            {oneByOneMode && <Check className="w-3 h-3 stroke-[2.5]" />}
           </button>
         </div>
       </div>
 
-      {/* 2. Formulário: To, Subject, Attach e Editor Rich Text */}
-      <div className="p-6 space-y-3.5">
-        {/* Campo To */}
+      {/* Form Fields */}
+      <div className="p-6 space-y-4">
+        {/* To */}
         <div className="grid grid-cols-12 items-center gap-3">
-          <label className="col-span-2 sm:col-span-1 text-right text-[11px] text-[#A1A1AA]">
-            To
+          <label className="col-span-12 sm:col-span-2 lg:col-span-1 sm:text-right text-xs text-[#A1A1AA]">
+            Para
           </label>
-          <div className="col-span-10 sm:col-span-11 flex items-center gap-2">
+          <div className="col-span-12 sm:col-span-10 lg:col-span-11 flex items-center gap-2">
             <input
               type="text"
               value={to}
               onChange={(e) => setTo(e.target.value)}
-              placeholder=""
-              className="flex-1 px-3 py-1.5 text-xs text-white bg-[#141417] border border-[#27272A] rounded-xs outline-none focus:border-[#FAFAFA]/45"
+              placeholder="nome@empresa.com"
+              className="flex-1 px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-zinc-500 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg outline-none"
             />
             <button
               type="button"
               onClick={() =>
                 setTo((prev) =>
                   prev
-                    ? `${prev}, casting@evoramodels.com`
-                    : 'sophia.evora@evoramodels.com'
+                    ? `${prev}, casting@agencia.com`
+                    : 'casting@agencia.com'
                 )
               }
-              title="Buscar Contato / Talento"
-              className="p-2 bg-[#141417] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] rounded-xs transition-colors cursor-pointer"
+              title="Buscar contato ou talento"
+              className="p-2.5 bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-[#A1A1AA] hover:text-[#F4F4F5] rounded-lg transition-colors cursor-pointer"
             >
-              <Search className="w-3.5 h-3.5" />
+              <Search className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Campo Subject */}
+        {/* Subject */}
         <div className="grid grid-cols-12 items-center gap-3">
-          <label className="col-span-2 sm:col-span-1 text-right text-[11px] text-[#A1A1AA]">
-            Subject
+          <label className="col-span-12 sm:col-span-2 lg:col-span-1 sm:text-right text-xs text-[#A1A1AA]">
+            Assunto
           </label>
-          <div className="col-span-10 sm:col-span-11">
+          <div className="col-span-12 sm:col-span-10 lg:col-span-11">
             <input
               type="text"
               value={subject}
               onChange={(e) => setSubject(e.target.value)}
-              className="w-full px-3 py-1.5 text-xs text-white bg-[#141417] border border-[#27272A] rounded-xs outline-none focus:border-[#FAFAFA]/45"
+              placeholder="Assunto do e-mail"
+              className="w-full px-3 py-2 text-sm text-[#F4F4F5] placeholder:text-zinc-500 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg outline-none"
             />
           </div>
         </div>
 
-        {/* Linha Attach: File & Package */}
-        <div className="grid grid-cols-12 items-center gap-3 pt-0.5">
-          <label className="col-span-2 sm:col-span-1 text-right text-[11px] text-[#A1A1AA]">
-            Attach
+        {/* Attachments */}
+        <div className="grid grid-cols-12 items-center gap-3">
+          <label className="col-span-12 sm:col-span-2 lg:col-span-1 sm:text-right text-xs text-[#A1A1AA]">
+            Anexar
           </label>
-          <div className="col-span-10 sm:col-span-11 flex flex-wrap items-center gap-4">
+          <div className="col-span-12 sm:col-span-10 lg:col-span-11 flex flex-wrap items-center gap-2.5">
             <input
               ref={fileInputRef}
               type="file"
@@ -194,26 +197,25 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
-              className="inline-flex items-center gap-1 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-xs text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
             >
-              <Paperclip className="w-3.5 h-3.5 text-white" />
-              <span>File</span>
+              <Paperclip className="w-3.5 h-3.5 text-[#A1A1AA]" />
+              <span>Arquivo</span>
             </button>
 
             <button
               type="button"
               onClick={handleAttachPackage}
-              className="inline-flex items-center gap-1 text-xs text-[#F4F4F5] hover:underline transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-xs text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
             >
-              <Package className="w-3.5 h-3.5 text-[#F4F4F5]" />
-              <span>Package</span>
+              <Package className="w-3.5 h-3.5 text-[#A1A1AA]" />
+              <span>Pacote</span>
             </button>
 
-            {/* Chips de anexos selecionados */}
             {attachments.map((att) => (
               <span
                 key={att.id}
-                className="inline-flex items-center gap-1.5 px-2 py-0.5 bg-[#141417] text-[#F4F4F5] border border-[#27272A] rounded-xs text-[11px]"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#09090B] text-[#F4F4F5] border border-[#27272A] rounded-full text-xs"
               >
                 <span>{att.name}</span>
                 <button
@@ -223,7 +225,7 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
                       prev.filter((item) => item.id !== att.id)
                     )
                   }
-                  className="hover:text-red-500 cursor-pointer"
+                  className="text-[#A1A1AA] hover:text-red-400 cursor-pointer"
                 >
                   <X className="w-3 h-3" />
                 </button>
@@ -232,63 +234,60 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
           </div>
         </div>
 
-        {/* Editor Rich Text (Fiel à Imagem 19) */}
+        {/* Rich Text Editor */}
         <div className="grid grid-cols-12 gap-3 pt-1">
-          <div className="hidden sm:block sm:col-span-1" />
-          <div className="col-span-12 sm:col-span-11 space-y-2">
-            {/* Barra de Ferramentas do Editor */}
+          <div className="hidden lg:block lg:col-span-1" />
+          <div className="col-span-12 lg:col-span-11 space-y-2.5">
             <div className="flex flex-wrap items-center gap-1.5">
-              {/* Bloco 1: Formatação Básica */}
-              <div className="inline-flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden">
+              <div className="inline-flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
                 <button
                   type="button"
-                  title="Bold"
-                  className="p-1.5 hover:bg-[#141417] text-white cursor-pointer"
+                  title="Negrito"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] cursor-pointer"
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Italic"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Itálico"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Underline"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Sublinhado"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Underline className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Clear Formatting"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Limpar formatação"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Eraser className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Strikethrough"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Tachado"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Strikethrough className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Superscript"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Sobrescrito"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Superscript className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Bloco 2: Tamanho da Fonte */}
               <select
                 value={fontSize}
                 onChange={(e) => setFontSize(e.target.value)}
-                className="px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-xs text-white outline-none cursor-pointer"
+                className="px-2.5 py-1.5 text-xs bg-[#09090B] border border-[#27272A] rounded-lg text-[#F4F4F5] outline-none cursor-pointer"
               >
                 <option value="10">10</option>
                 <option value="11">11</option>
@@ -297,93 +296,66 @@ export default function NewEmail({ onSendEmail, onSaveDraft }) {
                 <option value="16">16</option>
               </select>
 
-              {/* Bloco 3: Família da Fonte */}
               <select
                 value={fontFamily}
                 onChange={(e) => setFontFamily(e.target.value)}
-                className="px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-xs text-white uppercase outline-none cursor-pointer"
+                className="px-2.5 py-1.5 text-xs bg-[#09090B] border border-[#27272A] rounded-lg text-[#F4F4F5] uppercase outline-none cursor-pointer"
               >
                 <option value="HELVETICA NEUE">HELVETICA NEUE</option>
                 <option value="ARIAL">ARIAL</option>
                 <option value="GEORGIA">GEORGIA</option>
               </select>
 
-              {/* Bloco 4: Cor do Texto */}
-              <button
-                type="button"
-                title="Text Color"
-                className="px-2 py-1 bg-[#141417] hover:bg-[#141417] border border-[#27272A] rounded-xs flex items-center gap-1 text-[11px] font-bold text-white cursor-pointer"
-              >
-                <span className="bg-yellow-300 px-1 leading-tight">A</span>
-                <ChevronDown className="w-2.5 h-2.5 text-[#A1A1AA]" />
-              </button>
-
-              {/* Bloco 5: Listas e Alinhamento */}
-              <div className="inline-flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden">
+              <div className="inline-flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
                 <button
                   type="button"
-                  title="Bullet List"
-                  className="p-1.5 hover:bg-[#141417] text-white cursor-pointer"
+                  title="Lista com marcadores"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] cursor-pointer"
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Numbered List"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Lista numerada"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Alignment"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] flex items-center gap-0.5 cursor-pointer"
+                  title="Alinhamento"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] flex items-center gap-0.5 cursor-pointer"
                 >
                   <AlignLeft className="w-3.5 h-3.5" />
                   <ChevronDown className="w-2.5 h-2.5" />
                 </button>
               </div>
 
-              {/* Bloco 6: Espaçamento entre linhas */}
-              <button
-                type="button"
-                title="Line Height"
-                className="px-2 py-1 bg-[#141417] hover:bg-[#141417] border border-[#27272A] rounded-xs flex items-center gap-0.5 text-[11px] font-serif text-white cursor-pointer"
-              >
-                <span>TI</span>
-                <ChevronDown className="w-2.5 h-2.5" />
-              </button>
-
-              {/* Bloco 7: Imagem e Link */}
-              <div className="inline-flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden">
+              <div className="inline-flex items-center bg-[#09090B] border border-[#27272A] rounded-lg overflow-hidden">
                 <button
                   type="button"
-                  title="Insert Image"
-                  className="p-1.5 hover:bg-[#141417] text-white cursor-pointer"
+                  title="Inserir imagem"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] cursor-pointer"
                 >
                   <ImageIcon className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  title="Insert Link"
-                  className="p-1.5 hover:bg-[#141417] text-white border-l border-[#27272A] cursor-pointer"
+                  title="Inserir link"
+                  className="p-2 hover:bg-[#27272A]/60 text-[#F4F4F5] border-l border-[#27272A] cursor-pointer"
                 >
                   <Link2 className="w-3.5 h-3.5" />
                 </button>
               </div>
             </div>
 
-            {/* Área de Texto Grande pré-preenchida com a variável de contato */}
-            <div className="border border-[#27272A] rounded-xs overflow-hidden">
+            <div className="border border-[#27272A] rounded-xl overflow-hidden bg-[#09090B]">
               <textarea
-                rows={16}
+                rows={15}
                 value={body}
                 onChange={(e) => setBody(e.target.value)}
-                className="w-full p-3 text-xs text-white bg-[#141417] outline-none resize-y leading-relaxed font-sans"
+                className="w-full p-4 text-sm text-[#F4F4F5] bg-[#09090B] outline-none resize-y leading-relaxed font-sans"
               />
-              <div className="bg-[#09090B] border-t border-[#27272A] h-2.5 flex items-center justify-center">
-                <span className="w-4 h-0.5 border-y border-[#27272A]" />
-              </div>
             </div>
           </div>
         </div>

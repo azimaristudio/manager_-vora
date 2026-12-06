@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Search,
   RefreshCw,
@@ -7,61 +7,62 @@ import {
   ChevronDown,
   CheckCircle2,
   X,
+  Inbox,
+  Mail,
+  Send,
+  Package,
+  FileText,
+  Trash2,
+  AlertTriangle,
 } from 'lucide-react';
 import SyncModal from './SyncModal';
 import EmailList from './EmailList';
 import NewEmail from './NewEmail';
-import BouncedEmails, { BouncedEmailsTopBar } from './BouncedEmails';
+import BouncedEmails from './BouncedEmails';
 
 const SIDEBAR_ITEMS = [
   {
-    id: 'new',
-    label: 'New mail',
-    path: '/webmail/new',
-    breadcrumb: 'New',
-  },
-  {
     id: 'inbox',
-    label: 'Inbox',
+    label: 'Caixa de entrada',
     badge: 0,
     path: '/webmail/inbox',
-    breadcrumb: 'Inbox',
+    icon: Inbox,
   },
   {
     id: 'unread',
-    label: 'Unread',
+    label: 'Não lidos',
     path: '/webmail/unread',
-    breadcrumb: 'Unread',
+    icon: Mail,
   },
   {
     id: 'sent',
-    label: 'Sent',
+    label: 'Enviados',
     path: '/webmail/sent',
-    breadcrumb: 'Sent',
+    icon: Send,
   },
   {
     id: 'packages',
-    label: 'Packages',
+    label: 'Pacotes',
     path: '/pacotes',
-    breadcrumb: 'Packages',
+    icon: Package,
   },
   {
     id: 'draft',
-    label: 'Draft',
+    label: 'Rascunhos',
     path: '/webmail/draft',
-    breadcrumb: 'Draft',
+    icon: FileText,
   },
   {
     id: 'deleted',
-    label: 'Deleted',
+    label: 'Excluídos',
     path: '/webmail/deleted',
-    breadcrumb: 'Deleted',
+    icon: Trash2,
   },
   {
     id: 'bounced',
-    label: 'Bounced emails',
+    label: 'Devolvidos',
     path: '/webmail/bounced',
-    breadcrumb: 'Bounces',
+    icon: AlertTriangle,
   },
 ];
 
@@ -70,10 +71,10 @@ export default function WebmailLayout() {
   const navigate = useNavigate();
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [isAdvancedOpen, setIsAdvancedOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const [toast, setToast] = useState(null);
 
-  // Estado mocado das pastas de email (iniciam vazias como nas imagens 20, 21, 22, 24 e 25)
   const [foldersData, setFoldersData] = useState({
     inbox: [],
     unread: [],
@@ -82,10 +83,11 @@ export default function WebmailLayout() {
     deleted: [],
   });
 
-  // Determina a seção ativa pela URL
-  const currentSection =
-    SIDEBAR_ITEMS.find((item) => location.pathname === item.path) ||
-    SIDEBAR_ITEMS[1]; // padrão: Inbox
+  const isComposeRoute = location.pathname === '/webmail/new';
+  const currentSection = isComposeRoute
+    ? { id: 'new', label: 'Novo e-mail', path: '/webmail/new' }
+    : SIDEBAR_ITEMS.find((item) => location.pathname === item.path) ||
+      SIDEBAR_ITEMS[0];
 
   const handleSendEmail = (mailObj) => {
     setFoldersData((prev) => ({
@@ -93,7 +95,7 @@ export default function WebmailLayout() {
       sent: [mailObj, ...prev.sent],
     }));
     setToast({
-      title: 'Email enviado (Simulado)!',
+      title: 'E-mail enviado com sucesso',
       subtitle: `Para: ${mailObj.to} • Assunto: ${mailObj.subject}`,
     });
     setTimeout(() => setToast(null), 5000);
@@ -106,7 +108,7 @@ export default function WebmailLayout() {
       draft: [draftObj, ...prev.draft],
     }));
     setToast({
-      title: 'Rascunho salvo em Draft!',
+      title: 'Rascunho salvo com sucesso',
       subtitle: `Assunto: ${draftObj.subject}`,
     });
     setTimeout(() => setToast(null), 5000);
@@ -133,13 +135,13 @@ export default function WebmailLayout() {
   };
 
   return (
-    <div className="w-full max-w-[1140px] mx-auto pb-20 select-none">
+    <div className="w-full space-y-6 pb-12 select-none">
       {/* Toast Visual */}
       {toast && (
-        <div className="fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-white px-4 py-3.5 rounded-md shadow-2xl border-l-4 border-[#27272A] flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-150">
-          <CheckCircle2 className="w-5 h-5 text-[#F4F4F5] shrink-0 mt-0.5" />
+        <div className="fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border border-[#27272A] border-l-4 border-l-emerald-500 flex items-start gap-3 animate-content-fade">
+          <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
           <div className="flex-1 text-xs">
-            <p className="font-bold">{toast.title}</p>
+            <p className="font-semibold text-[#F4F4F5]">{toast.title}</p>
             <p className="text-[#A1A1AA] mt-0.5">{toast.subtitle}</p>
           </div>
           <button
@@ -152,101 +154,109 @@ export default function WebmailLayout() {
         </div>
       )}
 
-      {/* Barra Extra de Pesquisa de Bounced Emails acima do Breadcrumb (Imagem 26) */}
-      {currentSection.id === 'bounced' && <BouncedEmailsTopBar />}
-
-      {/* 1. Barra Superior (Toolbar): Breadcrumb Dinâmico + Search Email + ADVANCED + Refresh + "+" */}
-      <div className="w-full bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-2 mb-6 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Breadcrumb Dinâmico */}
-        <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
-          <Link
-            to="/"
-            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
-          >
-            Home
-          </Link>
-          <span>&gt;</span>
-          <Link
-            to="/webmail/inbox"
-            className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
-          >
+      {/* Editorial Header */}
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="border-l-2 border-white pl-4">
+          <h1 className="font-serif text-3xl text-[#F4F4F5] tracking-tight">
             Webmail
-          </Link>
-          <span>&gt;</span>
-          <span className="text-[#A1A1AA]">{currentSection.breadcrumb}</span>
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Comunicação direta com clientes e talentos
+          </p>
         </div>
 
-        {/* Barra de Pesquisa + ADVANCED + Botão Azul Refresh + Botão Azul "+" */}
-        <div className="flex items-center gap-1.5">
-          <div className="flex items-center bg-[#141417] border border-[#27272A] rounded-xs overflow-hidden focus-within:border-[#FAFAFA]/45">
-            <span className="px-2.5 py-1.5 bg-[#141417] border-r border-[#27272A] text-[#A1A1AA]">
-              <Search className="w-3.5 h-3.5" />
-            </span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setIsSyncModalOpen(true)}
+            className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+          >
+            <RefreshCw className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span>Sincronizar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => navigate('/webmail/new')}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] font-medium text-xs sm:text-sm transition-colors cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 stroke-[2.25]" />
+            <span>Novo e-mail</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Search & Folder Toolbar */}
+      <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-center gap-2 text-xs text-[#A1A1AA]">
+          <span className="text-[#F4F4F5] font-medium">
+            {currentSection.label}
+          </span>
+          <span>•</span>
+          <span className="tabular-nums">
+            {(foldersData[currentSection.id] || []).length} mensagens
+          </span>
+        </div>
+
+        <div className="flex items-center gap-2 w-full sm:w-auto">
+          <div className="relative flex-1 sm:w-72">
+            <Search className="w-4 h-4 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search email"
-              className="w-36 sm:w-44 px-2.5 py-1 text-xs text-white placeholder:text-[#A1A1AA] outline-none"
+              placeholder="Buscar e-mail"
+              className="w-full pl-9 pr-3 py-2 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none"
             />
-            <button
-              type="button"
-              className="px-2.5 py-1.5 bg-[#141417] hover:bg-[#141417] border-l border-[#27272A] text-[10px] font-medium text-[#A1A1AA] uppercase flex items-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>ADVANCED</span>
-              <ChevronDown className="w-2.5 h-2.5" />
-            </button>
           </div>
 
-          {/* Botão Azul de Atualização (Refresh) */}
           <button
             type="button"
-            onClick={() => setIsSyncModalOpen(true)}
-            title="Synchronize Inbox"
-            className="p-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs shadow-2xs transition-colors cursor-pointer"
+            onClick={() => setIsAdvancedOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-transparent border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer shrink-0"
           >
-            <RefreshCw className="w-3.5 h-3.5 stroke-[2.5]" />
-          </button>
-
-          {/* Botão Azul "+" (Novo Email) */}
-          <button
-            type="button"
-            onClick={() => navigate('/webmail/new')}
-            title="New mail"
-            className="p-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] rounded-xs shadow-2xs transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+            <span>Avançado</span>
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform ${
+                isAdvancedOpen ? 'rotate-180' : ''
+              }`}
+            />
           </button>
         </div>
       </div>
 
-      {/* 2. Corpo Principal: Menu Lateral à Esquerda + Conteúdo à Direita */}
+      {/* Main Layout: Sidebar + Content Panel */}
       <div className="flex flex-col md:flex-row items-start gap-6">
-        {/* Menu Lateral (Sidebar) */}
-        <aside className="w-full md:w-[195px] shrink-0 space-y-1">
+        <aside className="w-full md:w-[230px] shrink-0 bg-[#141417] border border-[#27272A] rounded-2xl p-2.5 space-y-1">
           {SIDEBAR_ITEMS.map((item) => {
+            const Icon = item.icon;
             const isActive = currentSection.id === item.id;
+            const count =
+              item.id === 'inbox' ? foldersData.inbox.length : item.badge;
             return (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => navigate(item.path)}
-                className={`w-full px-3.5 py-2.5 rounded-xs text-xs flex items-center gap-2 text-left transition-colors cursor-pointer ${
+                className={`w-full px-3 py-2.5 rounded-lg text-xs flex items-center justify-between gap-2 text-left transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#27272A] text-white font-medium shadow-2xs'
-                    : 'text-[#F4F4F5] hover:bg-[#141417] font-normal'
+                    ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                    : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
                 }`}
               >
-                <span>{item.label}</span>
-                {typeof item.badge === 'number' && (
+                <span className="inline-flex items-center gap-2.5 min-w-0">
+                  <Icon className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{item.label}</span>
+                </span>
+                {typeof count === 'number' && (
                   <span
-                    className={`w-4 h-4 rounded-full text-[10px] font-bold flex items-center justify-center ${
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold tabular-nums ${
                       isActive
-                        ? 'bg-[#141417] text-[#F4F4F5]'
-                        : 'bg-[#27272A] text-white'
+                        ? 'bg-[#09090B] text-[#F4F4F5]'
+                        : 'bg-[#09090B]/70 text-[#A1A1AA]'
                     }`}
                   >
-                    {foldersData.inbox.length || item.badge}
+                    {count}
                   </span>
                 )}
               </button>
@@ -254,7 +264,6 @@ export default function WebmailLayout() {
           })}
         </aside>
 
-        {/* Área Principal à Direita */}
         <div className="flex-1 w-full min-w-0">
           {currentSection.id === 'new' && (
             <NewEmail
@@ -269,8 +278,10 @@ export default function WebmailLayout() {
             <EmailList
               folder={currentSection.id}
               emails={foldersData[currentSection.id] || []}
+              searchQuery={searchQuery}
               onOpenSyncModal={() => setIsSyncModalOpen(true)}
               onDeleteSelected={handleDeleteSelected}
+              onCompose={() => navigate('/webmail/new')}
             />
           )}
 
@@ -278,7 +289,7 @@ export default function WebmailLayout() {
         </div>
       </div>
 
-      {/* Modal "Synchronize Inbox" (Imagem 27) */}
+      {/* Modal Sincronizar */}
       <SyncModal
         isOpen={isSyncModalOpen}
         onClose={() => setIsSyncModalOpen(false)}
@@ -286,4 +297,3 @@ export default function WebmailLayout() {
     </div>
   );
 }
-

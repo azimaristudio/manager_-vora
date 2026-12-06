@@ -1,51 +1,65 @@
 import React from 'react';
-import { RefreshCw, Mail } from 'lucide-react';
+import { RefreshCw, Mail, X } from 'lucide-react';
 
-/**
- * Modal "Synchronize Inbox" (Fiel à Imagem 27 `27_webmail_synchronizeinbox_pop_up.png`)
- */
 export default function SyncModal({ isOpen, onClose }) {
   if (!isOpen) return null;
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/55 backdrop-blur-[1px] flex items-start justify-center pt-12 p-4 select-none animate-in fade-in duration-150"
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 select-none animate-content-fade"
       onClick={onClose}
+      role="dialog"
+      aria-modal="true"
     >
       <div
-        className="bg-[#141417] rounded-xs shadow-2xl w-full max-w-[440px] border border-[#27272A] overflow-hidden"
+        className="bg-[#141417] rounded-2xl shadow-2xl w-full max-w-md border border-[#27272A] ring-1 ring-inset ring-white/[0.06] overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Cabeçalho do Modal */}
-        <div className="px-6 py-4 border-b border-[#27272A] flex items-center justify-center gap-2 text-white">
-          <RefreshCw className="w-4 h-4 stroke-[2.2] text-white" />
-          <h2 className="text-sm font-normal tracking-wide">
-            Synchronize Inbox
-          </h2>
-        </div>
-
-        {/* Corpo do Modal: Ícone de Carta + "No New Message" */}
-        <div className="px-6 py-8 flex flex-col items-center justify-center space-y-6">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-md bg-[#141417] text-white flex items-center justify-center shadow-2xs">
-              <Mail className="w-4 h-4 stroke-[2]" />
+        {/* Header */}
+        <div className="px-6 py-4 border-b border-[#27272A] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 text-[#F4F4F5]">
+            <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center">
+              <RefreshCw className="w-4 h-4 text-[#A1A1AA]" />
             </div>
-            <span className="text-xs font-normal text-[#A1A1AA]">
-              No New Message
-            </span>
+            <h2 className="font-serif text-lg font-medium tracking-tight">
+              Sincronizar caixa de entrada
+            </h2>
           </div>
 
-          {/* Botão CLOSE */}
           <button
             type="button"
             onClick={onClose}
-            className="px-3.5 py-1.5 bg-[#09090B] hover:bg-[#141417] border border-[#27272A] text-[#A1A1AA] text-[10px] font-semibold uppercase tracking-wider rounded-xs transition-colors cursor-pointer"
+            aria-label="Fechar modal"
+            className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
           >
-            CLOSE
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* Body */}
+        <div className="px-6 py-10 flex flex-col items-center justify-center text-center">
+          <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] mb-4">
+            <Mail className="w-5 h-5" />
+          </div>
+          <p className="text-sm font-medium text-[#F4F4F5]">
+            Nenhuma nova mensagem encontrada
+          </p>
+          <p className="text-xs text-[#A1A1AA] mt-1">
+            Sua caixa de entrada está atualizada com o servidor.
+          </p>
+        </div>
+
+        {/* Footer */}
+        <div className="px-6 py-3.5 bg-[#09090B]/60 border-t border-[#27272A] flex justify-end">
+          <button
+            type="button"
+            onClick={onClose}
+            className="px-4 py-2 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+          >
+            Fechar
           </button>
         </div>
       </div>
     </div>
   );
 }
-

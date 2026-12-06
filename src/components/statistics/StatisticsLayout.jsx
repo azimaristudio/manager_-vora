@@ -1,19 +1,18 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ListOrdered,
-  Settings,
+  Activity,
   Mail,
   Download,
   ChevronDown,
-  Globe,
+  BarChart3,
 } from 'lucide-react';
 import ActivitiesStats from './ActivitiesStats';
 import PackagesStats from './PackagesStats';
 
 const MAIN_TABS = [
   { key: 'ranking', label: 'Ranking', Icon: ListOrdered },
-  { key: 'atividades', label: 'Atividades', Icon: Settings },
+  { key: 'atividades', label: 'Atividades', Icon: Activity },
   { key: 'pacotes', label: 'Pacotes', Icon: Mail },
 ];
 
@@ -27,25 +26,27 @@ const RANKING_SUB_MENUS = [
   {
     key: 'clientes',
     label: 'Clientes',
-    pageTitle: 'Ranking de clientes',
+    pageTitle: 'Ranking de Clientes',
     tableColumnHeader: 'Cliente',
   },
   {
     key: 'departamentos',
     label: 'Departamentos',
-    pageTitle: 'Ranking de departamentos',
+    pageTitle: 'Ranking de Departamentos',
     tableColumnHeader: 'Departamento',
   },
 ];
 
-export default function StatisticsLayout() {
-  // Estado para a aba principal ativa ('ranking' | 'atividades' | 'pacotes')
-  const [activeMainTab, setActiveMainTab] = useState('ranking');
+function getCurrencySymbol(currencyLabel) {
+  if (currencyLabel.startsWith('USD')) return '$';
+  if (currencyLabel.startsWith('EUR')) return '€';
+  return 'R$';
+}
 
-  // Estado para o sub-menu lateral da aba Ranking ('talentos' | 'clientes' | 'departamentos')
+export default function StatisticsLayout() {
+  const [activeMainTab, setActiveMainTab] = useState('ranking');
   const [activeRankingSubMenu, setActiveRankingSubMenu] = useState('talentos');
 
-  // Estados dos filtros do formulário 'Opções' na aba Ranking
   const [dateFrom, setDateFrom] = useState('01/01/2026');
   const [dateTo, setDateTo] = useState('31/10/2026');
   const [currency, setCurrency] = useState('BRL - Brazil Real');
@@ -59,7 +60,6 @@ export default function StatisticsLayout() {
     useState(false);
   const [includeExtraCommission, setIncludeExtraCommission] = useState(true);
 
-  // Estado do dropdown 'EXPORTAR'
   const [isExportDropdownOpen, setIsExportDropdownOpen] = useState(false);
   const exportRef = useRef(null);
 
@@ -77,25 +77,23 @@ export default function StatisticsLayout() {
     RANKING_SUB_MENUS.find((item) => item.key === activeRankingSubMenu) ||
     RANKING_SUB_MENUS[0];
 
+  const currencySymbol = getCurrencySymbol(currency);
+  const currencyCode = currency.split(' ')[0] || 'BRL';
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#09090B] flex flex-col justify-between py-4 px-4 sm:px-8">
-      <div className="max-w-[1160px] w-full mx-auto">
-        {/* Topo: Breadcrumb 'Início > Estatísticas' */}
-        <div className="bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-3 flex items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-1.5 text-xs">
-            <Link
-              to="/"
-              className="text-[#F4F4F5] hover:underline font-normal"
-            >
-              Início
-            </Link>
-            <span className="text-[#A1A1AA]">&gt;</span>
-            <span className="text-[#A1A1AA] font-normal">Estatísticas</span>
-          </div>
+    <div className="w-full space-y-6 pb-12 select-none">
+      {/* Editorial Header + Main Segmented Control */}
+      <header className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="border-l-2 border-white pl-4">
+          <h1 className="font-serif text-3xl text-[#F4F4F5] tracking-tight">
+            Estatísticas
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Rankings de faturamento, conversão e performance
+          </p>
         </div>
 
-        {/* Menu de Abas Principais (Topo): Ranking | Atividades | Pacotes */}
-        <div className="border-b border-[#27272A] flex flex-wrap items-end gap-1.5 mb-5">
+        <div className="bg-[#141417] border border-[#27272A] p-1 rounded-xl inline-flex flex-wrap items-center gap-1 self-start lg:self-auto">
           {MAIN_TABS.map(({ key, label, Icon }) => {
             const isActive = activeMainTab === key;
             return (
@@ -103,442 +101,373 @@ export default function StatisticsLayout() {
                 key={key}
                 type="button"
                 onClick={() => setActiveMainTab(key)}
-                className={`px-3.5 py-2.5 rounded-t-xs flex items-center gap-2 text-xs transition-colors cursor-pointer ${
+                className={`px-4 py-2 rounded-lg inline-flex items-center gap-2 text-xs transition-colors cursor-pointer ${
                   isActive
-                    ? 'bg-[#141417] border border-b-[#141417] border-[#27272A] -mb-px text-white font-normal shadow-[0_-1px_0_0_rgba(0,0,0,0.02)] outline-1 outline-dotted outline-white/20 -outline-offset-2'
-                    : 'bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:bg-[#141417] font-normal'
+                    ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                    : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
                 }`}
               >
-                <span className="w-6 h-6 rounded-full bg-[#141417] text-white flex items-center justify-center shrink-0">
-                  <Icon className="w-3.5 h-3.5" />
-                </span>
+                <Icon className="w-3.5 h-3.5" />
                 <span>{label}</span>
               </button>
             );
           })}
         </div>
+      </header>
 
-        {/* Conteúdo Dinâmico de acordo com a Aba Principal Selecionada */}
-        {activeMainTab === 'ranking' && (
-          <div className="pt-1 pb-10">
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-              {/* Sub-menu Lateral à Esquerda: Talentos, Clientes e Departamentos */}
-              <aside className="md:col-span-2 pt-1 md:pt-3 flex md:block gap-1.5 md:space-y-1 overflow-x-auto">
-                {RANKING_SUB_MENUS.map((sub) => {
-                  const isSubActive = activeRankingSubMenu === sub.key;
-                  return (
-                    <button
-                      key={sub.key}
-                      type="button"
-                      onClick={() => setActiveRankingSubMenu(sub.key)}
-                      className={`w-auto md:w-full whitespace-nowrap text-left px-3 py-2 rounded-xs text-xs transition-colors cursor-pointer ${
-                        isSubActive
-                          ? 'bg-[#27272A] text-white font-normal outline-1 outline-dotted outline-white/20 -outline-offset-2'
-                          : 'text-[#F4F4F5] hover:bg-[#141417] font-normal'
-                      }`}
-                    >
-                      {sub.label}
-                    </button>
-                  );
-                })}
-              </aside>
+      {/* Tab Content: Ranking (12-column structured layout) */}
+      {activeMainTab === 'ranking' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left: Vertical Navigation Card */}
+          <aside className="lg:col-span-2 bg-[#141417] border border-[#27272A] rounded-2xl p-2 flex lg:flex-col gap-1 overflow-x-auto">
+            {RANKING_SUB_MENUS.map((sub) => {
+              const isSubActive = activeRankingSubMenu === sub.key;
+              return (
+                <button
+                  key={sub.key}
+                  type="button"
+                  onClick={() => setActiveRankingSubMenu(sub.key)}
+                  className={`w-auto lg:w-full whitespace-nowrap text-left px-3 py-2 rounded-lg text-xs transition-colors cursor-pointer ${
+                    isSubActive
+                      ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                      : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              );
+            })}
+          </aside>
 
-              {/* Área Central (Título Dinâmico + Formulário 'Opções') e Área Direita (Tabela de Resultados) */}
-              <div className="md:col-span-10">
-                {/* Título Dinâmico Acima */}
-                <h1 className="text-[22px] text-[#A1A1AA] font-normal text-center mb-4">
-                  {currentRankingConfig.pageTitle}
-                </h1>
+          {/* Center: Opções & Filtros Card */}
+          <section className="lg:col-span-5 bg-[#141417] border border-[#27272A] rounded-2xl p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-center justify-between gap-2">
+              <div>
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Opções &amp; Filtros
+                </h2>
+                <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                  Configure período, moeda e critérios de apuração
+                </p>
+              </div>
+              <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[#A1A1AA]">
+                {currentRankingConfig.label}
+              </span>
+            </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start">
-                  {/* Coluna Central: Formulário 'Opções' */}
-                  <div className="md:col-span-7">
-                    <h2 className="text-[17px] text-[#A1A1AA] font-normal text-center mb-3">
-                      Opções
-                    </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              {/* De */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
+                  De
+                </label>
+                <input
+                  type="text"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                  className="w-full h-9 px-3 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] outline-none tabular-nums"
+                />
+              </div>
 
-                    <div className="space-y-3 text-[11px] text-[#A1A1AA]">
-                      {/* Linha De e Até */}
-                      <div className="grid grid-cols-12 items-center gap-3">
-                        <label className="col-span-4 text-right text-[#A1A1AA]">
-                          De
-                        </label>
-                        <div className="col-span-8 flex items-center gap-2">
-                          <input
-                            type="text"
-                            value={dateFrom}
-                            onChange={(e) => setDateFrom(e.target.value)}
-                            className="w-36 h-8 px-2.5 border border-[#27272A] rounded-xs text-xs font-bold text-white focus:outline-none focus:border-[#FAFAFA]/45"
-                          />
-                          <span className="text-[#A1A1AA] px-2">Até</span>
-                          <input
-                            type="text"
-                            value={dateTo}
-                            onChange={(e) => setDateTo(e.target.value)}
-                            className="w-36 h-8 px-2.5 border border-[#27272A] rounded-xs text-xs font-bold text-white focus:outline-none focus:border-[#FAFAFA]/45"
-                          />
-                        </div>
-                      </div>
+              {/* Até */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
+                  Até
+                </label>
+                <input
+                  type="text"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                  className="w-full h-9 px-3 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] outline-none tabular-nums"
+                />
+              </div>
 
-                      {/* Moeda */}
-                      <div className="grid grid-cols-12 items-center gap-3">
-                        <label className="col-span-4 text-right text-[#A1A1AA]">
-                          Moeda
-                        </label>
-                        <div className="col-span-8">
-                          <div className="relative w-full max-w-[300px]">
-                            <select
-                              value={currency}
-                              onChange={(e) => setCurrency(e.target.value)}
-                              className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                            >
-                              <option value="BRL - Brazil Real">
-                                BRL - Brazil Real
-                              </option>
-                              <option value="USD - US Dollar">
-                                USD - US Dollar
-                              </option>
-                              <option value="EUR - Euro">EUR - Euro</option>
-                            </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Campos exclusivos de 'Talentos' (Imagem 49) */}
-                      {activeRankingSubMenu === 'talentos' && (
-                        <>
-                          {/* Gênero */}
-                          <div className="grid grid-cols-12 items-center gap-3">
-                            <label className="col-span-4 text-right text-[#A1A1AA]">
-                              Gênero
-                            </label>
-                            <div className="col-span-8">
-                              <div className="relative w-full max-w-[300px]">
-                                <select
-                                  value={gender}
-                                  onChange={(e) => setGender(e.target.value)}
-                                  className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                                >
-                                  <option value="Todos">Todos</option>
-                                  <option value="Feminino">Feminino</option>
-                                  <option value="Masculino">Masculino</option>
-                                </select>
-                                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Booker */}
-                          <div className="grid grid-cols-12 items-center gap-3">
-                            <label className="col-span-4 text-right text-[#A1A1AA]">
-                              Booker
-                            </label>
-                            <div className="col-span-8">
-                              <div className="relative w-full max-w-[300px]">
-                                <select
-                                  value={booker}
-                                  onChange={(e) => setBooker(e.target.value)}
-                                  className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                                >
-                                  <option value="Você">Você</option>
-                                  <option value="Todos">Todos</option>
-                                </select>
-                                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Booker Responsável */}
-                          <div className="grid grid-cols-12 items-center gap-3">
-                            <label className="col-span-4 text-right text-[#A1A1AA]">
-                              Booker Responsável
-                            </label>
-                            <div className="col-span-8">
-                              <div className="relative w-full max-w-[300px]">
-                                <select
-                                  value={responsibleBooker}
-                                  onChange={(e) =>
-                                    setResponsibleBooker(e.target.value)
-                                  }
-                                  className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                                >
-                                  <option value="Qualquer">Qualquer</option>
-                                  <option value="Mozart de Marias">
-                                    Mozart de Marias
-                                  </option>
-                                </select>
-                                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              </div>
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Tipo de Trabalhos (presente nas 3 vistas) */}
-                      <div className="grid grid-cols-12 items-center gap-3">
-                        <label className="col-span-4 text-right text-[#A1A1AA]">
-                          Tipo de Trabalhos
-                        </label>
-                        <div className="col-span-8">
-                          <div className="relative w-full max-w-[300px]">
-                            <select
-                              value={jobType}
-                              onChange={(e) => setJobType(e.target.value)}
-                              className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                            >
-                              <option value="Apenas trabalhos fechados">
-                                Apenas trabalhos fechados
-                              </option>
-                              <option value="Todos os trabalhos">
-                                Todos os trabalhos
-                              </option>
-                            </select>
-                            <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Checkbox 'Analisar por data de fechamento de trabalho' */}
-                      <div className="grid grid-cols-12 items-center gap-3">
-                        <div className="col-span-4" />
-                        <div className="col-span-8">
-                          <label className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA] cursor-pointer select-none">
-                            <input
-                              type="checkbox"
-                              checked={analyzeByClosingDate}
-                              onChange={(e) =>
-                                setAnalyzeByClosingDate(e.target.checked)
-                              }
-                              className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
-                            />
-                            <span>
-                              Analisar por data de fechamento de trabalho
-                            </span>
-                          </label>
-                        </div>
-                      </div>
-
-                      {/* Campos de Booker e Classificação em 'Clientes' (Imagem 50) */}
-                      {activeRankingSubMenu === 'clientes' && (
-                        <>
-                          {/* Booker */}
-                          <div className="grid grid-cols-12 items-center gap-3 pt-1">
-                            <label className="col-span-4 text-right text-[#A1A1AA]">
-                              Booker
-                            </label>
-                            <div className="col-span-8">
-                              <div className="relative w-full max-w-[300px]">
-                                <select
-                                  value={booker}
-                                  onChange={(e) => setBooker(e.target.value)}
-                                  className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                                >
-                                  <option value="Você">Você</option>
-                                  <option value="Todos">Todos</option>
-                                </select>
-                                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Booker Responsável */}
-                          <div className="grid grid-cols-12 items-center gap-3">
-                            <label className="col-span-4 text-right text-[#A1A1AA]">
-                              Booker Responsável
-                            </label>
-                            <div className="col-span-8">
-                              <div className="relative w-full max-w-[300px]">
-                                <select
-                                  value={responsibleBooker}
-                                  onChange={(e) =>
-                                    setResponsibleBooker(e.target.value)
-                                  }
-                                  className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                                >
-                                  <option value="Qualquer">Qualquer</option>
-                                  <option value="Mozart de Marias">
-                                    Mozart de Marias
-                                  </option>
-                                </select>
-                                <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              </div>
-                            </div>
-                          </div>
-                        </>
-                      )}
-
-                      {/* Classificação até (presente em Talentos e Clientes) */}
-                      {(activeRankingSubMenu === 'talentos' ||
-                        activeRankingSubMenu === 'clientes') && (
-                        <div className="grid grid-cols-12 items-center gap-3 pt-1">
-                          <label className="col-span-4 text-right text-[#A1A1AA]">
-                            Classificação até
-                          </label>
-                          <div className="col-span-8">
-                            <div className="relative w-48">
-                              <select
-                                value={classificationLimit}
-                                onChange={(e) =>
-                                  setClassificationLimit(e.target.value)
-                                }
-                                className="w-full h-8 px-2.5 pr-7 border border-[#27272A] rounded-xs bg-[#141417] text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
-                              >
-                                <option value="10">10</option>
-                                <option value="25">25</option>
-                                <option value="50">50</option>
-                                <option value="100">100</option>
-                              </select>
-                              <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Checkbox contextual de Talentos: 'Mostrar talentos ativos sem trabalhos' */}
-                      {activeRankingSubMenu === 'talentos' && (
-                        <div className="grid grid-cols-12 items-center gap-3">
-                          <div className="col-span-4" />
-                          <div className="col-span-8">
-                            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA] cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={showActiveTalentsWithoutJobs}
-                                onChange={(e) =>
-                                  setShowActiveTalentsWithoutJobs(
-                                    e.target.checked
-                                  )
-                                }
-                                className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
-                              />
-                              <span>Mostrar talentos ativos sem trabalhos</span>
-                            </label>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Checkbox contextual de Clientes e Departamentos: 'Incluir comissão extra' */}
-                      {(activeRankingSubMenu === 'clientes' ||
-                        activeRankingSubMenu === 'departamentos') && (
-                        <div className="grid grid-cols-12 items-center gap-3">
-                          <div className="col-span-4" />
-                          <div className="col-span-8">
-                            <label className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA] cursor-pointer select-none">
-                              <input
-                                type="checkbox"
-                                checked={includeExtraCommission}
-                                onChange={(e) =>
-                                  setIncludeExtraCommission(e.target.checked)
-                                }
-                                className="w-3.5 h-3.5 rounded-xs border-[#27272A] text-[#F4F4F5]"
-                              />
-                              <span>Incluir comissão extra</span>
-                            </label>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Botões Azuis: CARREGAR DADOS e EXPORTAR */}
-                      <div className="pt-4 flex items-center justify-center gap-2">
-                        <button
-                          type="button"
-                          className="h-8 px-3.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
-                        >
-                          CARREGAR DADOS
-                        </button>
-
-                        <div ref={exportRef} className="relative">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setIsExportDropdownOpen((prev) => !prev)
-                            }
-                            className="h-8 px-3 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[11px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                          >
-                            <Download className="w-3 h-3 stroke-[2.5]" />
-                            <span>EXPORTAR</span>
-                            <ChevronDown className="w-3 h-3" />
-                          </button>
-
-                          {isExportDropdownOpen && (
-                            <div className="absolute left-0 mt-1 w-36 bg-[#141417] border border-[#27272A] rounded-xs shadow-lg py-1 z-30 text-xs text-white">
-                              <button
-                                type="button"
-                                onClick={() => setIsExportDropdownOpen(false)}
-                                className="w-full px-3 py-1.5 text-left hover:bg-[#141417] cursor-pointer"
-                              >
-                                Exportar Excel
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setIsExportDropdownOpen(false)}
-                                className="w-full px-3 py-1.5 text-left hover:bg-[#141417] cursor-pointer"
-                              >
-                                Exportar PDF
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Área Direita: Tabela de Resultados */}
-                  <div className="md:col-span-5">
-                    <div className="w-full overflow-x-auto whitespace-nowrap">
-                      {/* Cabeçalho Azul Dinâmico */}
-                      <div className="bg-[#27272A] text-white px-3 py-2 flex items-center justify-between text-xs font-normal">
-                        <span>{currentRankingConfig.tableColumnHeader}</span>
-                        <span>Faturamento</span>
-                      </div>
-
-                      {/* Linha Única: Total | 0.00 */}
-                      <div className="px-3 py-2 flex items-center justify-between text-xs font-bold text-white bg-[#141417]">
-                        <span>Total</span>
-                        <span>0.00</span>
-                      </div>
-                    </div>
-                  </div>
+              {/* Moeda */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
+                  Moeda
+                </label>
+                <div className="relative">
+                  <select
+                    value={currency}
+                    onChange={(e) => setCurrency(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="BRL - Brazil Real">BRL - Brazil Real</option>
+                    <option value="USD - US Dollar">USD - US Dollar</option>
+                    <option value="EUR - Euro">EUR - Euro</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </div>
+
+              {/* Gênero (Talentos) */}
+              {activeRankingSubMenu === 'talentos' && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-[#A1A1AA]">
+                    Gênero
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={gender}
+                      onChange={(e) => setGender(e.target.value)}
+                      className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                    >
+                      <option value="Todos">Todos</option>
+                      <option value="Feminino">Feminino</option>
+                      <option value="Masculino">Masculino</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              )}
+
+              {/* Booker (Talentos & Clientes) */}
+              {(activeRankingSubMenu === 'talentos' ||
+                activeRankingSubMenu === 'clientes') && (
+                <>
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-medium text-[#A1A1AA]">
+                      Booker
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={booker}
+                        onChange={(e) => setBooker(e.target.value)}
+                        className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                      >
+                        <option value="Você">Você</option>
+                        <option value="Todos">Todos</option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1.5">
+                    <label className="text-[11px] font-medium text-[#A1A1AA]">
+                      Booker responsável
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={responsibleBooker}
+                        onChange={(e) => setResponsibleBooker(e.target.value)}
+                        className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                      >
+                        <option value="Qualquer">Qualquer</option>
+                        <option value="Mozart de Marias">
+                          Mozart de Marias
+                        </option>
+                      </select>
+                      <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {/* Tipo de Trabalhos */}
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-medium text-[#A1A1AA]">
+                  Tipo de trabalhos
+                </label>
+                <div className="relative">
+                  <select
+                    value={jobType}
+                    onChange={(e) => setJobType(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="Apenas trabalhos fechados">
+                      Apenas trabalhos fechados
+                    </option>
+                    <option value="Todos os trabalhos">
+                      Todos os trabalhos
+                    </option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              {/* Classificação até */}
+              {(activeRankingSubMenu === 'talentos' ||
+                activeRankingSubMenu === 'clientes') && (
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] font-medium text-[#A1A1AA]">
+                    Classificação até
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={classificationLimit}
+                      onChange={(e) => setClassificationLimit(e.target.value)}
+                      className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-xs text-[#F4F4F5] appearance-none outline-none cursor-pointer"
+                    >
+                      <option value="10">Top 10</option>
+                      <option value="25">Top 25</option>
+                      <option value="50">Top 50</option>
+                      <option value="100">Top 100</option>
+                    </select>
+                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              )}
             </div>
-          </div>
-        )}
 
-        {activeMainTab === 'atividades' && <ActivitiesStats />}
+            {/* Checkboxes */}
+            <div className="space-y-2.5 pt-2 border-t border-[#27272A]">
+              <label className="flex items-center gap-2 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={analyzeByClosingDate}
+                  onChange={(e) => setAnalyzeByClosingDate(e.target.checked)}
+                  className="w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer"
+                />
+                <span>Analisar por data de fechamento de trabalho</span>
+              </label>
 
-        {activeMainTab === 'pacotes' && <PackagesStats />}
-      </div>
+              {activeRankingSubMenu === 'talentos' && (
+                <label className="flex items-center gap-2 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={showActiveTalentsWithoutJobs}
+                    onChange={(e) =>
+                      setShowActiveTalentsWithoutJobs(e.target.checked)
+                    }
+                    className="w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer"
+                  />
+                  <span>Mostrar talentos ativos sem trabalhos</span>
+                </label>
+              )}
 
-      {/* Rodapé Padrão Évora Models */}
-      <footer className="mt-8 pt-6 border-t border-[#27272A] max-w-[1160px] w-full mx-auto pb-6 text-center space-y-2 text-xs text-[#A1A1AA]">
-        <div className="flex items-center justify-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-[#A1A1AA]">
-            <Globe className="w-3.5 h-3.5" />
-            <span>Idiomas</span>
-          </span>
-          <button
-            type="button"
-            className="text-[#F4F4F5] underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            ENGLISH
-          </button>
-          <button
-            type="button"
-            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            ESPAÑOL
-          </button>
-          <button
-            type="button"
-            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            PORTUGUÊS
-          </button>
+              {(activeRankingSubMenu === 'clientes' ||
+                activeRankingSubMenu === 'departamentos') && (
+                <label className="flex items-center gap-2 text-xs text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={includeExtraCommission}
+                    onChange={(e) =>
+                      setIncludeExtraCommission(e.target.checked)
+                    }
+                    className="w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer"
+                  />
+                  <span>Incluir comissão extra</span>
+                </label>
+              )}
+            </div>
+
+            {/* Actions: 1 White CTA + 1 Outline Button */}
+            <div className="pt-2 flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
+              >
+                <span>Carregar dados</span>
+              </button>
+
+              <div ref={exportRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsExportDropdownOpen((prev) => !prev)}
+                  className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+                >
+                  <Download className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <span>Exportar</span>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                </button>
+
+                {isExportDropdownOpen && (
+                  <div className="absolute left-0 mt-1.5 w-40 bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 z-30 text-xs text-[#F4F4F5]">
+                    <button
+                      type="button"
+                      onClick={() => setIsExportDropdownOpen(false)}
+                      className="w-full px-3.5 py-2 text-left hover:bg-[#27272A]/60 transition-colors cursor-pointer"
+                    >
+                      Exportar Excel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsExportDropdownOpen(false)}
+                      className="w-full px-3.5 py-2 text-left hover:bg-[#27272A]/60 transition-colors cursor-pointer"
+                    >
+                      Exportar PDF
+                    </button>
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+
+          {/* Right: Ranking Results Card */}
+          <section className="lg:col-span-5 bg-[#141417] border border-[#27272A] rounded-2xl p-6 space-y-5">
+            <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#27272A]">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA]">
+                  <BarChart3 className="w-4 h-4" />
+                </div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  {currentRankingConfig.pageTitle}
+                </h2>
+              </div>
+              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#09090B] border border-[#27272A] text-[#A1A1AA] tabular-nums">
+                {currencyCode}
+              </span>
+            </div>
+
+            {/* Subtle Emerald Total Summary Bar */}
+            <div className="bg-[#09090B] border border-[#27272A] border-l-2 border-l-emerald-400 rounded-xl px-4 py-3.5 flex items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-[#A1A1AA]">
+                  Faturamento total
+                </p>
+                <p className="text-[11px] text-zinc-500 mt-0.5 tabular-nums">
+                  {dateFrom} — {dateTo}
+                </p>
+              </div>
+              <span className="text-xl font-bold text-[#F4F4F5] tabular-nums">
+                {currencySymbol} 0,00
+              </span>
+            </div>
+
+            {/* Ranking Table */}
+            <div className="border border-[#27272A] rounded-xl overflow-hidden bg-[#09090B]/40">
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left">
+                  <thead>
+                    <tr className="bg-[#09090B]/80 border-b border-[#27272A] text-[11px] uppercase tracking-wider text-[#A1A1AA] font-medium">
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">
+                        {currentRankingConfig.tableColumnHeader}
+                      </th>
+                      <th className="py-3 px-4 text-right">Faturamento</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td
+                        colSpan={3}
+                        className="py-12 px-4 text-center text-xs text-[#A1A1AA]"
+                      >
+                        Nenhum dado de faturamento para os filtros selecionados.
+                      </td>
+                    </tr>
+                  </tbody>
+                  <tfoot>
+                    <tr className="bg-[#141417] border-t border-[#27272A] text-xs font-semibold text-[#F4F4F5]">
+                      <td colSpan={2} className="py-3 px-4">
+                        Total
+                      </td>
+                      <td className="py-3 px-4 text-right tabular-nums text-emerald-400">
+                        {currencySymbol} 0,00
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </section>
         </div>
-        <p className="text-[#A1A1AA] text-xs">© Évora Models</p>
-      </footer>
+      )}
+
+      {activeMainTab === 'atividades' && <ActivitiesStats />}
+
+      {activeMainTab === 'pacotes' && <PackagesStats />}
     </div>
   );
 }
-

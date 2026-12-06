@@ -4,19 +4,14 @@ import {
   ArrowDownWideNarrow,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  Plus,
+  Package,
+  PackageOpen,
+  Send,
+  Search,
 } from 'lucide-react';
 import Header from '../Header';
-
-const TOP_MENU = [
-  { label: 'TALENTOS', path: '/' },
-  { label: 'CONTATOS', path: '/contatos' },
-  { label: 'WEBMAIL', path: '/webmail/inbox' },
-  { label: 'PROJETOS', path: '/projetos' },
-  { label: 'CALENDÁRIO', path: '/calendario' },
-  { label: 'PACOTES', path: '/pacotes' },
-  { label: 'ESTATÍSTICAS', path: '/estatisticas' },
-  { label: 'CONTABILIDADE', path: '/contabilidade' },
-];
 
 export default function PackagesList() {
   const navigate = useNavigate();
@@ -30,257 +25,244 @@ export default function PackagesList() {
   const [pageSize, setPageSize] = useState('30');
 
   return (
-    <div className="min-h-screen bg-[#09090B] text-white flex flex-col font-sans select-none">
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex flex-col font-sans select-none">
       {/* Cabeçalho Superior Responsivo */}
       <Header />
 
-      {/* Container Principal (Imagens 46 e 48) */}
-      <main className="flex-1 max-w-[1400px] w-full mx-auto p-4 md:px-6 md:pt-8 md:pb-6 flex flex-col">
-        <div className="flex-1 bg-[#141417] rounded-xs shadow-xs border border-[#27272A] p-4 sm:p-6 md:px-10 md:py-8 flex flex-col justify-between">
-          <div>
-            {/* Navegação por Abas: PACOTES CRIADOS | PACOTES ENVIADOS */}
-            <div className="border-b border-[#27272A] flex items-center gap-6 mb-4">
-              <button
-                type="button"
-                onClick={() => setActiveTab('criados')}
-                className={`pb-2.5 text-xs tracking-wide uppercase transition-colors cursor-pointer ${
-                  activeTab === 'criados'
-                    ? 'text-white font-bold border-b-2 border-[#27272A] -mb-px'
-                    : 'text-[#A1A1AA] hover:text-white font-medium'
-                }`}
-              >
-                PACOTES CRIADOS
-              </button>
+      {/* Container Principal */}
+      <main className="flex-1 max-w-[1440px] w-full mx-auto p-4 md:px-8 md:py-5 space-y-6 pb-12">
+        {/* Editorial Header */}
+        <header className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+          <div className="border-l-2 border-white pl-4">
+            <h1 className="font-serif text-3xl text-[#F4F4F5] tracking-tight">
+              Pacotes
+            </h1>
+            <p className="text-xs text-zinc-400 mt-1">
+              Seleções de talentos enviadas para aprovação de clientes
+            </p>
+          </div>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab('enviados')}
-                className={`pb-2.5 text-xs tracking-wide uppercase transition-colors cursor-pointer ${
-                  activeTab === 'enviados'
-                    ? 'text-white font-bold border-b-2 border-[#27272A] -mb-px'
-                    : 'text-[#A1A1AA] hover:text-white font-medium'
-                }`}
-              >
-                PACOTES ENVIADOS
-              </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-2.5 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
+                  <Package className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
+                    0
+                  </div>
+                  <div className="text-[11px] text-[#A1A1AA] mt-1">Criados</div>
+                </div>
+              </div>
+
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl px-4 py-2.5 flex items-center gap-3">
+                <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-emerald-400 shrink-0">
+                  <Send className="w-4 h-4" />
+                </div>
+                <div>
+                  <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
+                    0
+                  </div>
+                  <div className="text-[11px] text-[#A1A1AA] mt-1">Enviados</div>
+                </div>
+              </div>
             </div>
 
-            {/* Barra de Ferramentas: PESQUISAR PACOTE, Usuário, Datas, Ano, Mês e CRIAR PACOTE */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3">
-              <div className="flex flex-wrap items-center gap-2">
-                {/* Input PESQUISAR PACOTE */}
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="PESQUISAR  PACOTE"
-                  className="w-56 px-3 py-1.5 bg-[#141417] border border-[#27272A] text-xs text-white placeholder:text-[#A1A1AA] rounded-xs outline-none focus:border-[#FAFAFA]/45"
-                />
+            <button
+              type="button"
+              onClick={() => navigate('/pacotes/novo')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] font-medium text-xs sm:text-sm transition-colors cursor-pointer shrink-0"
+            >
+              <Plus className="w-4 h-4 stroke-[2.25]" />
+              <span>Criar pacote</span>
+            </button>
+          </div>
+        </header>
 
-                {/* Select Usuário */}
-                <select
-                  value={selectedUser}
-                  onChange={(e) => setSelectedUser(e.target.value)}
-                  className="px-3 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
-                >
-                  <option value="">Usuário</option>
-                  <option value="mozart">Mozart de Marias</option>
-                  <option value="evora">Évora Models</option>
-                </select>
+        {/* Segmented Tabs + Filter Bar */}
+        <div className="space-y-4">
+          <div className="bg-[#141417] border border-[#27272A] p-1 rounded-xl inline-flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setActiveTab('criados')}
+              className={`px-4 py-2 rounded-lg inline-flex items-center gap-2 text-xs transition-colors cursor-pointer ${
+                activeTab === 'criados'
+                  ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
+              }`}
+            >
+              <Package className="w-3.5 h-3.5" />
+              <span>Pacotes Criados</span>
+            </button>
 
-                {/* Select Datas */}
-                <select
-                  value={selectedDateMode}
-                  onChange={(e) => setSelectedDateMode(e.target.value)}
-                  className="w-36 px-3 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
-                >
-                  <option value="Datas">Datas</option>
-                  <option value="Criado em">Data de Criação</option>
-                  <option value="Enviado em">Data de Envio</option>
-                </select>
+            <button
+              type="button"
+              onClick={() => setActiveTab('enviados')}
+              className={`px-4 py-2 rounded-lg inline-flex items-center gap-2 text-xs transition-colors cursor-pointer ${
+                activeTab === 'enviados'
+                  ? 'bg-[#27272A] text-white border border-zinc-600/60 font-medium'
+                  : 'text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-white/[0.03] border border-transparent'
+              }`}
+            >
+              <Send className="w-3.5 h-3.5" />
+              <span>Pacotes Enviados</span>
+            </button>
+          </div>
 
-                {/* Ícone de ordenação (setas para cima/baixo) */}
+          <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2.5 flex-1">
+                <div className="relative w-full sm:w-64">
+                  <Search className="w-3.5 h-3.5 text-[#A1A1AA] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Pesquisar pacote..."
+                    className="w-full h-9 pl-8 pr-3 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 text-xs text-[#F4F4F5] placeholder:text-zinc-500 rounded-lg outline-none"
+                  />
+                </div>
+
+                <div className="relative w-40">
+                  <select
+                    value={selectedUser}
+                    onChange={(e) => setSelectedUser(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 text-xs text-[#F4F4F5] rounded-lg appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="">Usuário</option>
+                    <option value="mozart">Mozart de Marias</option>
+                    <option value="equipe">Equipe da Agência</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
+                <div className="relative w-40">
+                  <select
+                    value={selectedDateMode}
+                    onChange={(e) => setSelectedDateMode(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 text-xs text-[#F4F4F5] rounded-lg appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="Datas">Datas</option>
+                    <option value="Criado em">Data de Criação</option>
+                    <option value="Enviado em">Data de Envio</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+
                 <button
                   type="button"
-                  title="Ordenar"
-                  className="p-1.5 text-[#A1A1AA] hover:text-white cursor-pointer"
+                  title="Inverter ordenação"
+                  className="p-2 rounded-lg bg-transparent border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
                 >
                   <ArrowDownWideNarrow className="w-4 h-4" />
                 </button>
 
-                {/* Selects Ano e Mês */}
-                <select
-                  value={selectedYear}
-                  onChange={(e) => setSelectedYear(e.target.value)}
-                  className="px-2.5 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
-                >
-                  <option value="">Ano</option>
-                  <option value="2026">2026</option>
-                  <option value="2025">2025</option>
-                  <option value="2024">2024</option>
-                </select>
+                <div className="relative w-28">
+                  <select
+                    value={selectedYear}
+                    onChange={(e) => setSelectedYear(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 text-xs text-[#F4F4F5] rounded-lg appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="">Ano</option>
+                    <option value="2026">2026</option>
+                    <option value="2025">2025</option>
+                    <option value="2024">2024</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
 
-                <select
-                  value={selectedMonth}
-                  onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="px-2.5 py-1.5 bg-[#141417] text-white text-xs rounded-xs outline-none cursor-pointer"
-                >
-                  <option value="">Mês</option>
-                  <option value="01">Janeiro</option>
-                  <option value="02">Fevereiro</option>
-                  <option value="03">Março</option>
-                  <option value="10">Outubro</option>
-                  <option value="11">Novembro</option>
-                  <option value="12">Dezembro</option>
-                </select>
+                <div className="relative w-32">
+                  <select
+                    value={selectedMonth}
+                    onChange={(e) => setSelectedMonth(e.target.value)}
+                    className="w-full h-9 px-3 pr-7 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 text-xs text-[#F4F4F5] rounded-lg appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="">Mês</option>
+                    <option value="01">Janeiro</option>
+                    <option value="02">Fevereiro</option>
+                    <option value="03">Março</option>
+                    <option value="10">Outubro</option>
+                    <option value="11">Novembro</option>
+                    <option value="12">Dezembro</option>
+                  </select>
+                  <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
               </div>
-
-              {/* Botão azul CRIAR PACOTE -> navega para /pacotes/novo */}
-              <button
-                type="button"
-                onClick={() => navigate('/pacotes/novo')}
-                className="px-4 py-1.5 bg-[#27272A] hover:bg-zinc-200 active:scale-[0.99] text-white text-[11px] font-semibold uppercase tracking-wider rounded-xs shadow-2xs transition-all cursor-pointer"
-              >
-                CRIAR PACOTE
-              </button>
             </div>
 
-            {/* Cabeçalho de Dados: TOTAL DE PACOTES: 0 | Paginação ('30', '1 - 1 < | >') */}
-            <div className="py-2.5 border-b border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
+            {/* Summary & Pagination */}
+            <div className="pt-3 border-t border-[#27272A] flex flex-wrap items-center justify-between gap-3 text-xs text-[#A1A1AA]">
               <div>
-                <span>TOTAL DE PACOTES: </span>
-                <strong className="font-bold text-white">0</strong>
+                <span>Total de pacotes: </span>
+                <strong className="font-semibold text-[#F4F4F5] tabular-nums">
+                  0
+                </strong>
               </div>
 
-              <div className="flex items-center gap-3">
-                <select
-                  value={pageSize}
-                  onChange={(e) => setPageSize(e.target.value)}
-                  className="px-2 py-1 bg-[#09090B] text-white text-[11px] rounded-xs outline-none cursor-pointer"
-                >
-                  <option value="30">30</option>
-                  <option value="50">50</option>
-                  <option value="100">100</option>
-                </select>
+              <div className="flex items-center gap-2.5">
+                <div className="relative w-16">
+                  <select
+                    value={pageSize}
+                    onChange={(e) => setPageSize(e.target.value)}
+                    className="w-full h-8 px-2.5 pr-6 bg-[#09090B] border border-[#27272A] text-[#F4F4F5] text-xs rounded-lg appearance-none outline-none cursor-pointer"
+                  >
+                    <option value="30">30</option>
+                    <option value="50">50</option>
+                    <option value="100">100</option>
+                  </select>
+                  <ChevronDown className="w-3 h-3 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
 
-                <div className="flex items-center gap-1.5 text-[#A1A1AA]">
-                  <span>
-                    <strong className="text-white">1</strong> - 1
-                  </span>
+                <span className="tabular-nums">
+                  <strong className="text-[#F4F4F5] font-semibold">0</strong> de{' '}
+                  <strong className="text-[#F4F4F5] font-semibold">0</strong>
+                </span>
+
+                <div className="inline-flex items-center gap-1">
                   <button
                     type="button"
-                    className="p-0.5 hover:text-white cursor-pointer"
+                    aria-label="Página anterior"
+                    className="p-1.5 rounded-lg border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                   </button>
-                  <span className="text-[#A1A1AA]">|</span>
                   <button
                     type="button"
-                    className="p-0.5 hover:text-white cursor-pointer"
+                    aria-label="Próxima página"
+                    className="p-1.5 rounded-lg border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:bg-[#27272A]/60 transition-colors cursor-pointer"
                   >
                     <ChevronRight className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
             </div>
-
-            {/* Área Central: Empty State ('Nenhum resultado encontrado' + Ilustração de Caixa Aberta) */}
-            <div className="py-12 flex flex-col items-center justify-center text-center">
-              <p className="text-xs font-bold text-white mb-6">
-                Nenhum resultado encontrado
-              </p>
-
-              {/* Ilustração Vetorial da Caixa Aberta (Fiel às Imagens 46 e 48) */}
-              <svg
-                viewBox="0 0 280 260"
-                className="w-64 h-60"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                {/* Abas Superiores Traseiras */}
-                <polygon
-                  points="140,95 65,130 35,108 110,73"
-                  fill="#f3f4f6"
-                />
-                <polygon
-                  points="140,95 215,130 245,108 170,73"
-                  fill="#f3f4f6"
-                />
-
-                {/* Interior da Caixa */}
-                <polygon
-                  points="140,95 215,130 140,165 65,130"
-                  fill="#cfd4dc"
-                />
-
-                {/* Lateral Esquerda da Caixa */}
-                <polygon
-                  points="65,130 140,165 140,242 65,207"
-                  fill="#c5cbd4"
-                />
-
-                {/* Lateral Direita da Caixa */}
-                <polygon
-                  points="215,130 140,165 140,242 215,207"
-                  fill="#dcdfe5"
-                />
-
-                {/* Abas Frontais Abertas */}
-                <polygon
-                  points="65,130 140,165 112,188 37,153"
-                  fill="#f3f4f6"
-                />
-                <polygon
-                  points="215,130 140,165 168,188 243,153"
-                  fill="#f3f4f6"
-                />
-
-                {/* Linha Tracejada e Mosca saindo da caixa */}
-                <g opacity={activeTab === 'enviados' ? '1' : '0.12'}>
-                  <path
-                    d="M140 145 C 110 115, 195 95, 185 52 C 180 32, 150 28, 142 25"
-                    stroke="#8b9098"
-                    strokeWidth="2.5"
-                    strokeDasharray="5 5"
-                    strokeLinecap="round"
-                  />
-                  <circle
-                    cx="132"
-                    cy="21"
-                    r="9"
-                    stroke="#8b9098"
-                    strokeWidth="2.2"
-                    fill="white"
-                  />
-                  <circle
-                    cx="148"
-                    cy="19"
-                    r="7"
-                    stroke="#8b9098"
-                    strokeWidth="2.2"
-                    fill="white"
-                  />
-                  <circle cx="141" cy="25" r="3.5" fill="#8b9098" />
-                </g>
-              </svg>
-            </div>
-          </div>
-
-          {/* Linha Divisória Inferior + Barra "/" Centralizada */}
-          <div className="pt-4">
-            <div className="border-t border-[#27272A]" />
-            <div className="pt-2 text-center text-xs text-[#A1A1AA] font-medium">
-              /
-            </div>
           </div>
         </div>
-      </main>
 
-      {/* Rodapé */}
-      <footer className="py-3 text-center text-[10px] tracking-wider uppercase text-[#A1A1AA]">
-        © Évora Models
-      </footer>
+        {/* Standardized Empty State */}
+        <div className="bg-[#141417] border border-[#27272A] rounded-2xl py-16 px-6 flex flex-col items-center justify-center text-center animate-content-fade">
+          <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] mb-4">
+            <PackageOpen className="w-5 h-5" />
+          </div>
+          <h3 className="font-serif text-lg font-medium text-[#F4F4F5]">
+            Nenhum pacote encontrado
+          </h3>
+          <p className="text-xs text-[#A1A1AA] mt-1.5 max-w-md leading-relaxed">
+            {activeTab === 'criados'
+              ? 'Crie um pacote personalizado de talentos para apresentar portfólios e composites aos seus clientes.'
+              : 'Nenhum pacote foi enviado no período ou filtros selecionados.'}
+          </p>
+          <button
+            type="button"
+            onClick={() => navigate('/pacotes/novo')}
+            className="mt-5 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>Criar pacote</span>
+          </button>
+        </div>
+      </main>
     </div>
   );
 }
-
