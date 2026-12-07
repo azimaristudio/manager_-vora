@@ -341,10 +341,11 @@ export default function FichaOnline() {
       !stageName.trim() ||
       !fullName.trim() ||
       !email.trim() ||
-      !phone.trim()
+      !phone.trim() ||
+      !instagram.trim()
     ) {
       setSubmitError(
-        'Preencha os campos obrigatórios: Nome Artístico, Nome Completo, E-mail e Telefone / WhatsApp.'
+        'Preencha os campos obrigatórios: Nome Artístico, Nome Completo, E-mail, Telefone / WhatsApp e Instagram.'
       );
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -982,10 +983,11 @@ export default function FichaOnline() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Instagram
+                    Instagram <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={instagram}
                     onChange={(e) => setInstagram(e.target.value)}
                     placeholder="@usuario"
@@ -995,7 +997,7 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    TikTok
+                    TikTok (opcional)
                   </label>
                   <input
                     type="text"
