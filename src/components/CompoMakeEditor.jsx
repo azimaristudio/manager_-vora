@@ -22,12 +22,30 @@ import {
   Loader2,
   Trash2,
   Image as ImageIcon,
+  Share2,
+  Download,
+  FileDown,
+  Copy,
+  Mail,
+  MessageCircle,
+  FileJson,
+  UploadCloud,
+  ExternalLink,
 } from 'lucide-react';
 import CompoMakeModal, { COMPOMAKE_DESIGNS } from './CompoMakeModal';
 import { uploadImageToCloudinary } from '../services/cloudinaryService';
 import { updateTalent } from '../services/talentsService';
-
-const EDITOR_FRAME_WIDTH = 280;
+import {
+  AGENCY_CONTACT,
+  EDITOR_FRAME_WIDTH,
+  renderCompositeToCanvas,
+  canvasToFile,
+  downloadCompositeSpreadPng,
+  downloadCompositeFrontAndBackPngs,
+  downloadCompositePdf,
+  exportLayoutPresetJson,
+  sanitizeFileName,
+} from '../utils/compositeExporter';
 
 function createDefaultSlot(index, imageUrl = null) {
   return {
@@ -310,6 +328,7 @@ export default function CompoMakeEditor({ talents = [] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const jsonInputRef = useRef(null);
   const canvasFrameRef = useRef(null);
   const createdObjectUrlsRef = useRef([]);
   const hydratedTalentKeyRef = useRef(null);
@@ -344,17 +363,14 @@ export default function CompoMakeEditor({ talents = [] }) {
     return talents[0] || null;
   }, [switchedContext, location.state, talents]);
 
+  const savedTalentComposite =
+    activeTalent?.compositeData || activeTalent?.lastComposite || null;
+
   const designTemplate =
     switchedContext?.designTemplate ||
     location.state?.designTemplate ||
-    activeTalent?.lastComposite?.designTemplate ||
+    savedTalentComposite?.designTemplate ||
     COMPOMAKE_DESIGNS[0];
-
-  const showEmailInCard =
-    switchedContext?.showEmailInCard ??
-    location.state?.showEmailInCard ??
-    activeTalent?.lastComposite?.showEmailInCard ??
-    true;
 
   const talentDisplayName = getTalentDisplayName(activeTalent);
   const talentAgencyLabel = `${activeTalent?.officeName || 'ÉVORA'} ${
@@ -375,10 +391,17 @@ export default function CompoMakeEditor({ talents = [] }) {
   const [infoPreset, setInfoPreset] = useState('editorial');
   const [selectedAttrs, setSelectedAttrs] = useState([]);
   const [availableAttrs, setAvailableAttrs] = useState([]);
+  const [showAgencyContact, setShowAgencyContact] = useState(true);
 
   const [toast, setToast] = useState(null);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [exportBusyKey, setExportBusyKey] = useState('');
+  const [savedCompositeUrl, setSavedCompositeUrl] = useState('');
+  const [isCompositeDirty, setIsCompositeDirty] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
+  const [pendingShareLink, setPendingShareLink] = useState(null);
 
   const showToast = useCallback((title, subtitle, tone = 'success') => {
     setToast({ title, subtitle, tone });
@@ -400,7 +423,7 @@ export default function CompoMakeEditor({ talents = [] }) {
     };
   }, []);
 
-  // Hidrata os 5 slots e atributos apenas quando o talento ativo muda
+  // Hidrata os 5 slots, atributos e configurações apenas quando o talento ativo muda
   useEffect(() => {
     const key = activeTalent
       ? `${activeTalent.id || ''}:${activeTalent.stageName || activeTalent.name || ''}`
@@ -409,7 +432,20 @@ export default function CompoMakeEditor({ talents = [] }) {
     if (hydratedTalentKeyRef.current === key) return;
     hydratedTalentKeyRef.current = key;
 
-    const saved = activeTalent?.lastComposite;
+    const saved = activeTalent?.compositeData || activeTalent?.lastComposite;
+    const initialContactFlag =
+      switchedContext?.showEmailInCard ??
+      location.state?.showEmailInCard ??
+      saved?.showAgencyContact ??
+      saved?.showEmailInCard ??
+      true;
+    setShowAgencyContact(Boolean(initialContactFlag));
+    setSavedCompositeUrl(
+      activeTalent?.compositeImageUrl || saved?.compositeImageUrl || ''
+    );
+    setIsCompositeDirty(false);
+    setPendingShareLink(null);
+
     if (saved && Array.isArray(saved.slots) && saved.slots.length === 5) {
       setSlots(
         saved.slots.map((s, idx) => ({
@@ -418,6 +454,9 @@ export default function CompoMakeEditor({ talents = [] }) {
           localFile: null,
         }))
       );
+      if (saved.infoPreset) {
+        setInfoPreset(saved.infoPreset);
+      }
       if (Array.isArray(saved.selectedSpecs) && saved.selectedSpecs.length > 0) {
         const { selected: baseSel, available: baseAvail } =
           extractTalentSpecs(activeTalent);
@@ -449,7 +488,7 @@ export default function CompoMakeEditor({ talents = [] }) {
     setSelectedAttrs(specs.selected);
     setAvailableAttrs(specs.available);
     setActiveSlotIndex(0);
-  }, [activeTalent]);
+  }, [activeTalent, location.state, switchedContext]);
 
   const activeSlot = slots[activeSlotIndex] || slots[0];
 
@@ -462,6 +501,7 @@ export default function CompoMakeEditor({ talents = [] }) {
           return { ...slot, ...patch };
         })
       );
+      setIsCompositeDirty(true);
     },
     [activeSlotIndex]
   );
@@ -577,6 +617,7 @@ export default function CompoMakeEditor({ talents = [] }) {
         idx === index ? createDefaultSlot(idx, null) : slot
       )
     );
+    setIsCompositeDirty(true);
   };
 
   const handleApplySlot = () => {
@@ -597,11 +638,18 @@ export default function CompoMakeEditor({ talents = [] }) {
   const moveToAvailable = (attr) => {
     setSelectedAttrs((prev) => prev.filter((item) => item.id !== attr.id));
     setAvailableAttrs((prev) => [...prev, attr]);
+    setIsCompositeDirty(true);
   };
 
   const moveToSelected = (attr) => {
     setAvailableAttrs((prev) => prev.filter((item) => item.id !== attr.id));
     setSelectedAttrs((prev) => [...prev, attr]);
+    setIsCompositeDirty(true);
+  };
+
+  const handleToggleAgencyContact = () => {
+    setShowAgencyContact((prev) => !prev);
+    setIsCompositeDirty(true);
   };
 
   const handleSwitchTalent = (payload) => {
@@ -613,87 +661,154 @@ export default function CompoMakeEditor({ talents = [] }) {
     );
   };
 
+  const buildExportOptions = useCallback(
+    (overrideSlots = slots) => ({
+      slots: overrideSlots,
+      talentName: talentDisplayName,
+      category: activeTalent?.category || 'Modelo',
+      officeName: activeTalent?.officeName || 'ÉVORA',
+      officeSubtitle: activeTalent?.officeSubtitle || 'MODELS',
+      selectedSpecs: selectedAttrs,
+      showAgencyContact,
+    }),
+    [slots, talentDisplayName, activeTalent, selectedAttrs, showAgencyContact]
+  );
+
+  const persistAndUploadComposite = async () => {
+    // 1. Sobe para o Cloudinary qualquer imagem local recém-importada nos slots
+    const persistedSlots = await Promise.all(
+      slots.map(async (slot) => {
+        let finalUrl = slot.imageUrl;
+        if (slot.localFile instanceof File) {
+          finalUrl = await uploadImageToCloudinary(slot.localFile);
+        }
+        return {
+          id: slot.id,
+          index: slot.index,
+          label: slot.label,
+          imageUrl: finalUrl || null,
+          zoom: slot.zoom ?? 1,
+          offsetX: slot.offsetX ?? 0,
+          offsetY: slot.offsetY ?? 0,
+          rotation: slot.rotation ?? 0,
+          flipX: Boolean(slot.flipX),
+          flipY: Boolean(slot.flipY),
+        };
+      })
+    );
+
+    setSlots(
+      persistedSlots.map((s) => ({
+        ...s,
+        localFile: null,
+      }))
+    );
+
+    // 2. Renderiza o composite em alta resolução e envia o PNG gerado para o Cloudinary
+    const spreadCanvas = await renderCompositeToCanvas({
+      ...buildExportOptions(persistedSlots),
+      mode: 'spread',
+    });
+    const safeName = sanitizeFileName(talentDisplayName);
+    const compositePngFile = await canvasToFile(
+      spreadCanvas,
+      `Composite_${safeName}_EvoraModels.png`,
+      'image/png',
+      0.96
+    );
+    const compositeImageUrl = await uploadImageToCloudinary(compositePngFile);
+
+    const nowIso = new Date().toISOString();
+    const filledCount = persistedSlots.filter((s) => Boolean(s.imageUrl)).length;
+
+    const compositeData = {
+      version: 1,
+      designTemplate,
+      infoPreset,
+      showAgencyContact,
+      compositeImageUrl,
+      slots: persistedSlots,
+      selectedSpecs: selectedAttrs,
+      updatedAtIso: nowIso,
+    };
+
+    if (activeTalent?.id) {
+      const existingCompo = Array.isArray(activeTalent.overview?.compo)
+        ? activeTalent.overview.compo
+        : [];
+      const newCompoEntry = {
+        id: `compo-${Date.now()}`,
+        title: `Composite — ${talentDisplayName}`,
+        subtitle: `${designTemplate} • ${filledCount}/5 fotos`,
+        url: compositeImageUrl,
+        status: 'Salvo',
+        updatedAtIso: nowIso,
+      };
+      const nextCompoList = [
+        newCompoEntry,
+        ...existingCompo.filter(
+          (item) => item?.id !== newCompoEntry.id && item?.url !== compositeImageUrl
+        ),
+      ].slice(0, 12);
+
+      const existingGalleryUrls = Array.isArray(activeTalent.galleryUrls)
+        ? activeTalent.galleryUrls.filter(Boolean)
+        : [];
+      const nextGalleryUrls = existingGalleryUrls.includes(compositeImageUrl)
+        ? existingGalleryUrls
+        : [compositeImageUrl, ...existingGalleryUrls];
+
+      const existingGalleryMedia = Array.isArray(activeTalent.galleryMedia)
+        ? activeTalent.galleryMedia
+        : [];
+      const hasMediaEntry = existingGalleryMedia.some(
+        (m) => m?.url === compositeImageUrl
+      );
+      const nextGalleryMedia = hasMediaEntry
+        ? existingGalleryMedia
+        : [
+            {
+              id: newCompoEntry.id,
+              name: `Composite_${safeName}_EvoraModels.png`,
+              category: 'Composite',
+              sizeKB: Math.round(compositePngFile.size / 1024),
+              mimeType: 'image/png',
+              url: compositeImageUrl,
+            },
+            ...existingGalleryMedia,
+          ];
+
+      await updateTalent(activeTalent.id, {
+        compositeImageUrl,
+        compositeData,
+        lastComposite: compositeData,
+        'overview.compo': nextCompoList,
+        galleryUrls: nextGalleryUrls,
+        galleryMedia: nextGalleryMedia,
+      });
+    }
+
+    setSavedCompositeUrl(compositeImageUrl);
+    setIsCompositeDirty(false);
+    return { compositeImageUrl, compositeData, filledCount };
+  };
+
   const handleSaveComposite = async () => {
     if (isSaving) return;
     setIsSaving(true);
 
     try {
-      // Sobe para o Cloudinary qualquer imagem local recém-importada nos slots
-      const persistedSlots = await Promise.all(
-        slots.map(async (slot) => {
-          let finalUrl = slot.imageUrl;
-          if (slot.localFile instanceof File) {
-            finalUrl = await uploadImageToCloudinary(slot.localFile);
-          }
-          return {
-            id: slot.id,
-            index: slot.index,
-            label: slot.label,
-            imageUrl: finalUrl || null,
-            zoom: slot.zoom ?? 1,
-            offsetX: slot.offsetX ?? 0,
-            offsetY: slot.offsetY ?? 0,
-            rotation: slot.rotation ?? 0,
-            flipX: Boolean(slot.flipX),
-            flipY: Boolean(slot.flipY),
-          };
-        })
-      );
-
-      setSlots(
-        persistedSlots.map((s) => ({
-          ...s,
-          localFile: null,
-        }))
-      );
-
-      const nowIso = new Date().toISOString();
-      const filledCount = persistedSlots.filter((s) => Boolean(s.imageUrl)).length;
-      const coverUrl =
-        persistedSlots[0]?.imageUrl ||
-        persistedSlots.find((s) => s.imageUrl)?.imageUrl ||
-        activeTalent?.photoUrl ||
-        null;
-
-      const compositeSnapshot = {
-        designTemplate,
-        infoPreset,
-        showEmailInCard,
-        slots: persistedSlots,
-        selectedSpecs: selectedAttrs,
-        updatedAtIso: nowIso,
-      };
+      const { filledCount } = await persistAndUploadComposite();
 
       if (activeTalent?.id) {
-        const existingCompo = Array.isArray(activeTalent.overview?.compo)
-          ? activeTalent.overview.compo
-          : [];
-        const newEntry = {
-          id: `compo-${Date.now()}`,
-          title: `Composite — ${talentDisplayName}`,
-          subtitle: `${designTemplate} • ${filledCount}/5 fotos`,
-          url: coverUrl,
-          status: 'Salvo',
-          updatedAtIso: nowIso,
-        };
-        const nextCompoList = [
-          newEntry,
-          ...existingCompo.filter((item) => item?.id !== newEntry.id),
-        ].slice(0, 12);
-
-        await updateTalent(activeTalent.id, {
-          lastComposite: compositeSnapshot,
-          'overview.compo': nextCompoList,
-        });
-
         showToast(
-          'Composite salvo no Firestore!',
-          `Card de ${talentDisplayName} atualizado com ${filledCount}/5 fotos.`
+          'Composite salvo no perfil!',
+          `Card de ${talentDisplayName} exportado e salvo (${filledCount}/5 fotos).`
         );
       } else {
         showToast(
-          'Composite finalizado!',
-          `${filledCount}/5 fotos preparadas no estúdio. Selecione um talento do Firestore para persistir na nuvem.`
+          'Composite hospedado no Cloudinary!',
+          'Selecione um talento do Firestore para vincular o card ao perfil.'
         );
       }
 
@@ -709,6 +824,266 @@ export default function CompoMakeEditor({ talents = [] }) {
       setIsSaving(false);
     }
   };
+
+  const ensureHostedCompositeUrl = async () => {
+    const hasLocalFiles = slots.some((s) => s.localFile instanceof File);
+    if (savedCompositeUrl && !isCompositeDirty && !hasLocalFiles) {
+      return savedCompositeUrl;
+    }
+    const { compositeImageUrl } = await persistAndUploadComposite();
+    return compositeImageUrl;
+  };
+
+  const handleDownloadAction = async (kind) => {
+    if (exportBusyKey) return;
+    setExportBusyKey(kind);
+    try {
+      const opts = buildExportOptions();
+      if (kind === 'png') {
+        const filename = await downloadCompositeSpreadPng(opts);
+        showToast('PNG exportado!', `Download iniciado: ${filename}`);
+      } else if (kind === 'split') {
+        await downloadCompositeFrontAndBackPngs(opts);
+        showToast(
+          'Frente e Verso exportados!',
+          'Os 2 arquivos PNG foram baixados em alta resolução.'
+        );
+      } else if (kind === 'pdf') {
+        const filename = await downloadCompositePdf(opts);
+        showToast(
+          'PDF Editorial gerado!',
+          `Arquivo "${filename}" (2 páginas) baixado.`
+        );
+      }
+    } catch (error) {
+      console.error('Erro ao exportar composite:', error);
+      showToast(
+        'Erro ao exportar arquivo',
+        error?.message || 'Verifique se as fotos estão acessíveis.',
+        'error'
+      );
+    } finally {
+      setExportBusyKey('');
+    }
+  };
+
+  const handleExportPresetJson = () => {
+    const filename = exportLayoutPresetJson(
+      {
+        version: 1,
+        talentName: talentDisplayName,
+        designTemplate,
+        infoPreset,
+        showAgencyContact,
+        slots: slots.map(({ localFile: _f, ...rest }) => rest),
+        selectedSpecs: selectedAttrs,
+      },
+      talentDisplayName
+    );
+    showToast('Layout exportado!', `Preset salvo em ${filename}`);
+  };
+
+  const handleImportLayoutJson = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const raw = await file.text();
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed?.slots) || parsed.slots.length !== 5) {
+        throw new Error('Arquivo JSON inválido: os 5 slots não foram encontrados.');
+      }
+      setSlots(
+        parsed.slots.map((s, idx) => ({
+          ...createDefaultSlot(idx),
+          ...s,
+          localFile: null,
+        }))
+      );
+      if (typeof parsed.showAgencyContact === 'boolean') {
+        setShowAgencyContact(parsed.showAgencyContact);
+      }
+      if (parsed.infoPreset) {
+        setInfoPreset(parsed.infoPreset);
+      }
+      if (Array.isArray(parsed.selectedSpecs) && parsed.selectedSpecs.length > 0) {
+        const { selected: baseSel, available: baseAvail } =
+          extractTalentSpecs(activeTalent);
+        const allPool = [...baseSel, ...baseAvail];
+        const importedIds = new Set(parsed.selectedSpecs.map((i) => i.id));
+        setSelectedAttrs(parsed.selectedSpecs);
+        setAvailableAttrs(allPool.filter((i) => !importedIds.has(i.id)));
+      }
+      setIsCompositeDirty(true);
+      showToast(
+        'Layout JSON importado!',
+        'Os 5 slots e ajustes foram restaurados no estúdio.'
+      );
+    } catch (error) {
+      showToast(
+        'Falha ao importar JSON',
+        error?.message || 'O arquivo selecionado não é um layout válido.',
+        'error'
+      );
+    }
+  };
+
+  const buildSharePresentationText = (hostedUrl) => {
+    const specsLine = selectedAttrs
+      .slice(0, 6)
+      .map((a) => `${a.label}: ${a.value}`)
+      .join(' • ');
+    const lines = [
+      `✨ *${talentDisplayName}* — ${AGENCY_CONTACT.brand}`,
+      specsLine ? `📏 ${specsLine}` : '',
+      '',
+      `📎 Composite em alta resolução:`,
+      hostedUrl,
+      '',
+      `— ${AGENCY_CONTACT.brand}`,
+      `Instagram: ${AGENCY_CONTACT.instagram} | WhatsApp: ${AGENCY_CONTACT.phone} | E-mail: ${AGENCY_CONTACT.email}`,
+    ].filter((l) => l !== '');
+    return lines.join('\n');
+  };
+
+  const handleShareWhatsApp = async () => {
+    if (exportBusyKey) return;
+    setExportBusyKey('whatsapp');
+    setPendingShareLink(null);
+    try {
+      const url = await ensureHostedCompositeUrl();
+      const message = buildSharePresentationText(url);
+      const waUrl = `https://wa.me/?text=${encodeURIComponent(message)}`;
+      const win = window.open(waUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        setPendingShareLink({ label: 'Abrir WhatsApp Web', url: waUrl });
+      }
+      showToast(
+        'Pronto para enviar via WhatsApp!',
+        'Link do composite gerado e mensagem preenchida.'
+      );
+    } catch (error) {
+      showToast(
+        'Erro ao preparar WhatsApp',
+        error?.message || 'Não foi possível hospedar o composite.',
+        'error'
+      );
+    } finally {
+      setExportBusyKey('');
+    }
+  };
+
+  const handleShareEmail = async () => {
+    if (exportBusyKey) return;
+    setExportBusyKey('email');
+    setPendingShareLink(null);
+    try {
+      const url = await ensureHostedCompositeUrl();
+      const subject = `Composite — ${talentDisplayName} | Évora Models`;
+      const specsText = selectedAttrs
+        .map((a) => `${a.label}: ${a.value}`)
+        .join(' | ');
+      const body = [
+        'Olá,',
+        '',
+        `Segue o composite atualizado de ${talentDisplayName} (${AGENCY_CONTACT.brand}):`,
+        specsText ? `\nMedidas: ${specsText}` : '',
+        `\nLink do Composite (Alta Resolução):\n${url}`,
+        '\nFicamos à disposição para disponibilidade, orçamento e booking.',
+        '\nAtenciosamente,',
+        AGENCY_CONTACT.brand,
+        `Instagram: ${AGENCY_CONTACT.instagram}`,
+        `WhatsApp / Telefone: ${AGENCY_CONTACT.phone}`,
+        `E-mail: ${AGENCY_CONTACT.email}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const mailtoUrl = `mailto:?subject=${encodeURIComponent(
+        subject
+      )}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoUrl;
+      setPendingShareLink({ label: 'Abrir cliente de E-mail', url: mailtoUrl });
+    } catch (error) {
+      showToast(
+        'Erro ao preparar E-mail',
+        error?.message || 'Não foi possível hospedar o composite.',
+        'error'
+      );
+    } finally {
+      setExportBusyKey('');
+    }
+  };
+
+  const handleCopyCompositeLink = async () => {
+    if (exportBusyKey) return;
+    setExportBusyKey('copy');
+    try {
+      const url = await ensureHostedCompositeUrl();
+      await navigator.clipboard.writeText(url);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+      showToast('Link copiado!', 'URL do composite copiada para a área de transferência.');
+    } catch (error) {
+      showToast(
+        'Erro ao copiar link',
+        error?.message || 'Não foi possível copiar o link.',
+        'error'
+      );
+    } finally {
+      setExportBusyKey('');
+    }
+  };
+
+  const handleNativeShare = async () => {
+    if (exportBusyKey || typeof navigator === 'undefined' || !navigator.share) {
+      return;
+    }
+    setExportBusyKey('native');
+    try {
+      const spreadCanvas = await renderCompositeToCanvas({
+        ...buildExportOptions(),
+        mode: 'spread',
+      });
+      const safeName = sanitizeFileName(talentDisplayName);
+      const pngFile = await canvasToFile(
+        spreadCanvas,
+        `Composite_${safeName}_EvoraModels.png`,
+        'image/png',
+        0.95
+      );
+      const shareTitle = `Composite — ${talentDisplayName} | ${AGENCY_CONTACT.brand}`;
+      const shareText = `${talentDisplayName} • ${AGENCY_CONTACT.formattedLine}`;
+
+      if (navigator.canShare && navigator.canShare({ files: [pngFile] })) {
+        await navigator.share({
+          files: [pngFile],
+          title: shareTitle,
+          text: shareText,
+        });
+      } else {
+        const url = await ensureHostedCompositeUrl();
+        await navigator.share({
+          title: shareTitle,
+          text: shareText,
+          url,
+        });
+      }
+    } catch (error) {
+      if (error?.name !== 'AbortError') {
+        showToast(
+          'Erro ao compartilhar',
+          error?.message || 'Não foi possível concluir o compartilhamento nativo.',
+          'error'
+        );
+      }
+    } finally {
+      setExportBusyKey('');
+    }
+  };
+
+  const supportsNativeShare =
+    typeof navigator !== 'undefined' && typeof navigator.share === 'function';
 
   const filledCount = slots.filter((s) => Boolean(s.imageUrl)).length;
   const zoomPercent = Math.round((activeSlot?.zoom || 1) * 100);
@@ -797,6 +1172,15 @@ export default function CompoMakeEditor({ talents = [] }) {
           >
             <Eye className="w-3.5 h-3.5 text-[#A1A1AA]" />
             <span>Pré-visualizar</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsExportModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+          >
+            <Share2 className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span>Exportar / Enviar</span>
           </button>
 
           <button
@@ -1345,17 +1729,57 @@ export default function CompoMakeEditor({ talents = [] }) {
                     })}
                   </div>
 
-                  {/* Rodapé de medidas dentro do esquema */}
-                  <div className="border border-dashed border-[#27272A] rounded-lg py-1.5 px-2 text-center text-[10px] text-[#A1A1AA] truncate">
-                    {selectedAttrs.length > 0
-                      ? selectedAttrs
-                          .slice(0, 4)
-                          .map((a) => `${a.label}: ${a.value}`)
-                          .join(' • ')
-                      : 'Selecione medidas abaixo'}
+                  {/* Rodapé de medidas + contatos oficiais dentro do esquema */}
+                  <div className="border border-dashed border-[#27272A] rounded-lg py-1.5 px-2 text-center space-y-1">
+                    <p className="text-[10px] text-[#A1A1AA] truncate">
+                      {selectedAttrs.length > 0
+                        ? selectedAttrs
+                            .slice(0, 4)
+                            .map((a) => `${a.label}: ${a.value}`)
+                            .join(' • ')
+                        : 'Selecione medidas abaixo'}
+                    </p>
+                    {showAgencyContact && (
+                      <p className="pt-1 border-t border-[#27272A]/80 text-[8.5px] tracking-wide text-zinc-400 truncate">
+                        {AGENCY_CONTACT.instagram} • {AGENCY_CONTACT.phone} •{' '}
+                        {AGENCY_CONTACT.email}
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
+            </div>
+
+            {/* Toggle: Exibir contatos da agência */}
+            <div className="mt-3.5 pt-3.5 border-t border-[#27272A] flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-[#F4F4F5]">
+                  Exibir contatos da agência
+                </p>
+                <p className="text-[11px] text-[#A1A1AA] truncate">
+                  {AGENCY_CONTACT.instagram} • {AGENCY_CONTACT.phone} •{' '}
+                  {AGENCY_CONTACT.email}
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={showAgencyContact}
+                onClick={handleToggleAgencyContact}
+                className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full border transition-colors cursor-pointer ${
+                  showAgencyContact
+                    ? 'bg-[#FAFAFA] border-[#FAFAFA]'
+                    : 'bg-[#09090B] border-[#27272A]'
+                }`}
+              >
+                <span
+                  className={`inline-block h-3.5 w-3.5 transform rounded-full transition-transform ${
+                    showAgencyContact
+                      ? 'translate-x-4 bg-[#09090B]'
+                      : 'translate-x-0.5 bg-zinc-400'
+                  }`}
+                />
+              </button>
             </div>
           </section>
 
@@ -1576,33 +2000,297 @@ export default function CompoMakeEditor({ talents = [] }) {
                         </span>
                       ))}
                     </div>
-                    {showEmailInCard && (
-                      <p className="text-center text-[10px] tracking-[0.18em] uppercase text-zinc-500">
-                        {talentAgencyLabel} • booking@evoramodels.com
-                      </p>
+                    {showAgencyContact && (
+                      <div className="pt-2.5 border-t border-[#27272A]/80 text-center">
+                        <p className="text-[10px] tracking-[0.14em] text-[#A1A1AA]">
+                          {AGENCY_CONTACT.instagram} • {AGENCY_CONTACT.phone} •{' '}
+                          {AGENCY_CONTACT.email}
+                        </p>
+                      </div>
                     )}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 flex items-center justify-end gap-2.5">
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-2.5">
               <button
                 type="button"
-                onClick={() => setIsPreviewModalOpen(false)}
-                className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+                onClick={() => {
+                  setIsPreviewModalOpen(false);
+                  setIsExportModalOpen(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
               >
-                Fechar
+                <Share2 className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                <span>Exportar / Enviar</span>
               </button>
 
+              <div className="flex items-center gap-2.5 ml-auto">
+                <button
+                  type="button"
+                  onClick={() => setIsPreviewModalOpen(false)}
+                  className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+                >
+                  Fechar
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSaving}
+                  onClick={handleSaveComposite}
+                  className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                >
+                  {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>{isSaving ? 'Salvando...' : 'Salvar Composite'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Input oculto para importar layout JSON */}
+      <input
+        ref={jsonInputRef}
+        type="file"
+        accept=".json,application/json"
+        onChange={handleImportLayoutJson}
+        className="hidden"
+      />
+
+      {/* Modal Exportar / Enviar */}
+      {isExportModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
+          onClick={() => setIsExportModalOpen(false)}
+        >
+          <div
+            className="bg-[#141417] border border-[#27272A] ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl max-w-xl w-full p-6 space-y-5 max-h-[92vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 pb-4 border-b border-[#27272A]">
+              <div className="border-l-2 border-white pl-3.5">
+                <h3 className="font-serif text-xl font-medium text-[#F4F4F5]">
+                  Exportar &amp; Enviar
+                </h3>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  {talentDisplayName} • Alta resolução ({filledCount}/5 fotos)
+                </p>
+              </div>
               <button
                 type="button"
-                disabled={isSaving}
-                onClick={handleSaveComposite}
-                className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+                onClick={() => setIsExportModalOpen(false)}
+                aria-label="Fechar modal de exportação"
+                className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-[#27272A]/60 transition-colors cursor-pointer"
               >
-                {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                <span>{isSaving ? 'Salvando...' : 'Salvar Composite'}</span>
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            {/* Seção 1: Salvar para você (Download) */}
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                Salvar para você (Download)
+              </p>
+
+              <div className="grid grid-cols-1 gap-2">
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={() => handleDownloadAction('png')}
+                  className="w-full px-4 py-3 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Download className="w-4 h-4 text-[#F4F4F5] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#F4F4F5]">
+                        Baixar PNG (Frente + Verso)
+                      </p>
+                      <p className="text-[11px] text-[#A1A1AA]">
+                        Imagem horizontal em alta definição ideal para WhatsApp
+                      </p>
+                    </div>
+                  </div>
+                  {exportBusyKey === 'png' && (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#F4F4F5] shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={() => handleDownloadAction('split')}
+                  className="w-full px-4 py-3 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileDown className="w-4 h-4 text-[#F4F4F5] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#F4F4F5]">
+                        Baixar Frente e Verso separados
+                      </p>
+                      <p className="text-[11px] text-[#A1A1AA]">
+                        2 arquivos PNG individuais (Capa + Verso 2×2)
+                      </p>
+                    </div>
+                  </div>
+                  {exportBusyKey === 'split' && (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#F4F4F5] shrink-0" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={() => handleDownloadAction('pdf')}
+                  className="w-full px-4 py-3 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-left flex items-center justify-between gap-3 transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <FileDown className="w-4 h-4 text-[#F4F4F5] shrink-0" />
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-[#F4F4F5]">
+                        Baixar PDF Editorial (2 páginas)
+                      </p>
+                      <p className="text-[11px] text-[#A1A1AA]">
+                        Documento pronto para envio profissional e impressão
+                      </p>
+                    </div>
+                  </div>
+                  {exportBusyKey === 'pdf' && (
+                    <Loader2 className="w-4 h-4 animate-spin text-[#F4F4F5] shrink-0" />
+                  )}
+                </button>
+              </div>
+
+              {/* Opção discreta de Preset JSON */}
+              <div className="pt-1 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleExportPresetJson}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:border-zinc-500 text-[11px] text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+                >
+                  <FileJson className="w-3.5 h-3.5" />
+                  <span>Exportar layout (.json)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => jsonInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:border-zinc-500 text-[11px] text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+                >
+                  <UploadCloud className="w-3.5 h-3.5" />
+                  <span>Importar layout (.json)</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Seção 2: Enviar para Clientes e Agências */}
+            <div className="space-y-2.5 pt-4 border-t border-[#27272A]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                  Enviar para Clientes e Agências
+                </p>
+                {savedCompositeUrl && !isCompositeDirty && (
+                  <span className="text-[10px] text-emerald-400">
+                    Link hospedado pronto
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={handleShareWhatsApp}
+                  className="px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 flex items-center justify-between gap-2 text-xs font-medium text-[#F4F4F5] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <MessageCircle className="w-4 h-4 text-emerald-400" />
+                    <span>Enviar via WhatsApp</span>
+                  </span>
+                  {exportBusyKey === 'whatsapp' && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={handleShareEmail}
+                  className="px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 flex items-center justify-between gap-2 text-xs font-medium text-[#F4F4F5] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    <Mail className="w-4 h-4 text-[#A1A1AA]" />
+                    <span>Enviar por E-mail</span>
+                  </span>
+                  {exportBusyKey === 'email' && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  disabled={Boolean(exportBusyKey)}
+                  onClick={handleCopyCompositeLink}
+                  className="px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 flex items-center justify-between gap-2 text-xs font-medium text-[#F4F4F5] transition-colors disabled:opacity-60 cursor-pointer"
+                >
+                  <span className="inline-flex items-center gap-2">
+                    {copiedLink ? (
+                      <Check className="w-4 h-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="w-4 h-4 text-[#A1A1AA]" />
+                    )}
+                    <span>
+                      {copiedLink ? 'Link copiado!' : 'Copiar link do Composite'}
+                    </span>
+                  </span>
+                  {exportBusyKey === 'copy' && (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  )}
+                </button>
+
+                {supportsNativeShare && (
+                  <button
+                    type="button"
+                    disabled={Boolean(exportBusyKey)}
+                    onClick={handleNativeShare}
+                    className="px-3.5 py-2.5 rounded-xl bg-[#09090B] border border-[#27272A] hover:border-zinc-500 flex items-center justify-between gap-2 text-xs font-medium text-[#F4F4F5] transition-colors disabled:opacity-60 cursor-pointer"
+                  >
+                    <span className="inline-flex items-center gap-2">
+                      <Share2 className="w-4 h-4 text-[#A1A1AA]" />
+                      <span>Compartilhar nativo</span>
+                    </span>
+                    {exportBusyKey === 'native' && (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    )}
+                  </button>
+                )}
+              </div>
+
+              {pendingShareLink && (
+                <a
+                  href={pendingShareLink.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-xs text-emerald-400 hover:underline pt-1"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>{pendingShareLink.label}</span>
+                </a>
+              )}
+            </div>
+
+            <div className="pt-3 border-t border-[#27272A] flex items-center justify-between gap-3">
+              <span className="text-[11px] text-[#A1A1AA] truncate">
+                {showAgencyContact
+                  ? `Com rodapé: ${AGENCY_CONTACT.instagram}`
+                  : 'Sem contatos da agência (White-label)'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsExportModalOpen(false)}
+                className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+              >
+                Fechar
               </button>
             </div>
           </div>
