@@ -40,6 +40,13 @@ const INITIAL_POLA_SLOTS = {
   ladoEsquerdo: null,
 };
 
+const MANNEQUIN_GUIDE_IMAGES = {
+  frente: '/manequim_frente.svg',
+  costas: '/manequim_costa.svg',
+  ladoDireito: '/manequim_direta.svg',
+  ladoEsquerdo: '/manequim_esquerda.svg',
+};
+
 export default function AtualizarPolas() {
   const { talentId } = useParams();
   const [searchParams] = useSearchParams();
@@ -441,7 +448,7 @@ export default function AtualizarPolas() {
                           slotInputRefs.current[slotDef.key]?.click();
                         }
                       }}
-                      className={`relative aspect-[3/4] rounded-xl overflow-hidden bg-[#09090B] transition-colors cursor-pointer flex items-center justify-center ${
+                      className={`group relative aspect-[3/4] rounded-xl overflow-hidden bg-[#09090B] flex flex-col transition-colors cursor-pointer ${
                         isFilled
                           ? 'border border-[#27272A] hover:border-zinc-500'
                           : 'border border-dashed border-[#27272A] hover:border-zinc-500'
@@ -455,6 +462,10 @@ export default function AtualizarPolas() {
                             className="w-full h-full object-cover object-top"
                           />
 
+                          <span className="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-[11px] font-medium text-white pointer-events-none">
+                            {slotDef.label}
+                          </span>
+
                           <button
                             type="button"
                             onClick={(e) => handleClearSlot(slotDef.key, e)}
@@ -463,25 +474,27 @@ export default function AtualizarPolas() {
                           >
                             <X className="w-3.5 h-3.5" />
                           </button>
-
-                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-[11px] font-medium text-white pointer-events-none">
-                            {slotDef.label}
-                          </span>
                         </>
                       ) : (
-                        <div className="p-4 text-center flex flex-col items-center justify-center gap-2">
-                          <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-[#A1A1AA]">
-                            <Upload className="w-4 h-4" />
+                        <>
+                          <span className="pt-3 pb-1 px-2 text-center text-xs font-semibold uppercase tracking-widest text-zinc-200 z-10">
+                            {slotDef.label}
+                          </span>
+
+                          <div className="flex-1 min-h-0 w-full flex items-center justify-center p-2 overflow-hidden">
+                            <img
+                              src={MANNEQUIN_GUIDE_IMAGES[slotDef.key]}
+                              alt={`Guia de posição ${slotDef.label}`}
+                              draggable={false}
+                              className="h-full max-h-[72%] w-auto object-contain mix-blend-screen opacity-55 group-hover:opacity-80 transition-opacity pointer-events-none select-none"
+                            />
                           </div>
-                          <div>
-                            <p className="text-xs font-semibold text-[#F4F4F5]">
-                              {slotDef.label}
-                            </p>
-                            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
-                              {slotDef.subtitle}
-                            </p>
+
+                          <div className="pb-3 pt-1 text-[11px] text-zinc-400 group-hover:text-zinc-200 flex items-center justify-center gap-1.5 z-10 transition-colors">
+                            <Upload className="w-3.5 h-3.5" />
+                            <span>Enviar foto</span>
                           </div>
-                        </div>
+                        </>
                       )}
                     </div>
                   </div>
