@@ -17,6 +17,7 @@ import { uploadImageToCloudinary } from './cloudinaryService';
 import {
   CATEGORY_OPTIONS,
   EYES_OPTIONS,
+  GENDER_OPTIONS,
   HAIR_COLOR_OPTIONS,
   HAIR_LENGTH_OPTIONS,
   HAIR_TYPE_OPTIONS,
@@ -743,4 +744,271 @@ export async function createPublicTalentFromFichaOnline({
 
   const docRef = await addDoc(collection(db, 'talents'), docPayload);
   return { id: docRef.id, ...docPayload };
+}
+
+function normalizeCsvText(value) {
+  return String(value || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+function parseCsvMeasurementNumber(raw, isHeight = false) {
+  if (!raw) return '';
+  const cleaned = String(raw)
+    .toLowerCase()
+    .replace(/cm|kg|m/g, '')
+    .replace(',', '.')
+    .replace(/[^0-9.]/g, '')
+    .trim();
+  if (!cleaned) return '';
+  const num = Number(cleaned);
+  if (!Number.isFinite(num) || num <= 0) return '';
+  if (isHeight && num > 1 && num < 2.5) {
+    return String(Math.round(num * 100));
+  }
+  return String(Math.round(num));
+}
+
+function parseCsvBirthDate(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return { birthDay: '', birthMonth: '', birthYear: '' };
+
+  // YYYY-MM-DD
+  const isoMatch = str.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (isoMatch) {
+    return {
+      birthYear: isoMatch[1],
+      birthMonth: isoMatch[2].padStart(2, '0'),
+      birthDay: isoMatch[3].padStart(2, '0'),
+    };
+  }
+
+  // DD/MM/YYYY or DD-MM-YYYY
+  const brMatch = str.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+  if (brMatch) {
+    return {
+      birthDay: brMatch[1].padStart(2, '0'),
+      birthMonth: brMatch[2].padStart(2, '0'),
+      birthYear: brMatch[3],
+    };
+  }
+
+  return { birthDay: '', birthMonth: '', birthYear: '' };
+}
+
+function matchOptionValue(options, rawValue, fallback = '') {
+  const target = normalizeCsvText(rawValue);
+  if (!target) return fallback;
+  const exact = options.find(
+    (opt) =>
+      normalizeCsvText(opt.label) === target ||
+      normalizeCsvText(opt.value) === target
+  );
+  if (exact) return exact.value;
+  const partial = options.find((opt) =>
+    normalizeCsvText(opt.label).includes(target)
+  );
+  return partial ? partial.value : fallback;
+}
+
+export async function importTalentsBatch(talentsArray = [], onProgress) {
+  if (!auth.currentUser) {
+    throw new Error('Usuário não autenticado para importar talentos.');
+  }
+
+  const list = Array.isArray(talentsArray) ? talentsArray : [];
+  const totalCount = list.length;
+  if (totalCount === 0) {
+    return { importedCount: 0, totalCount: 0 };
+  }
+
+  const CHUNK_SIZE = 400;
+  let importedCount = 0;
+
+  for (let i = 0; i < totalCount; i += CHUNK_SIZE) {
+    const chunk = list.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    const nowIso = new Date().toISOString();
+
+    chunk.forEach((item) => {
+      const talentRef = doc(collection(db, 'talents'));
+      const talentId = talentRef.id;
+      const trimmedUnit = String(item.unit || '').trim() || 'ÉVORA MODELS';
+      const [unitFirst, ...unitRest] = trimmedUnit.split(' ');
+      const officeName = unitFirst || 'ÉVORA';
+      const officeSubtitle = unitRest.join(' ') || 'MODELS';
+
+      const statusLabel = item.status === 'Stand by' ? 'Stand by' : 'Ativo';
+      const statusValue = statusLabel === 'Stand by' ? '-1' : '1';
+
+      const categoryTokens = String(item.categories || 'Modelo')
+        .split(/[,;/|]+/)
+        .map((c) => c.trim())
+        .filter(Boolean);
+      const mappedCategories = categoryTokens
+        .map((token) => matchOptionValue(CATEGORY_OPTIONS, token))
+        .filter(Boolean);
+      const finalCategoryCodes =
+        mappedCategories.length > 0 ? mappedCategories : ['1'];
+
+      const genderValue = matchOptionValue(GENDER_OPTIONS, item.gender, 'woman');
+      const genderIdentity =
+        genderValue === 'man'
+          ? 'Male'
+          : genderValue === 'woman'
+          ? 'Female'
+          : 'NonBinary';
+
+      const { birthDay, birthMonth, birthYear } = parseCsvBirthDate(
+        item.birthDate
+      );
+
+      const formData = {
+        personal: {
+          office: trimmedUnit.toUpperCase() === 'ÉVORA MODELS' ? '2848' : '0',
+          categories: finalCategoryCodes,
+          tag: '0',
+          status: statusValue,
+          gender: genderValue,
+          genderIdentity,
+          pronoun: genderValue === 'man' ? 'ele_dele' : 'ela_dela',
+          stageName: item.artisticName || item.fullName || 'Talento Importado',
+          fullName: item.fullName || item.artisticName || 'Talento Importado',
+          birthDay,
+          birthMonth,
+          birthYear,
+          ethnicity: '',
+          nationality: 'BR',
+          birthCity: '',
+          languages: [{ id: 1, language: 'PT', level: 'native' }],
+          country: 'BR',
+          state: item.state || '',
+          city: item.city || '',
+          currentAddress: '',
+          street: '',
+          streetNumber: '',
+          neighborhood: '',
+          zipCode: '',
+          email: item.email || '',
+          altEmails: [],
+          phones: item.phone
+            ? [
+                {
+                  id: 1,
+                  type: 'Celular',
+                  ddi: '+55',
+                  number: item.phone,
+                  notes: 'Importado CSV',
+                },
+              ]
+            : [],
+          socials: {
+            instagram: item.instagram || '',
+            tiktok: item.tiktok || '',
+            youtube: '',
+            facebook: '',
+            modelsDotCom: '',
+          },
+          packageNotes: '',
+          relatedContacts: [],
+        },
+        measurements: {
+          height: parseCsvMeasurementNumber(item.height, true),
+          weight: parseCsvMeasurementNumber(item.weight, false),
+          bust: parseCsvMeasurementNumber(item.bust, false),
+          waist: parseCsvMeasurementNumber(item.waist, false),
+          hips: parseCsvMeasurementNumber(item.hips, false),
+          eyes: matchOptionValue(EYES_OPTIONS, item.eyes, ''),
+          hairColor: matchOptionValue(HAIR_COLOR_OPTIONS, item.hair, ''),
+          hairDye: 'natural',
+          hairLength: '',
+          hairType: '',
+          shirt: '',
+          mannequin: String(item.clothingSize || '').trim(),
+          shoes: String(item.shoeSize || '').trim(),
+          skinTone: '',
+          scars: '',
+          hasTattoo: 'no',
+          tattooNotes: '',
+          hasPiercing: 'no',
+          piercingNotes: '',
+          birthmarks: '',
+          bodyRestrictions: '',
+          hasFoodRestriction: 'no',
+          foodRestrictionNotes: '',
+          toplessRestriction: 'no',
+          fullNudityRestriction: 'no',
+        },
+        skills: {
+          sport: [],
+          drive_pilot: [],
+          music: [],
+          other_skills: [],
+        },
+        career: {
+          careerNotes: '',
+          motherAgency: trimmedUnit,
+          startYear: '',
+        },
+        admin: {
+          maritalStatus: '',
+          children: '',
+          rg: '',
+          cpf: '',
+          invoicesAsCompany: '',
+          municipalRegistration: '',
+          imageRightsAuthorized: 'no',
+          drtActor: '',
+          drtModel: '',
+          drtPresenter: '',
+        },
+        bankAccounts: [],
+      };
+
+      const customCode =
+        String(item.code || '').trim() ||
+        `EV-${talentId.slice(0, 4).toUpperCase()}`;
+
+      const baseFields = buildTalentDocumentFields({
+        talentId,
+        formData,
+        photoUrl: item.photoUrl || null,
+        galleryMedia: [],
+        galleryUrls: [],
+        nowIso,
+      });
+
+      const docPayload = {
+        ...baseFields,
+        code: customCode,
+        unit: trimmedUnit,
+        officeName,
+        officeSubtitle,
+        status: statusLabel,
+        source: 'csv_import',
+        overview: {
+          ...baseFields.overview,
+          info: {
+            ...baseFields.overview?.info,
+            codigo: customCode,
+            unidade: trimmedUnit,
+            status: statusLabel,
+          },
+        },
+        createdAtIso: nowIso,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      batch.set(talentRef, docPayload);
+    });
+
+    await batch.commit();
+    importedCount += chunk.length;
+    onProgress?.(importedCount, totalCount);
+  }
+
+  return { importedCount, totalCount };
 }
