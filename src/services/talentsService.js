@@ -11,7 +11,7 @@ import {
   updateDoc,
   writeBatch,
 } from 'firebase/firestore';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import { uploadImageToCloudinary } from './cloudinaryService';
 import {
   CATEGORY_OPTIONS,
@@ -153,6 +153,10 @@ export function normalizeTalentDoc(docSnap) {
 }
 
 export function subscribeToTalents(onData, onError) {
+  if (!auth.currentUser) {
+    return () => {};
+  }
+
   const talentsQuery = query(
     collection(db, 'talents'),
     orderBy('updatedAt', 'desc')
@@ -466,7 +470,7 @@ function buildTalentDocumentFields({
 }
 
 export async function getTalentById(talentId) {
-  if (!talentId) return null;
+  if (!talentId || !auth.currentUser) return null;
   const talentRef = doc(db, 'talents', String(talentId));
   const snap = await getDoc(talentRef);
   return snap.exists() ? normalizeTalentDoc(snap) : null;

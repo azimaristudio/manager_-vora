@@ -7,6 +7,7 @@ import {
   useNavigate,
 } from 'react-router-dom';
 import Login from './components/Login';
+import ProtectedRoute from './components/ProtectedRoute';
 import AppLayout from './components/AppLayout';
 import AddTalent from './components/AddTalent';
 import CompoMakeEditor from './components/CompoMakeEditor';
@@ -25,6 +26,8 @@ import MyAccount from './components/MyAccount';
 import SettingsLayout from './components/settings/SettingsLayout';
 import Dashboard from './pages/Dashboard';
 import Talentos from './pages/Talentos';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { auth } from './firebase';
 import { subscribeToTalents } from './services/talentsService';
 
 const INITIAL_CONTACTS = {
@@ -81,7 +84,7 @@ const INITIAL_PROJECTS_MAP = {
 
 function AppRoutes() {
   const navigate = useNavigate();
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const { user, authLoading } = useAuth();
   const [talents, setTalents] = useState([]);
   const [talentsLoading, setTalentsLoading] = useState(true);
   const [talentsError, setTalentsError] = useState(null);
@@ -89,6 +92,20 @@ function AppRoutes() {
   const [projectsMap, setProjectsMap] = useState(INITIAL_PROJECTS_MAP);
 
   useEffect(() => {
+    if (authLoading) {
+      return undefined;
+    }
+
+    if (!user || !auth.currentUser) {
+      setTalents([]);
+      setTalentsError(null);
+      setTalentsLoading(false);
+      return undefined;
+    }
+
+    setTalentsLoading(true);
+    setTalentsError(null);
+
     const unsubscribe = subscribeToTalents(
       (items) => {
         setTalents(items);
@@ -102,7 +119,7 @@ function AppRoutes() {
       }
     );
     return () => unsubscribe();
-  }, []);
+  }, [user?.uid, authLoading]);
 
   const handleTalentCreated = (savedTalent) => {
     if (!savedTalent?.id) return;
@@ -215,11 +232,11 @@ function AppRoutes() {
   return (
     <div className="relative min-h-screen">
       <Routes>
-        {/* Rota Inicial (/): Redireciona para /login se não autenticado; caso contrário exibe o Dashboard */}
+        {/* Rota Inicial (/): Protegida — exibe Dashboard se autenticado ou redireciona para /login */}
         <Route
           path="/"
           element={
-            isAuthenticated ? (
+            <ProtectedRoute>
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
@@ -232,9 +249,7 @@ function AppRoutes() {
                   isLoading={talentsLoading}
                 />
               </AppLayout>
-            ) : (
-              <Navigate to="/login" replace />
-            )
+            </ProtectedRoute>
           }
         />
 
@@ -242,18 +257,20 @@ function AppRoutes() {
         <Route
           path="/dashboard"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <Dashboard
-                talents={talents}
-                projectsMap={projectsMap}
-                isLoading={talentsLoading}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <Dashboard
+                  talents={talents}
+                  projectsMap={projectsMap}
+                  isLoading={talentsLoading}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -261,21 +278,23 @@ function AppRoutes() {
         <Route
           path="/talentos"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <Talentos
-                talents={talents}
-                isLoading={talentsLoading}
-                error={talentsError}
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
-                onTalentsDeleted={handleTalentsDeleted}
-                onTalentStatusUpdated={handleTalentStatusUpdated}
-              />
-            </AppLayout>
+              >
+                <Talentos
+                  talents={talents}
+                  isLoading={talentsLoading}
+                  error={talentsError}
+                  onOpenAddTalent={() => navigate('/talentos/novo')}
+                  onTalentsDeleted={handleTalentsDeleted}
+                  onTalentStatusUpdated={handleTalentStatusUpdated}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -283,17 +302,19 @@ function AppRoutes() {
         <Route
           path="/talentos/novo"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <AddTalent
-                onBackToList={() => navigate('/talentos')}
-                onTalentCreated={handleTalentCreated}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <AddTalent
+                  onBackToList={() => navigate('/talentos')}
+                  onTalentCreated={handleTalentCreated}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -301,192 +322,236 @@ function AppRoutes() {
         <Route
           path="/talentos/editar/:id"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <AddTalent
-                talents={talents}
-                onBackToList={() => navigate('/talentos')}
-                onTalentCreated={handleTalentCreated}
-                onTalentUpdated={handleTalentUpdated}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <AddTalent
+                  talents={talents}
+                  onBackToList={() => navigate('/talentos')}
+                  onTalentCreated={handleTalentCreated}
+                  onTalentUpdated={handleTalentUpdated}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/contatos): Listagem de Contatos (Imagens 14, 15 e 16) */}
+        {/* Rota (/contatos): Listagem de Contatos */}
         <Route
           path="/contatos"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/contatos/novo')}
-            >
-              <Contacts
-                contactsData={contactsData}
-                onUpdateContactBooker={handleUpdateContactBooker}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/contatos/novo')}
+              >
+                <Contacts
+                  contactsData={contactsData}
+                  onUpdateContactBooker={handleUpdateContactBooker}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/contatos/novo): Adicionar / Editar Contato (Imagens 17 e 18) */}
+        {/* Rota (/contatos/novo): Adicionar / Editar Contato */}
         <Route
           path="/contatos/novo"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/contatos/novo')}
-            >
-              <AddContact
-                onSaveContact={handleSaveContact}
-                onDeleteContact={handleDeleteContact}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/contatos/novo')}
+              >
+                <AddContact
+                  onSaveContact={handleSaveContact}
+                  onDeleteContact={handleDeleteContact}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rotas (/webmail e /webmail/:section): Módulo de Webmail (Imagens 19 a 27) */}
+        {/* Rotas (/webmail e /webmail/:section): Módulo de Webmail */}
         <Route
           path="/webmail"
-          element={<Navigate to="/webmail/inbox" replace />}
+          element={
+            <ProtectedRoute>
+              <Navigate to="/webmail/inbox" replace />
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/webmail/packages"
-          element={<Navigate to="/pacotes" replace />}
+          element={
+            <ProtectedRoute>
+              <Navigate to="/pacotes" replace />
+            </ProtectedRoute>
+          }
         />
         <Route
           path="/webmail/:section"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/webmail/new')}
-            >
-              <WebmailLayout />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/webmail/new')}
+              >
+                <WebmailLayout />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/projetos): Listagem de Projetos (Imagem 28 e Modal Imagem 29) */}
+        {/* Rota (/projetos): Listagem de Projetos */}
         <Route
           path="/projetos"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/projetos')}
-            >
-              <ProjectsList onProjectCreated={handleSaveProject} />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/projetos')}
+              >
+                <ProjectsList onProjectCreated={handleSaveProject} />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/projetos/:id): Detalhes do Projeto (Imagem 30) */}
+        {/* Rota (/projetos/:id): Detalhes do Projeto */}
         <Route
           path="/projetos/:id"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/projetos')}
-            >
-              <ProjectDetails
-                projectsMap={projectsMap}
-                onSaveProject={handleSaveProject}
-              />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/projetos')}
+              >
+                <ProjectDetails
+                  projectsMap={projectsMap}
+                  onSaveProject={handleSaveProject}
+                />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/calendario): Módulo de Calendário e Criação de Eventos (Imagens 31 a 45) */}
+        {/* Rota (/calendario): Módulo de Calendário e Criação de Eventos */}
         <Route
           path="/calendario"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/calendario')}
-            >
-              <CalendarView />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/calendario')}
+              >
+                <CalendarView />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/pacotes): Listagem de Pacotes Criados e Enviados (Imagens 46 e 48) */}
-        <Route path="/pacotes" element={<PackagesList />} />
+        {/* Rota (/pacotes): Listagem de Pacotes Criados e Enviados */}
+        <Route
+          path="/pacotes"
+          element={
+            <ProtectedRoute>
+              <PackagesList />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Rota (/pacotes/novo): Criar / Editar Pacote (Imagem 47) */}
-        <Route path="/pacotes/novo" element={<CreatePackage />} />
+        {/* Rota (/pacotes/novo): Criar / Editar Pacote */}
+        <Route
+          path="/pacotes/novo"
+          element={
+            <ProtectedRoute>
+              <CreatePackage />
+            </ProtectedRoute>
+          }
+        />
 
-        {/* Rota (/estatisticas): Módulo de Estatísticas (Imagens 49 a 53) */}
+        {/* Rota (/estatisticas): Módulo de Estatísticas */}
         <Route
           path="/estatisticas"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/estatisticas')}
-            >
-              <StatisticsLayout />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/estatisticas')}
+              >
+                <StatisticsLayout />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/contabilidade): Módulo de Contabilidade (Imagens 54 a 62) */}
+        {/* Rota (/contabilidade): Módulo de Contabilidade */}
         <Route
           path="/contabilidade"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/contabilidade')}
-            >
-              <AccountingLayout />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/contabilidade')}
+              >
+                <AccountingLayout />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/minha-conta): Minha Conta / Configurações de Perfil (Imagem 63) */}
+        {/* Rota (/minha-conta): Minha Conta / Configurações de Perfil */}
         <Route
           path="/minha-conta"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/minha-conta')}
-            >
-              <MyAccount />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/minha-conta')}
+              >
+                <MyAccount />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
-        {/* Rota (/configuracoes): Módulo de Configurações (Imagens 65 a 87) */}
+        {/* Rota (/configuracoes): Módulo de Configurações */}
         <Route
           path="/configuracoes"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/configuracoes')}
-            >
-              <SettingsLayout />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/configuracoes')}
+              >
+                <SettingsLayout />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -494,14 +559,16 @@ function AppRoutes() {
         <Route
           path="/compomake"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <CompoMakeEditor />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <CompoMakeEditor />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
@@ -509,29 +576,24 @@ function AppRoutes() {
         <Route
           path="/background-jobs"
           element={
-            <AppLayout
-              hideSidebar={true}
-              hideSubHeader={true}
-              customTalents={talents}
-              onOpenAddTalent={() => navigate('/talentos/novo')}
-            >
-              <BackgroundJobs />
-            </AppLayout>
+            <ProtectedRoute>
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <BackgroundJobs />
+              </AppLayout>
+            </ProtectedRoute>
           }
         />
 
         {/* Rota (/login): Tela de Autenticação */}
-        <Route
-          path="/login"
-          element={
-            <Login
-              onLoginSuccess={() => {
-                setIsAuthenticated(true);
-                navigate('/dashboard');
-              }}
-            />
-          }
-        />
+        <Route path="/login" element={<Login />} />
+
+        {/* Fallback para rotas desconhecidas */}
+        <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
     </div>
   );
@@ -540,7 +602,9 @@ function AppRoutes() {
 export default function App() {
   return (
     <BrowserRouter>
-      <AppRoutes />
+      <AuthProvider>
+        <AppRoutes />
+      </AuthProvider>
     </BrowserRouter>
   );
 }

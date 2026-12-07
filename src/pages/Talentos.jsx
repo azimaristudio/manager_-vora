@@ -33,6 +33,7 @@ import {
   deleteTalentsBatch,
   updateTalentStatus,
 } from '../services/talentsService';
+import { useAuth } from '../context/AuthContext';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const PAGE_SIZE = 12;
@@ -264,6 +265,7 @@ export default function Talentos({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const { user, authLoading } = useAuth();
   const [filters, setFilters] = useState(createDefaultTalentosFilters);
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('CARDS');
@@ -285,7 +287,7 @@ export default function Talentos({
   );
   const actionsRef = useRef(null);
 
-  const isLoading = Boolean(externalLoading);
+  const isLoading = Boolean(authLoading || externalLoading);
 
   useEffect(() => {
     if (location.state?.toast) {
@@ -1036,7 +1038,7 @@ export default function Talentos({
 
           {/* Conteúdo de Talentos */}
           <div className="flex-1 min-w-0 w-full space-y-5">
-            {loadError && (
+            {user && !authLoading && loadError && (
               <div className="bg-[#141417] border border-[#EF4444]/40 rounded-xl px-4 py-3 flex items-center gap-3 text-xs text-[#EF4444]">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>

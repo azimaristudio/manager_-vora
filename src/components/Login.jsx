@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
@@ -17,8 +17,10 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { auth } from '../firebaseConfig';
+import { useAuth } from '../context/AuthContext';
 
 export default function Login({ onLoginSuccess }) {
+  const { user, authLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
@@ -27,6 +29,15 @@ export default function Login({ onLoginSuccess }) {
   const [remember, setRemember] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const redirectTarget = location.state?.from?.pathname
+    ? `${location.state.from.pathname}${location.state.from.search || ''}`
+    : '/dashboard';
+
+  if (!authLoading && user) {
+    return <Navigate to={redirectTarget} replace />;
+  }
 
   const handleLogin = async (e) => {
     e.preventDefault();
@@ -41,7 +52,7 @@ export default function Login({ onLoginSuccess }) {
       );
       await signInWithEmailAndPassword(auth, email.trim(), password);
       onLoginSuccess?.();
-      navigate('/dashboard');
+      navigate(redirectTarget, { replace: true });
     } catch {
       setError('E-mail ou senha incorretos. Tente novamente.');
     } finally {
