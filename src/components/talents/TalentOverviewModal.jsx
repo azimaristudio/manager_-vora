@@ -72,6 +72,7 @@ export default function TalentOverviewModal({
   initialTab = 'Info',
   onClose,
   onOpenCompoMake,
+  onSharePolas,
   onEditTalent,
   onRequestDelete,
 }) {
@@ -392,6 +393,16 @@ export default function TalentOverviewModal({
               >
                 <Pencil className="w-3.5 h-3.5 text-[#A1A1AA]" />
                 <span>Editar</span>
+              </button>
+            )}
+            {onSharePolas && (
+              <button
+                type="button"
+                onClick={() => onSharePolas(talent)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                <span>Pedir Polas / Medidas</span>
               </button>
             )}
             {onOpenCompoMake && (

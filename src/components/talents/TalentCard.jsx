@@ -9,6 +9,7 @@ import {
   Pencil,
   UserX,
   Trash2,
+  Camera,
 } from 'lucide-react';
 
 export const STATUS_BADGE_MAP = {
@@ -46,9 +47,11 @@ export function getTalentInitials(talent) {
 export default function TalentCard({
   talent,
   isSelected = false,
+  pendingUpdatesCount = 0,
   onToggleSelect,
   onOpenOverview,
   onOpenCompoMake,
+  onSharePolas,
   onEditTalent,
   onMarkInactive,
   onRequestDelete,
@@ -154,6 +157,20 @@ export default function TalentCard({
                 <Pencil className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
                 <span>Editar talento</span>
               </button>
+              {onSharePolas && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setMenuOpen(false);
+                    onSharePolas(talent);
+                  }}
+                  className="w-full px-3 py-1.5 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
+                >
+                  <Camera className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                  <span>Pedir Polas / Medidas</span>
+                </button>
+              )}
               {(talent.status || 'Ativo') !== 'Inativo' && (
                 <button
                   type="button"
@@ -229,6 +246,12 @@ export default function TalentCard({
             {isFichaOnlinePending && (
               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
                 Ficha Online
+              </span>
+            )}
+
+            {pendingUpdatesCount > 0 && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-medium">
+                Polas pendentes
               </span>
             )}
 

@@ -27,6 +27,7 @@ import SettingsLayout from './components/settings/SettingsLayout';
 import Dashboard from './pages/Dashboard';
 import Talentos from './pages/Talentos';
 import FichaOnline from './pages/FichaOnline';
+import AtualizarPolas from './pages/AtualizarPolas';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { auth } from './firebase';
 import { subscribeToTalents } from './services/talentsService';
@@ -595,6 +596,10 @@ function AppRoutes() {
 
         {/* Rota Pública (/ficha-online): Auto-cadastro de talentos sem autenticação */}
         <Route path="/ficha-online" element={<FichaOnline />} />
+
+        {/* Rotas Públicas (/atualizar-polas): Atualização semanal de Medidas & Polas */}
+        <Route path="/atualizar-polas" element={<AtualizarPolas />} />
+        <Route path="/atualizar-polas/:talentId" element={<AtualizarPolas />} />
 
         {/* Fallback para rotas desconhecidas */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

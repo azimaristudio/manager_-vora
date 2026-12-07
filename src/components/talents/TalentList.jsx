@@ -8,6 +8,7 @@ import {
   Pencil,
   UserX,
   Trash2,
+  Camera,
 } from 'lucide-react';
 import {
   STATUS_BADGE_MAP,
@@ -20,10 +21,12 @@ export default function TalentList({
   talents = [],
   selectedIds = [],
   allSelected = false,
+  pendingUpdatesByTalentId = {},
   onToggleSelectAll,
   onToggleSelect,
   onOpenOverview,
   onOpenCompoMake,
+  onSharePolas,
   onEditTalent,
   onMarkInactive,
   onRequestDelete,
@@ -169,6 +172,11 @@ export default function TalentList({
                               Ficha Online
                             </span>
                           )}
+                        {pendingUpdatesByTalentId[talent.id] > 0 && (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-medium">
+                            Polas pendentes
+                          </span>
+                        )}
                       </div>
                     </td>
 
@@ -267,6 +275,20 @@ export default function TalentList({
                                 <Pencil className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
                                 <span>Editar talento</span>
                               </button>
+                              {onSharePolas && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setOpenMenuId(null);
+                                    onSharePolas(talent);
+                                  }}
+                                  className="w-full px-3 py-1.5 text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
+                                >
+                                  <Camera className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                                  <span>Pedir Polas / Medidas</span>
+                                </button>
+                              )}
                               {(talent.status || 'Ativo') !== 'Inativo' && (
                                 <button
                                   type="button"

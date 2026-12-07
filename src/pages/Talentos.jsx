@@ -22,12 +22,15 @@ import {
   AlertCircle,
   Link2,
   Upload,
+  Camera,
 } from 'lucide-react';
 import FilterSidebar, { cloneFilters } from '../components/FilterSidebar';
 import TalentCard, { formatTitleCase } from '../components/talents/TalentCard';
 import TalentList from '../components/talents/TalentList';
 import TalentOverviewModal from '../components/talents/TalentOverviewModal';
 import ConfirmDeleteModal from '../components/talents/ConfirmDeleteModal';
+import SharePolasModal from '../components/talents/SharePolasModal';
+import PendingUpdatesModal from '../components/talents/PendingUpdatesModal';
 import { OnlineInfosheetModal } from '../components/talent-form/OnlineInfosheetModal';
 import ImportTalentsModal from '../components/ImportTalentsModal';
 import { TalentCardSkeleton } from '../components/ui/Skeleton';
@@ -37,6 +40,7 @@ import {
   deleteTalentsBatch,
   updateTalentStatus,
 } from '../services/talentsService';
+import { subscribeToPendingTalentUpdates } from '../services/talentUpdatesService';
 import { useAuth } from '../context/AuthContext';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -287,6 +291,9 @@ export default function Talentos({
   const [deleteError, setDeleteError] = useState('');
   const [isShareFichaOpen, setIsShareFichaOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [pendingUpdates, setPendingUpdates] = useState([]);
+  const [isPendingUpdatesOpen, setIsPendingUpdatesOpen] = useState(false);
+  const [polasShareTalent, setPolasShareTalent] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [toastMessage, setToastMessage] = useState(
     () => location.state?.toast || null
@@ -333,6 +340,27 @@ export default function Talentos({
       return latest === prev.talent ? prev : { ...prev, talent: latest };
     });
   }, [talents]);
+
+  useEffect(() => {
+    if (authLoading) return undefined;
+    const unsubscribe = subscribeToPendingTalentUpdates(
+      (items) => setPendingUpdates(items),
+      (err) => {
+        console.error('Erro ao buscar atualizações de polas/medidas:', err);
+      }
+    );
+    return () => unsubscribe();
+  }, [authLoading]);
+
+  const pendingUpdatesByTalentId = useMemo(() => {
+    const map = {};
+    pendingUpdates.forEach((item) => {
+      if (item.talentId) {
+        map[item.talentId] = (map[item.talentId] || 0) + 1;
+      }
+    });
+    return map;
+  }, [pendingUpdates]);
 
   const kpiStats = useMemo(() => {
     const now = new Date();
@@ -689,9 +717,26 @@ export default function Talentos({
           <div className="flex items-center gap-3.5">
             <div className="w-1 self-stretch min-h-[48px] bg-[#FAFAFA] rounded-full shrink-0" />
             <div>
-              <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
-                Talentos
-              </h1>
+              <div className="flex flex-wrap items-center gap-3">
+                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
+                  Talentos
+                </h1>
+                {pendingUpdates.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsPendingUpdatesOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/15 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>
+                      {pendingUpdates.length}{' '}
+                      {pendingUpdates.length === 1
+                        ? 'atualização de Polas/Medidas'
+                        : 'atualizações de Polas/Medidas'}
+                    </span>
+                  </button>
+                )}
+              </div>
               <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
                 Gestão de talentos da agência
               </p>
@@ -1138,6 +1183,7 @@ export default function Talentos({
                     key={talent.id}
                     talent={talent}
                     isSelected={selectedIds.includes(talent.id)}
+                    pendingUpdatesCount={pendingUpdatesByTalentId[talent.id] || 0}
                     onToggleSelect={toggleSelectTalent}
                     onOpenOverview={(t, tab = 'Info') =>
                       setOverviewState({ talent: t, tab })
@@ -1145,6 +1191,7 @@ export default function Talentos({
                     onOpenCompoMake={(t) =>
                       navigate('/compomake', { state: { talent: t || talent } })
                     }
+                    onSharePolas={(t) => setPolasShareTalent(t || talent)}
                     onEditTalent={handleEditTalent}
                     onMarkInactive={handleMarkInactive}
                     onRequestDelete={requestDeleteSingle}
@@ -1156,6 +1203,7 @@ export default function Talentos({
                 talents={paginatedTalents}
                 selectedIds={selectedIds}
                 allSelected={allFilteredSelected}
+                pendingUpdatesByTalentId={pendingUpdatesByTalentId}
                 onToggleSelectAll={toggleSelectAll}
                 onToggleSelect={toggleSelectTalent}
                 onOpenOverview={(t, tab = 'Info') =>
@@ -1164,6 +1212,7 @@ export default function Talentos({
                 onOpenCompoMake={(t) =>
                   navigate('/compomake', { state: t ? { talent: t } : undefined })
                 }
+                onSharePolas={(t) => setPolasShareTalent(t)}
                 onEditTalent={handleEditTalent}
                 onMarkInactive={handleMarkInactive}
                 onRequestDelete={requestDeleteSingle}
@@ -1241,8 +1290,39 @@ export default function Talentos({
             state: { talent: t || overviewState.talent },
           })
         }
+        onSharePolas={(t) => setPolasShareTalent(t || overviewState.talent)}
         onEditTalent={handleEditTalent}
         onRequestDelete={requestDeleteSingle}
+      />
+
+      {/* Modal Compartilhar Link de Polas / Medidas */}
+      <SharePolasModal
+        talent={polasShareTalent}
+        onClose={() => setPolasShareTalent(null)}
+      />
+
+      {/* Modal Revisar & Aplicar Atualizações Pendentes */}
+      <PendingUpdatesModal
+        isOpen={isPendingUpdatesOpen}
+        onClose={() => setIsPendingUpdatesOpen(false)}
+        updates={pendingUpdates}
+        talents={talents}
+        onApplied={({ targetTalent }) => {
+          setToastMessage({
+            type: 'success',
+            title: 'Atualização aplicada!',
+            subtitle: `As novas medidas e polas foram mescladas em ${formatTitleCase(
+              targetTalent.stageName || targetTalent.fullName
+            )}.`,
+          });
+        }}
+        onRejected={() => {
+          setToastMessage({
+            type: 'success',
+            title: 'Atualização descartada',
+            subtitle: 'A submissão pendente foi marcada como rejeitada.',
+          });
+        }}
       />
 
       {/* Modal de Confirmação de Exclusão */}

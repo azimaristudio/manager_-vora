@@ -7,12 +7,17 @@ import {
   ExternalLink,
   Link2,
 } from 'lucide-react';
+import {
+  buildPolasShareUrl,
+  buildPolasWhatsappUrl,
+} from '../../services/talentUpdatesService';
 
 export function OnlineInfosheetModal({
   isOpen,
   onClose,
   unit = 'ÉVORA MODELS',
 }) {
+  const [linkMode, setLinkMode] = useState('ficha'); // 'ficha' | 'polas'
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
@@ -20,6 +25,10 @@ export function OnlineInfosheetModal({
       setCopied(false);
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    setCopied(false);
+  }, [linkMode]);
 
   if (!isOpen) return null;
 
@@ -29,15 +38,21 @@ export function OnlineInfosheetModal({
       ? `?unidade=${encodeURIComponent(trimmedUnit)}`
       : '';
 
-  const shareUrl =
+  const fichaShareUrl =
     typeof window !== 'undefined'
       ? `${window.location.origin}/ficha-online${querySuffix}`
       : `/ficha-online${querySuffix}`;
 
-  const whatsappText = encodeURIComponent(
-    `Olá! Para completar ou atualizar seu cadastro na agência, acesse nossa Ficha Online pelo link abaixo:\n\n${shareUrl}`
-  );
-  const whatsappUrl = `https://wa.me/?text=${whatsappText}`;
+  const polasShareUrl = buildPolasShareUrl({ talent: null, unit });
+
+  const shareUrl = linkMode === 'polas' ? polasShareUrl : fichaShareUrl;
+
+  const whatsappUrl =
+    linkMode === 'polas'
+      ? buildPolasWhatsappUrl({ talent: null, unit })
+      : `https://wa.me/?text=${encodeURIComponent(
+          `Olá! Para completar ou atualizar seu cadastro na agência, acesse nossa Ficha Online pelo link abaixo:\n\n${fichaShareUrl}`
+        )}`;
 
   const handleCopyLink = async () => {
     try {
@@ -79,11 +94,11 @@ export function OnlineInfosheetModal({
                 id="share-ficha-title"
                 className="font-serif text-xl font-medium text-[#F4F4F5] tracking-tight"
               >
-                Enviar Ficha Online
+                Links Públicos para Talentos
               </h2>
               <p className="text-xs text-[#A1A1AA] mt-0.5 leading-relaxed">
-                Compartilhe este link para que o talento preencha dados, medidas
-                e fotos diretamente no sistema.
+                Compartilhe o formulário de novo cadastro ou o link geral de
+                atualização semanal de medidas e polas.
               </p>
             </div>
           </div>
@@ -98,10 +113,38 @@ export function OnlineInfosheetModal({
           </button>
         </div>
 
+        {/* Tabs Ficha Online / Polas & Medidas */}
+        <div className="bg-[#09090B] p-1 rounded-xl border border-[#27272A] grid grid-cols-2 gap-1">
+          <button
+            type="button"
+            onClick={() => setLinkMode('ficha')}
+            className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              linkMode === 'ficha'
+                ? 'bg-[#27272A] text-white'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+            }`}
+          >
+            Ficha de Cadastro
+          </button>
+          <button
+            type="button"
+            onClick={() => setLinkMode('polas')}
+            className={`px-3 py-2 rounded-lg text-xs font-medium transition-colors cursor-pointer ${
+              linkMode === 'polas'
+                ? 'bg-[#27272A] text-white'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+            }`}
+          >
+            Atualização Polas &amp; Medidas
+          </button>
+        </div>
+
         {/* URL Box */}
         <div className="space-y-2">
           <label className="block text-[11px] font-medium uppercase tracking-wider text-[#A1A1AA]">
-            Link público da ficha
+            {linkMode === 'polas'
+              ? 'Link geral para atualização semanal'
+              : 'Link público da ficha de cadastro'}
           </label>
           <div className="bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2">
             <span className="text-xs font-mono text-[#F4F4F5] truncate select-all">
@@ -109,9 +152,19 @@ export function OnlineInfosheetModal({
             </span>
           </div>
           <p className="text-[11px] text-zinc-500">
-            Perfis enviados entram automaticamente com status{' '}
-            <span className="text-amber-400 font-medium">Stand by</span> para
-            aprovação da equipe.
+            {linkMode === 'polas' ? (
+              <>
+                Submissões entram em revisão como{' '}
+                <span className="text-amber-400 font-medium">Pendentes</span>{' '}
+                para aplicação em 1 clique no elenco.
+              </>
+            ) : (
+              <>
+                Perfis enviados entram automaticamente com status{' '}
+                <span className="text-amber-400 font-medium">Stand by</span>{' '}
+                para aprovação da equipe.
+              </>
+            )}
           </p>
         </div>
 
