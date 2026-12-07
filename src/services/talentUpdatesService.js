@@ -34,14 +34,14 @@ export const POLA_SLOT_DEFS = [
     subtitle: 'Corpo inteiro de costas',
   },
   {
-    key: 'ladoDireito',
-    label: 'Lado Direito',
-    subtitle: 'Perfil lateral direito',
-  },
-  {
     key: 'ladoEsquerdo',
     label: 'Lado Esquerdo',
     subtitle: 'Perfil lateral esquerdo',
+  },
+  {
+    key: 'ladoDireito',
+    label: 'Lado Direito',
+    subtitle: 'Perfil lateral direito',
   },
 ];
 
