@@ -38,6 +38,7 @@ import { updateTalent } from '../services/talentsService';
 import {
   AGENCY_CONTACT,
   EDITOR_FRAME_WIDTH,
+  buildBackMeasurementColumns,
   renderCompositeToCanvas,
   canvasToFile,
   downloadCompositeSpreadPng,
@@ -115,15 +116,15 @@ function extractTalentSpecs(talent) {
     return {
       selected: [
         { id: 'altura', label: 'Altura', value: '178 cm' },
-        { id: 'olhos', label: 'Olhos', value: 'Castanhos' },
-        { id: 'cabelo', label: 'Cabelo', value: 'Castanho' },
-        { id: 'manequim', label: 'Manequim', value: '36 BR' },
-        { id: 'sapato', label: 'Sapato', value: '37 BR' },
-      ],
-      available: [
         { id: 'busto', label: 'Busto', value: '84 cm' },
         { id: 'cintura', label: 'Cintura', value: '60 cm' },
         { id: 'quadril', label: 'Quadril', value: '89 cm' },
+        { id: 'sapato', label: 'Sapato', value: '37 BR' },
+        { id: 'manequim', label: 'Manequim', value: '36 BR' },
+      ],
+      available: [
+        { id: 'olhos', label: 'Olhos', value: 'Castanhos' },
+        { id: 'cabelo', label: 'Cabelo', value: 'Castanho' },
       ],
     };
   }
@@ -143,15 +144,31 @@ function extractTalentSpecs(talent) {
       defaultSelected: true,
     },
     {
-      id: 'olhos',
-      label: 'Olhos',
-      value: cleanVal(info.olhos) || cleanVal(attrs.eyesLabel),
+      id: 'busto',
+      label: 'Busto',
+      value:
+        cleanVal(info.busto) || (meas.bust ? `${meas.bust} cm` : ''),
       defaultSelected: true,
     },
     {
-      id: 'cabelo',
-      label: 'Cabelo',
-      value: cleanVal(info.cabelo) || cleanVal(attrs.hairLabel),
+      id: 'cintura',
+      label: 'Cintura',
+      value:
+        cleanVal(info.cintura) || (meas.waist ? `${meas.waist} cm` : ''),
+      defaultSelected: true,
+    },
+    {
+      id: 'quadril',
+      label: 'Quadril',
+      value:
+        cleanVal(info.quadril) || (meas.hips ? `${meas.hips} cm` : ''),
+      defaultSelected: true,
+    },
+    {
+      id: 'sapato',
+      label: 'Sapato',
+      value:
+        cleanVal(info.sapato) || cleanVal(meas.shoes) || cleanVal(attrs.sapato),
       defaultSelected: true,
     },
     {
@@ -164,31 +181,15 @@ function extractTalentSpecs(talent) {
       defaultSelected: true,
     },
     {
-      id: 'sapato',
-      label: 'Sapato',
-      value:
-        cleanVal(info.sapato) || cleanVal(meas.shoes) || cleanVal(attrs.sapato),
-      defaultSelected: true,
-    },
-    {
-      id: 'busto',
-      label: 'Busto',
-      value:
-        cleanVal(info.busto) || (meas.bust ? `${meas.bust} cm` : ''),
+      id: 'olhos',
+      label: 'Olhos',
+      value: cleanVal(info.olhos) || cleanVal(attrs.eyesLabel),
       defaultSelected: false,
     },
     {
-      id: 'cintura',
-      label: 'Cintura',
-      value:
-        cleanVal(info.cintura) || (meas.waist ? `${meas.waist} cm` : ''),
-      defaultSelected: false,
-    },
-    {
-      id: 'quadril',
-      label: 'Quadril',
-      value:
-        cleanVal(info.quadril) || (meas.hips ? `${meas.hips} cm` : ''),
+      id: 'cabelo',
+      label: 'Cabelo',
+      value: cleanVal(info.cabelo) || cleanVal(attrs.hairLabel),
       defaultSelected: false,
     },
     {
@@ -1087,6 +1088,10 @@ export default function CompoMakeEditor({ talents = [] }) {
 
   const filledCount = slots.filter((s) => Boolean(s.imageUrl)).length;
   const zoomPercent = Math.round((activeSlot?.zoom || 1) * 100);
+  const backColumns = useMemo(
+    () => buildBackMeasurementColumns(selectedAttrs),
+    [selectedAttrs]
+  );
 
   return (
     <div className="w-full pb-16">
@@ -1613,11 +1618,8 @@ export default function CompoMakeEditor({ talents = [] }) {
                 {/* Frente / Capa (Slot 0) */}
                 <div className="col-span-5 flex flex-col justify-between">
                   <div className="text-center mb-2">
-                    <span className="block font-serif text-xs tracking-[0.22em] text-[#F4F4F5] uppercase leading-none">
-                      {activeTalent?.officeName || 'ÉVORA'}
-                    </span>
-                    <span className="block text-[7px] tracking-[0.3em] text-[#A1A1AA] uppercase mt-1">
-                      {activeTalent?.officeSubtitle || 'MODELS'}
+                    <span className="block font-serif text-[10px] tracking-[0.2em] text-[#F4F4F5] uppercase leading-tight">
+                      {talentAgencyLabel}
                     </span>
                   </div>
 
@@ -1665,14 +1667,21 @@ export default function CompoMakeEditor({ talents = [] }) {
                     </span>
                   </div>
 
-                  <div className="mt-2 text-center">
-                    <p className="text-[11px] font-semibold text-[#F4F4F5] truncate">
+                  <div className="mt-2 text-center space-y-1">
+                    <p className="font-serif text-xs font-medium text-[#F4F4F5] truncate">
                       {talentDisplayName}
                     </p>
+                    {showAgencyContact && (
+                      <div className="pt-1 border-t border-[#27272A]/80 text-[8.5px] leading-relaxed text-[#A1A1AA] space-y-0.5">
+                        <p className="truncate">{AGENCY_CONTACT.phone}</p>
+                        <p className="truncate">{AGENCY_CONTACT.email}</p>
+                        <p className="truncate">{AGENCY_CONTACT.instagram}</p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Verso (Grid 2x2: Slots 1..4) */}
+                {/* Verso (Grid 2x2: Slots 1..4 + Medidas em 2 colunas) */}
                 <div className="col-span-7 flex flex-col justify-between gap-2.5">
                   <div className="grid grid-cols-2 grid-rows-2 gap-2 flex-1">
                     {[1, 2, 3, 4].map((slotIdx) => {
@@ -1729,20 +1738,34 @@ export default function CompoMakeEditor({ talents = [] }) {
                     })}
                   </div>
 
-                  {/* Rodapé de medidas + contatos oficiais dentro do esquema */}
-                  <div className="border border-dashed border-[#27272A] rounded-lg py-1.5 px-2 text-center space-y-1">
-                    <p className="text-[10px] text-[#A1A1AA] truncate">
-                      {selectedAttrs.length > 0
-                        ? selectedAttrs
-                            .slice(0, 4)
-                            .map((a) => `${a.label}: ${a.value}`)
-                            .join(' • ')
-                        : 'Selecione medidas abaixo'}
-                    </p>
-                    {showAgencyContact && (
-                      <p className="pt-1 border-t border-[#27272A]/80 text-[8.5px] tracking-wide text-zinc-400 truncate">
-                        {AGENCY_CONTACT.instagram} • {AGENCY_CONTACT.phone} •{' '}
-                        {AGENCY_CONTACT.email}
+                  {/* Rodapé em 2 colunas de medidas (sem repetir contatos no verso) */}
+                  <div className="border border-dashed border-[#27272A] rounded-lg py-2 px-2.5">
+                    {selectedAttrs.length > 0 ? (
+                      <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-left text-[9.5px] leading-snug">
+                        <div className="space-y-0.5 min-w-0">
+                          {backColumns.left.map((a) => (
+                            <p key={a.id} className="truncate text-[#A1A1AA]">
+                              {a.label}:{' '}
+                              <span className="font-semibold text-[#F4F4F5]">
+                                {a.value}
+                              </span>
+                            </p>
+                          ))}
+                        </div>
+                        <div className="space-y-0.5 min-w-0">
+                          {backColumns.right.map((a) => (
+                            <p key={a.id} className="truncate text-[#A1A1AA]">
+                              {a.label}:{' '}
+                              <span className="font-semibold text-[#F4F4F5]">
+                                {a.value}
+                              </span>
+                            </p>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <p className="text-center text-[10px] text-[#A1A1AA]">
+                        Selecione medidas abaixo
                       </p>
                     )}
                   </div>
@@ -1914,101 +1937,96 @@ export default function CompoMakeEditor({ talents = [] }) {
               </button>
             </div>
 
-            {/* Folha Editorial do Composite */}
-            <div className="bg-[#09090B] border border-[#27272A] rounded-2xl p-6 sm:p-8">
-              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
-                {/* Frente (Capa) */}
-                <div className="md:col-span-5 flex flex-col justify-between items-center">
-                  <div className="w-full flex items-center justify-between mb-3">
-                    <div>
-                      <span className="block font-serif text-sm tracking-[0.26em] text-[#F4F4F5] uppercase leading-none">
-                        {activeTalent?.officeName || 'ÉVORA'}
-                      </span>
-                      <span className="block text-[8px] tracking-[0.35em] text-[#A1A1AA] uppercase mt-1">
-                        {activeTalent?.officeSubtitle || 'MODELS'}
-                      </span>
-                    </div>
-                    <span className="text-[10px] uppercase tracking-widest text-zinc-500">
-                      Frente
-                    </span>
-                  </div>
-
-                  <div className="w-full aspect-[3/4] rounded-xl border border-[#27272A] bg-[#141417] overflow-hidden flex items-center justify-center">
-                    {slots[0]?.imageUrl ? (
-                      <CompositeSlotImage slot={slots[0]} />
-                    ) : (
-                      <div className="text-center p-4">
-                        <p className="font-serif text-xl tracking-[0.25em] text-white uppercase">
-                          {activeTalent?.officeName || 'ÉVORA'}
-                        </p>
-                        <p className="text-[9px] tracking-[0.35em] text-[#A1A1AA] uppercase mt-1">
-                          Capa vazia
-                        </p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="w-full mt-4 text-center">
-                    <p className="font-serif text-xl font-medium text-[#F4F4F5] tracking-wide">
-                      {talentDisplayName}
-                    </p>
-                    <p className="text-[11px] text-[#A1A1AA] uppercase tracking-[0.18em] mt-0.5">
-                      {activeTalent?.category || 'Modelo'}
-                    </p>
-                  </div>
+            {/* Pré-visualização Fiel em Papel Branco (#FFFFFF) — Frente e Verso */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Página 1 — Frente (Capa) */}
+              <div className="bg-white text-[#111111] border border-zinc-200 rounded-xl p-6 sm:p-8 flex flex-col justify-between shadow-lg">
+                <div className="text-center pb-4">
+                  <span className="font-serif text-base tracking-[0.26em] font-semibold text-[#111111] uppercase">
+                    {talentAgencyLabel}
+                  </span>
                 </div>
 
-                {/* Verso (2x2 + Medidas + Contato) */}
-                <div className="md:col-span-7 flex flex-col justify-between gap-5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-widest text-zinc-500">
-                      Verso do Composite
-                    </span>
-                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#A1A1AA]">
-                      {talentAgencyLabel}
-                    </span>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-3.5 flex-1">
-                    {[1, 2, 3, 4].map((slotIdx) => {
-                      const slot = slots[slotIdx];
-                      return (
-                        <div
-                          key={slot.id}
-                          className="aspect-[3/4] rounded-xl bg-[#141417] border border-[#27272A] overflow-hidden flex items-center justify-center"
-                        >
-                          {slot?.imageUrl ? (
-                            <CompositeSlotImage slot={slot} />
-                          ) : (
-                            <span className="text-[11px] text-[#A1A1AA]">
-                              {slot.label}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <div className="pt-4 border-t border-[#27272A] space-y-2.5">
-                    <div className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-xs text-[#A1A1AA]">
-                      {selectedAttrs.map((a) => (
-                        <span key={a.id}>
-                          {a.label}:{' '}
-                          <strong className="font-semibold text-[#F4F4F5]">
-                            {a.value}
-                          </strong>
-                        </span>
-                      ))}
+                <div className="w-full max-w-[300px] mx-auto aspect-[3/4] rounded-lg border border-zinc-200 bg-zinc-100 overflow-hidden flex items-center justify-center">
+                  {slots[0]?.imageUrl ? (
+                    <CompositeSlotImage slot={slots[0]} />
+                  ) : (
+                    <div className="text-center p-4">
+                      <p className="font-serif text-xl tracking-[0.25em] text-[#111111] uppercase">
+                        {activeTalent?.officeName || 'ÉVORA'}
+                      </p>
+                      <p className="text-[10px] tracking-[0.28em] text-zinc-500 uppercase mt-1">
+                        Capa vazia
+                      </p>
                     </div>
-                    {showAgencyContact && (
-                      <div className="pt-2.5 border-t border-[#27272A]/80 text-center">
-                        <p className="text-[10px] tracking-[0.14em] text-[#A1A1AA]">
-                          {AGENCY_CONTACT.instagram} • {AGENCY_CONTACT.phone} •{' '}
-                          {AGENCY_CONTACT.email}
-                        </p>
+                  )}
+                </div>
+
+                <div className="pt-5 text-center space-y-2.5">
+                  <p className="font-serif text-2xl font-medium text-[#111111] tracking-wide">
+                    {talentDisplayName}
+                  </p>
+                  {showAgencyContact && (
+                    <div className="pt-2.5 border-t border-zinc-200 w-44 mx-auto space-y-1 text-[11px] text-[#52525B] leading-relaxed">
+                      <p>{AGENCY_CONTACT.phone}</p>
+                      <p>{AGENCY_CONTACT.email}</p>
+                      <p>{AGENCY_CONTACT.instagram}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Página 2 — Verso (4 Fotos + Medidas em 2 Colunas) */}
+              <div className="bg-white text-[#111111] border border-zinc-200 rounded-xl p-6 sm:p-8 flex flex-col justify-between shadow-lg">
+                <div className="grid grid-cols-2 gap-3.5 flex-1">
+                  {[1, 2, 3, 4].map((slotIdx) => {
+                    const slot = slots[slotIdx];
+                    return (
+                      <div
+                        key={slot.id}
+                        className="aspect-[3/4] rounded-lg bg-zinc-100 border border-zinc-200 overflow-hidden flex items-center justify-center"
+                      >
+                        {slot?.imageUrl ? (
+                          <CompositeSlotImage slot={slot} />
+                        ) : (
+                          <span className="text-[11px] text-zinc-500">
+                            {slot.label}
+                          </span>
+                        )}
                       </div>
-                    )}
-                  </div>
+                    );
+                  })}
+                </div>
+
+                <div className="mt-5 pt-4 border-t border-zinc-200">
+                  {selectedAttrs.length > 0 ? (
+                    <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-left text-xs leading-relaxed">
+                      <div className="space-y-1.5 min-w-0">
+                        {backColumns.left.map((a) => (
+                          <p key={a.id} className="text-[#52525B] truncate">
+                            {a.label}:{' '}
+                            <strong className="font-semibold text-[#111111]">
+                              {a.value}
+                            </strong>
+                          </p>
+                        ))}
+                      </div>
+                      <div className="space-y-1.5 min-w-0">
+                        {backColumns.right.map((a) => (
+                          <p key={a.id} className="text-[#52525B] truncate">
+                            {a.label}:{' '}
+                            <strong className="font-semibold text-[#111111]">
+                              {a.value}
+                            </strong>
+                          </p>
+                        ))}
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="text-center text-xs text-zinc-500">
+                      Nenhuma medida selecionada
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

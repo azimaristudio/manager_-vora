@@ -98,3 +98,15 @@ select:-webkit-autofill {
 .animate-content-fade {
   animation: content-fade-in 300ms ease-out both;
 }
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    background-color: #ffffff !important;
+    color: #111111 !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

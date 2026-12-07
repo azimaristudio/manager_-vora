@@ -7,8 +7,57 @@ export const AGENCY_CONTACT = {
   instagram: '@evora_models',
   phone: '(81) 98679-3183',
   email: 'contato@evoramodels.com',
-  formattedLine: '@evora_models  •  (81) 98679-3183  •  contato@evoramodels.com',
+  formattedLine: '(81) 98679-3183  •  contato@evoramodels.com  •  @evora_models',
 };
+
+const LEFT_PRIMARY_IDS = ['altura', 'busto', 'cintura'];
+const RIGHT_PRIMARY_IDS = ['quadril', 'sapato', 'manequim'];
+
+export function buildBackMeasurementColumns(selectedSpecs = []) {
+  const valid = (selectedSpecs || []).filter(
+    (item) => item && item.label && item.value
+  );
+
+  const byId = new Map();
+  valid.forEach((item) => {
+    const key = String(item.id || '').toLowerCase();
+    if (key) byId.set(key, item);
+  });
+
+  const usedIds = new Set();
+  const left = [];
+  const right = [];
+
+  LEFT_PRIMARY_IDS.forEach((id) => {
+    const match = byId.get(id);
+    if (match) {
+      left.push(match);
+      usedIds.add(id);
+    }
+  });
+
+  RIGHT_PRIMARY_IDS.forEach((id) => {
+    const match = byId.get(id);
+    if (match) {
+      right.push(match);
+      usedIds.add(id);
+    }
+  });
+
+  const extras = valid.filter(
+    (item) => !usedIds.has(String(item.id || '').toLowerCase())
+  );
+
+  extras.forEach((item) => {
+    if (left.length <= right.length) {
+      left.push(item);
+    } else {
+      right.push(item);
+    }
+  });
+
+  return { left, right };
+}
 
 export function sanitizeFileName(name = 'Talento') {
   return (
@@ -45,7 +94,6 @@ export async function loadImageForCanvas(url) {
     if (url.startsWith('blob:') || url.startsWith('data:')) {
       return null;
     }
-    // Re-tenta com query cache-buster caso o navegador tenha cache sem header CORS
     try {
       const separator = url.includes('?') ? '&' : '?';
       return await loadSingleImage(`${url}${separator}cors=1`, true);
@@ -71,11 +119,11 @@ function drawRoundedRectPath(ctx, x, y, width, height, radius) {
 }
 
 function drawSlotOnCanvas(ctx, slot, rect, loadedImg, brandTitle = 'ÉVORA') {
-  const { x, y, w, h, radius = 16 } = rect;
+  const { x, y, w, h, radius = 14 } = rect;
 
   ctx.save();
   drawRoundedRectPath(ctx, x, y, w, h, radius);
-  ctx.fillStyle = '#141417';
+  ctx.fillStyle = '#F4F4F5';
   ctx.fill();
   ctx.clip();
 
@@ -107,19 +155,19 @@ function drawSlotOnCanvas(ctx, slot, rect, loadedImg, brandTitle = 'ÉVORA') {
     ctx.drawImage(loadedImg, -drawW / 2, -drawH / 2, drawW, drawH);
     ctx.restore();
   } else {
-    ctx.fillStyle = '#141417';
+    ctx.fillStyle = '#F4F4F5';
     ctx.fillRect(x, y, w, h);
 
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#FAFAFA';
-    ctx.font = `600 ${Math.round(w * 0.065)}px Georgia, "Times New Roman", serif`;
+    ctx.fillStyle = '#111111';
+    ctx.font = `600 ${Math.round(w * 0.06)}px "Cormorant Garamond", Georgia, "Times New Roman", serif`;
     ctx.fillText(brandTitle.toUpperCase(), x + w / 2, y + h / 2 - 12);
 
     ctx.fillStyle = '#71717A';
     ctx.font = `500 ${Math.round(
       w * 0.032
-    )}px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    )}px "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     ctx.fillText(
       (slot?.label || 'Sem foto').toUpperCase(),
       x + w / 2,
@@ -129,11 +177,11 @@ function drawSlotOnCanvas(ctx, slot, rect, loadedImg, brandTitle = 'ÉVORA') {
 
   ctx.restore();
 
-  // Moldura sutil do slot
+  // Moldura clara sutil do slot
   ctx.save();
   drawRoundedRectPath(ctx, x, y, w, h, radius);
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#E4E4E7';
+  ctx.lineWidth = 1.5;
   ctx.stroke();
   ctx.restore();
 }
@@ -155,46 +203,14 @@ function drawSpacedText(ctx, text, centerX, y, letterSpacingPx) {
   });
 }
 
-function wrapMeasurementLines(ctx, items, maxWidth) {
-  const parts = (items || [])
-    .filter((item) => item && item.label && item.value)
-    .map((item) => `${item.label}: ${item.value}`);
-
-  if (parts.length === 0) return [];
-
-  const lines = [];
-  let currentLine = '';
-
-  parts.forEach((part) => {
-    const candidate = currentLine ? `${currentLine}   •   ${part}` : part;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      currentLine = candidate;
-    } else {
-      if (currentLine) lines.push(currentLine);
-      currentLine = part;
-    }
-  });
-
-  if (currentLine) lines.push(currentLine);
-  return lines;
-}
-
-function drawAgencyContactFooter(ctx, width, baselineY, padX) {
-  ctx.save();
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(padX, baselineY - 38);
-  ctx.lineTo(width - padX, baselineY - 38);
-  ctx.stroke();
-
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#A1A1AA';
-  ctx.font =
-    '500 22px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(AGENCY_CONTACT.formattedLine, width / 2, baselineY - 4);
-  ctx.restore();
+function fitTextToMaxWidth(ctx, text, maxWidth) {
+  const raw = String(text || '');
+  if (ctx.measureText(raw).width <= maxWidth) return raw;
+  let trimmed = raw;
+  while (trimmed.length > 1 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
+    trimmed = trimmed.slice(0, -1);
+  }
+  return `${trimmed.trimEnd()}…`;
 }
 
 function drawFrontPage(
@@ -206,7 +222,6 @@ function drawFrontPage(
     slot,
     loadedImg,
     talentName = 'Talento',
-    category = 'Modelo',
     officeName = 'ÉVORA',
     officeSubtitle = 'MODELS',
     showAgencyContact = true,
@@ -215,60 +230,75 @@ function drawFrontPage(
   ctx.save();
   ctx.translate(offsetX, 0);
 
-  // Fundo editorial
-  ctx.fillStyle = '#09090B';
+  // Fundo branco puro para impressão e visualização limpa
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
   // Borda interna sutil
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(28, 28, width - 56, height - 56);
+  ctx.strokeStyle = '#E4E4E7';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(32, 32, width - 64, height - 64);
 
-  // Cabeçalho da Agência
+  // Cabeçalho centralizado: ÉVORA MODELS
+  const agencyTitle = `${String(officeName || 'ÉVORA').toUpperCase()} ${String(
+    officeSubtitle || 'MODELS'
+  ).toUpperCase()}`.trim();
+
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FAFAFA';
-  ctx.font = '600 42px Georgia, "Times New Roman", serif';
-  drawSpacedText(ctx, officeName.toUpperCase(), width / 2, 92, 12);
-
-  ctx.fillStyle = '#A1A1AA';
+  ctx.fillStyle = '#111111';
   ctx.font =
-    '500 18px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  drawSpacedText(ctx, officeSubtitle.toUpperCase(), width / 2, 134, 9);
+    '600 40px "Cormorant Garamond", Georgia, "Times New Roman", serif';
+  drawSpacedText(ctx, agencyTitle, width / 2, 104, 10);
 
-  // Foto de Capa 3:4 centralizada
-  const photoW = 870;
-  const photoH = 1160;
+  // Foto de Capa 3:4 centralizada (termina em y = 1264, deixando 416px livres no rodapé)
+  const photoW = 822;
+  const photoH = 1096;
   const photoX = (width - photoW) / 2;
-  const photoY = 178;
+  const photoY = 168;
 
   drawSlotOnCanvas(
     ctx,
     slot,
-    { x: photoX, y: photoY, w: photoW, h: photoH, radius: 18 },
+    { x: photoX, y: photoY, w: photoW, h: photoH, radius: 14 },
     loadedImg,
     officeName
   );
 
-  // Nome do Talento & Categoria
+  // Rodapé empilhado dinamicamente com espaçamento generoso (zero sobreposição)
+  let cursorY = 1344;
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#FAFAFA';
-  ctx.font = '500 54px Georgia, "Times New Roman", serif';
-  ctx.fillText(talentName, width / 2, 1418);
-
-  ctx.fillStyle = '#A1A1AA';
+  ctx.fillStyle = '#111111';
   ctx.font =
-    '500 20px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  drawSpacedText(
-    ctx,
-    String(category || 'MODELO').toUpperCase(),
-    width / 2,
-    1470,
-    5
-  );
+    '500 54px "Cormorant Garamond", Georgia, "Times New Roman", serif';
+  const fittedName = fitTextToMaxWidth(ctx, talentName, width - 160);
+  ctx.fillText(fittedName, width / 2, cursorY);
 
   if (showAgencyContact) {
-    drawAgencyContactFooter(ctx, width, 1608, 96);
+    cursorY += 46;
+    ctx.strokeStyle = '#E4E4E7';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(width / 2 - 70, cursorY);
+    ctx.lineTo(width / 2 + 70, cursorY);
+    ctx.stroke();
+
+    cursorY += 42;
+    const contactLineHeight = 40;
+    const contactLines = [
+      AGENCY_CONTACT.phone,
+      AGENCY_CONTACT.email,
+      AGENCY_CONTACT.instagram,
+    ];
+
+    ctx.fillStyle = '#52525B';
+    ctx.font =
+      '500 24px "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+
+    contactLines.forEach((line, idx) => {
+      ctx.fillText(line, width / 2, cursorY + idx * contactLineHeight);
+    });
   }
 
   ctx.restore();
@@ -283,85 +313,100 @@ function drawBackPage(
     backSlots = [],
     loadedImages = [],
     selectedSpecs = [],
-    talentName = 'Talento',
     officeName = 'ÉVORA',
-    officeSubtitle = 'MODELS',
-    showAgencyContact = true,
   }
 ) {
   ctx.save();
   ctx.translate(offsetX, 0);
 
-  // Fundo editorial
-  ctx.fillStyle = '#09090B';
+  // Fundo branco puro para impressão e visualização limpa
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, width, height);
 
   // Borda interna sutil
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 2;
-  ctx.strokeRect(28, 28, width - 56, height - 56);
+  ctx.strokeStyle = '#E4E4E7';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(32, 32, width - 64, height - 64);
 
-  // Topo discreto
-  const padX = 88;
-  ctx.textBaseline = 'middle';
-  ctx.textAlign = 'left';
-  ctx.fillStyle = '#F4F4F5';
-  ctx.font = '600 28px Georgia, "Times New Roman", serif';
-  ctx.fillText(talentName, padX, 92);
-
-  ctx.textAlign = 'right';
-  ctx.fillStyle = '#71717A';
-  ctx.font =
-    '600 18px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  ctx.fillText(
-    `${officeName.toUpperCase()} ${officeSubtitle.toUpperCase()}`.trim(),
-    width - padX,
-    92
-  );
-
-  // Grid 2x2 de Verso (3:4 por foto)
+  // Grid 2x2 de Verso (3:4 por foto), termina em y = 1268 deixando 412px de rodapé dedicado
   const gap = 28;
-  const cellW = (width - padX * 2 - gap) / 2;
-  const cellH = Math.round(cellW * (4 / 3)); // ~664px
-  const gridTop = 142;
+  const cellW = 432;
+  const cellH = 576; // 3:4 exato
+  const gridTotalW = cellW * 2 + gap;
+  const gridLeft = (width - gridTotalW) / 2; // 154
+  const gridTop = 88;
+  const gridBottom = gridTop + cellH * 2 + gap; // 1268
 
   for (let i = 0; i < 4; i++) {
     const col = i % 2;
     const row = Math.floor(i / 2);
-    const cellX = padX + col * (cellW + gap);
+    const cellX = gridLeft + col * (cellW + gap);
     const cellY = gridTop + row * (cellH + gap);
 
     drawSlotOnCanvas(
       ctx,
       backSlots[i] || { label: `Verso ${i + 1}` },
-      { x: cellX, y: cellY, w: cellW, h: cellH, radius: 14 },
+      { x: cellX, y: cellY, w: cellW, h: cellH, radius: 12 },
       loadedImages[i] || null,
       officeName
     );
   }
 
-  // Medidas do talento abaixo do grid
-  const footerStartY = gridTop + cellH * 2 + gap + 32;
-  ctx.strokeStyle = '#27272A';
+  // Divisor sutil acima das medidas
+  const dividerY = gridBottom + 44; // 1312
+  ctx.strokeStyle = '#E4E4E7';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.moveTo(padX, footerStartY);
-  ctx.lineTo(width - padX, footerStartY);
+  ctx.moveTo(gridLeft, dividerY);
+  ctx.lineTo(gridLeft + gridTotalW, dividerY);
   ctx.stroke();
 
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillStyle = '#E4E4E7';
-  ctx.font =
-    '500 23px Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
-  const lines = wrapMeasurementLines(ctx, selectedSpecs, width - padX * 2);
-  const maxLines = showAgencyContact ? 2 : 3;
-  lines.slice(0, maxLines).forEach((line, idx) => {
-    ctx.fillText(line, width / 2, footerStartY + 42 + idx * 34);
-  });
+  // Rodapé de medidas em 2 colunas com posicionamento dinâmico em Y (zero sobreposição e sem contatos repetidos)
+  const { left, right } = buildBackMeasurementColumns(selectedSpecs);
+  const rowCount = Math.max(left.length, right.length);
 
-  if (showAgencyContact) {
-    drawAgencyContactFooter(ctx, width, 1608, padX);
+  if (rowCount > 0) {
+    const availableFooterH = height - 64 - (dividerY + 34);
+    const fontSize = rowCount <= 3 ? 25 : rowCount <= 5 ? 22 : 19;
+    const lineHeight = Math.min(
+      Math.round(fontSize * 1.85),
+      Math.max(Math.round(fontSize * 1.6), Math.floor(availableFooterH / rowCount))
+    );
+
+    const colGap = 56;
+    const colW = (gridTotalW - colGap) / 2;
+    const leftX = gridLeft + 24;
+    const rightX = gridLeft + colW + colGap + 24;
+    const maxItemW = colW - 32;
+    const startY = dividerY + 56;
+
+    const labelFont = `500 ${fontSize}px "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+    const valueFont = `600 ${fontSize}px "Plus Jakarta Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+
+    const drawMeasurementRow = (item, x, y) => {
+      if (!item) return;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      const labelText = `${item.label}: `;
+      ctx.font = labelFont;
+      ctx.fillStyle = '#52525B';
+      const labelWidth = ctx.measureText(labelText).width;
+      ctx.fillText(labelText, x, y);
+
+      ctx.font = valueFont;
+      ctx.fillStyle = '#111111';
+      const remainingW = Math.max(60, maxItemW - labelWidth);
+      const fittedValue = fitTextToMaxWidth(ctx, item.value, remainingW);
+      ctx.fillText(fittedValue, x + labelWidth, y);
+    };
+
+    for (let r = 0; r < rowCount; r++) {
+      const y = startY + r * lineHeight;
+      if (y > height - 48) break;
+      drawMeasurementRow(left[r], leftX, y);
+      drawMeasurementRow(right[r], rightX, y);
+    }
   }
 
   ctx.restore();
@@ -377,6 +422,14 @@ export async function renderCompositeToCanvas({
   selectedSpecs = [],
   showAgencyContact = true,
 }) {
+  try {
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      await document.fonts.ready;
+    }
+  } catch {
+    // prossegue com fallback do sistema caso font API falhe
+  }
+
   const paddedSlots = Array.from({ length: 5 }, (_, idx) => {
     return (
       slots[idx] || {
@@ -430,12 +483,11 @@ export async function renderCompositeToCanvas({
       talentName,
       officeName,
       officeSubtitle,
-      showAgencyContact,
     });
     return canvas;
   }
 
-  // Spread horizontal Frente + Verso (2480 x 1680)
+  // Spread horizontal Frente + Verso em papel branco (2480 x 1680)
   const gutter = 80;
   const totalWidth = pageWidth * 2 + gutter;
   const canvas = document.createElement('canvas');
@@ -443,7 +495,7 @@ export async function renderCompositeToCanvas({
   canvas.height = pageHeight;
   const ctx = canvas.getContext('2d');
 
-  ctx.fillStyle = '#09090B';
+  ctx.fillStyle = '#FFFFFF';
   ctx.fillRect(0, 0, totalWidth, pageHeight);
 
   drawFrontPage(ctx, {
@@ -459,9 +511,9 @@ export async function renderCompositeToCanvas({
     showAgencyContact,
   });
 
-  // Linha divisória central entre Frente e Verso
-  ctx.strokeStyle = '#27272A';
-  ctx.lineWidth = 2;
+  // Linha divisória central discreta entre Frente e Verso
+  ctx.strokeStyle = '#E4E4E7';
+  ctx.lineWidth = 1.5;
   ctx.beginPath();
   ctx.moveTo(pageWidth + gutter / 2, 56);
   ctx.lineTo(pageWidth + gutter / 2, pageHeight - 56);
@@ -477,7 +529,6 @@ export async function renderCompositeToCanvas({
     talentName,
     officeName,
     officeSubtitle,
-    showAgencyContact,
   });
 
   return canvas;
@@ -565,8 +616,8 @@ export async function downloadCompositePdf(options) {
     renderCompositeToCanvas({ ...options, mode: 'back' }),
   ]);
 
-  const frontDataUrl = frontCanvas.toDataURL('image/jpeg', 0.94);
-  const backDataUrl = backCanvas.toDataURL('image/jpeg', 0.94);
+  const frontDataUrl = frontCanvas.toDataURL('image/jpeg', 0.95);
+  const backDataUrl = backCanvas.toDataURL('image/jpeg', 0.95);
 
   const pageWidthMm = 150;
   const pageHeightMm = 210;
