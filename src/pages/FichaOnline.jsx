@@ -44,14 +44,6 @@ const INPUT_CLASS =
 const SELECT_CLASS =
   'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
 
-const FICHA_CATEGORY_OPTIONS = [
-  { value: '1', label: 'Modelo' },
-  { value: '2', label: 'Ator / Atriz' },
-  { value: '4', label: 'Influenciador / Digital' },
-  { value: '5', label: 'Figurante' },
-  { value: '3', label: 'Celebridade' },
-];
-
 const FICHA_LANGUAGE_OPTIONS = [
   ...LANGUAGE_OPTIONS,
   { value: 'OUTRO', label: 'Outro' },
@@ -97,7 +89,6 @@ export default function FichaOnline() {
   // Dados Pessoais
   const [stageName, setStageName] = useState('');
   const [fullName, setFullName] = useState('');
-  const [categories, setCategories] = useState(['1']);
   const [birthDate, setBirthDate] = useState('');
   const [gender, setGender] = useState('woman');
   const [ethnicity, setEthnicity] = useState('');
@@ -237,16 +228,6 @@ export default function FichaOnline() {
     }
   };
 
-  const toggleCategory = (val) => {
-    setCategories((prev) =>
-      prev.includes(val)
-        ? prev.length > 1
-          ? prev.filter((item) => item !== val)
-          : prev
-        : [...prev, val]
-    );
-  };
-
   const handleAddLanguage = () => {
     setLanguages((prev) => [
       ...prev,
@@ -290,7 +271,6 @@ export default function FichaOnline() {
   const handleResetForm = () => {
     setStageName('');
     setFullName('');
-    setCategories(['1']);
     setBirthDate('');
     setGender('woman');
     setEthnicity('');
@@ -382,7 +362,7 @@ export default function FichaOnline() {
     const formData = {
       personal: {
         office: unit.toUpperCase() === 'ÉVORA MODELS' ? '2848' : '0',
-        categories,
+        categories: ['1'],
         tag: '0',
         status: '-1',
         gender,
@@ -627,32 +607,6 @@ export default function FichaOnline() {
                     placeholder="Nome civil completo"
                     className={INPUT_CLASS}
                   />
-                </div>
-              </div>
-
-              {/* Categorias */}
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Categoria(s)
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {FICHA_CATEGORY_OPTIONS.map((cat) => {
-                    const active = categories.includes(cat.value);
-                    return (
-                      <button
-                        key={cat.value}
-                        type="button"
-                        onClick={() => toggleCategory(cat.value)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#27272A] text-white border-zinc-500'
-                            : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
-                        }`}
-                      >
-                        {cat.label}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
 
