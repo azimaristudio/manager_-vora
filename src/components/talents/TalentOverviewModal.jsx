@@ -203,6 +203,12 @@ export default function TalentOverviewModal({
                   <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
                   {talent.status || 'Ativo'}
                 </span>
+                {talent.source === 'ficha_online' &&
+                  talent.status === 'Stand by' && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
+                      Ficha Online
+                    </span>
+                  )}
                 {categories.map((cat) => (
                   <span
                     key={cat}

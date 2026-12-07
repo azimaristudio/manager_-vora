@@ -1,115 +1,347 @@
-import React, { useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useEffect, useRef, useState } from 'react';
+import { sendPasswordResetEmail, updateProfile } from 'firebase/auth';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 import {
-  User,
-  Folder,
+  Camera,
   ChevronDown,
-  Globe,
   CheckCircle2,
+  AlertCircle,
   X,
+  Loader2,
+  ShieldCheck,
+  KeyRound,
+  Save,
 } from 'lucide-react';
+import { auth, db } from '../firebase';
+import { uploadImageToCloudinary } from '../services/cloudinaryService';
+import { useAuth } from '../context/AuthContext';
+
+const INPUT_CLASS =
+  'w-full px-3 py-2 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition-colors';
+
+const SELECT_CLASS =
+  'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
+
+function getInitials(name, email) {
+  const source = (name || email || 'U').trim();
+  const parts = source.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return `${parts[0].charAt(0)}${parts[parts.length - 1].charAt(0)}`.toUpperCase();
+  }
+  return source.slice(0, 2).toUpperCase();
+}
 
 export default function MyAccount() {
-  // Estados da Coluna Central (Dados Pessoais)
-  const [userName, setUserName] = useState('Mozart de Marias');
-  const [birthDate, setBirthDate] = useState('');
-  const [gender, setGender] = useState('');
-  const [role, setRole] = useState('Booker');
-  const [department, setDepartment] = useState('');
-  const [email, setEmail] = useState('mozartdemarias@gmail.com');
-  const [password, setPassword] = useState('••••••');
-  const [isEditingPassword, setIsEditingPassword] = useState(false);
-  const [defaultSection, setDefaultSection] = useState('Contatos');
+  const { user, userProfile, updateLocalUserProfile } = useAuth();
 
-  // Estados da Coluna Direita (Contactos)
-  const [phone, setPhone] = useState('');
-  const [mobile, setMobile] = useState('');
-  const [skype, setSkype] = useState('');
-  const [facebook, setFacebook] = useState('');
-  const [twitter, setTwitter] = useState('');
+  const [displayName, setDisplayName] = useState(user?.displayName || '');
+  const [photoURL, setPhotoURL] = useState(user?.photoURL || '');
+  const [birthDate, setBirthDate] = useState(userProfile?.birthDate || '');
+  const [gender, setGender] = useState(userProfile?.gender || '');
+  const [role, setRole] = useState(userProfile?.role || 'Booker');
+  const [department, setDepartment] = useState(userProfile?.department || '');
+  const [email, setEmail] = useState(user?.email || '');
+  const [defaultSection, setDefaultSection] = useState(
+    userProfile?.defaultSection || 'Dashboard'
+  );
 
-  // Avatar preview opcional
-  const [avatarUrl, setAvatarUrl] = useState(null);
-  const [savedToast, setSavedToast] = useState(false);
+  const [phone, setPhone] = useState(userProfile?.phone || '');
+  const [mobile, setMobile] = useState(userProfile?.mobile || '');
+  const [skype, setSkype] = useState(userProfile?.socialLinks?.skype || '');
+  const [facebook, setFacebook] = useState(
+    userProfile?.socialLinks?.facebook || ''
+  );
+  const [twitter, setTwitter] = useState(
+    userProfile?.socialLinks?.twitter || ''
+  );
+
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState('');
+  const [isLoadingProfile, setIsLoadingProfile] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [isSendingReset, setIsSendingReset] = useState(false);
+  const [toast, setToast] = useState(null);
 
   const fileInputRef = useRef(null);
+  const createdObjectUrlsRef = useRef([]);
 
-  const handleAvatarChange = (e) => {
-    const file = e.target.files?.[0];
-    if (file) {
-      const preview = URL.createObjectURL(file);
-      setAvatarUrl(preview);
+  useEffect(() => {
+    return () => {
+      createdObjectUrlsRef.current.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadProfile = async () => {
+      const current = auth.currentUser;
+      if (!current) {
+        setIsLoadingProfile(false);
+        return;
+      }
+
+      setIsLoadingProfile(true);
+      let firestoreData = {};
+      try {
+        const snap = await getDoc(doc(db, 'users', current.uid));
+        if (snap.exists()) {
+          firestoreData = snap.data() || {};
+        }
+      } catch (err) {
+        console.warn('Erro ao buscar documento de perfil em users/{uid}:', err);
+      }
+
+      if (cancelled) return;
+
+      setDisplayName(
+        firestoreData.displayName ?? current.displayName ?? user?.displayName ?? ''
+      );
+      setPhotoURL(
+        firestoreData.photoURL ?? current.photoURL ?? user?.photoURL ?? ''
+      );
+      setEmail(current.email || firestoreData.email || user?.email || '');
+      setBirthDate(firestoreData.birthDate || '');
+      setGender(firestoreData.gender || '');
+      setRole(firestoreData.role || 'Booker');
+      setDepartment(firestoreData.department || '');
+      setDefaultSection(firestoreData.defaultSection || 'Dashboard');
+      setPhone(firestoreData.phone || '');
+      setMobile(firestoreData.mobile || '');
+      setSkype(firestoreData.socialLinks?.skype || '');
+      setFacebook(firestoreData.socialLinks?.facebook || '');
+      setTwitter(firestoreData.socialLinks?.twitter || '');
+      setIsLoadingProfile(false);
+    };
+
+    loadProfile();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
+
+  const showToast = (nextToast, durationMs = 5000) => {
+    setToast(nextToast);
+    if (durationMs > 0) {
+      setTimeout(() => {
+        setToast((prev) => (prev === nextToast ? null : prev));
+      }, durationMs);
     }
   };
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    setSavedToast(true);
-    setTimeout(() => setSavedToast(false), 3000);
+  const handleAvatarChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const preview = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(preview);
+    setAvatarFile(file);
+    setAvatarPreviewUrl(preview);
+    e.target.value = '';
   };
 
+  const handlePasswordReset = async () => {
+    const targetEmail = auth.currentUser?.email || email;
+    if (!targetEmail || isSendingReset) return;
+    setIsSendingReset(true);
+    try {
+      await sendPasswordResetEmail(auth, targetEmail);
+      showToast({
+        type: 'success',
+        title: 'Link de redefinição enviado!',
+        subtitle: `Verifique a caixa de entrada de ${targetEmail}.`,
+      });
+    } catch (err) {
+      console.error('Erro ao enviar redefinição de senha:', err);
+      showToast({
+        type: 'error',
+        title: 'Erro ao enviar redefinição',
+        subtitle:
+          err?.message || 'Não foi possível enviar o e-mail de redefinição.',
+      });
+    } finally {
+      setIsSendingReset(false);
+    }
+  };
+
+  const handleSave = async (e) => {
+    e.preventDefault();
+    if (isSaving) return;
+
+    const currentUser = auth.currentUser;
+    if (!currentUser) {
+      showToast({
+        type: 'error',
+        title: 'Sessão expirada',
+        subtitle: 'Faça login novamente para salvar suas alterações.',
+      });
+      return;
+    }
+
+    const trimmedName = displayName.trim();
+    if (!trimmedName) {
+      showToast({
+        type: 'error',
+        title: 'Nome obrigatório',
+        subtitle: 'Informe seu nome completo ou de exibição antes de salvar.',
+      });
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      let finalPhotoURL = photoURL || '';
+      if (avatarFile instanceof File) {
+        finalPhotoURL = await uploadImageToCloudinary(avatarFile);
+      }
+
+      await updateProfile(currentUser, {
+        displayName: trimmedName,
+        photoURL: finalPhotoURL || null,
+      });
+
+      const socialLinks = {
+        skype: skype.trim(),
+        facebook: facebook.trim(),
+        twitter: twitter.trim(),
+      };
+
+      const firestorePayload = {
+        displayName: trimmedName,
+        photoURL: finalPhotoURL || null,
+        email: currentUser.email || email,
+        birthDate,
+        gender,
+        role: role.trim(),
+        department,
+        phone: phone.trim(),
+        mobile: mobile.trim(),
+        socialLinks,
+        defaultSection,
+        updatedAt: serverTimestamp(),
+      };
+
+      await setDoc(doc(db, 'users', currentUser.uid), firestorePayload, {
+        merge: true,
+      });
+
+      updateLocalUserProfile({
+        displayName: trimmedName,
+        photoURL: finalPhotoURL || '',
+        birthDate,
+        gender,
+        role: role.trim(),
+        department,
+        phone: phone.trim(),
+        mobile: mobile.trim(),
+        socialLinks,
+        defaultSection,
+      });
+
+      setPhotoURL(finalPhotoURL || '');
+      setAvatarFile(null);
+      setAvatarPreviewUrl('');
+
+      showToast({
+        type: 'success',
+        title: 'Alterações salvas com sucesso.',
+        subtitle: 'Seu perfil e preferências foram atualizados em tempo real.',
+      });
+    } catch (err) {
+      console.error('Erro ao atualizar perfil:', err);
+      showToast(
+        {
+          type: 'error',
+          title: 'Não foi possível salvar as alterações',
+          subtitle:
+            err?.message ||
+            'Verifique sua conexão e permissões do Firestore / Cloudinary.',
+        },
+        6500
+      );
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
+  const activeAvatarSrc = avatarPreviewUrl || photoURL;
+  const initials = getInitials(displayName, email);
+
   return (
-    <div className="min-h-[calc(100vh-4rem)] bg-[#09090B] flex flex-col justify-between py-4 px-4 sm:px-8">
-      {/* Feedback visual discreto ao salvar */}
-      {savedToast && (
-        <div className="fixed top-20 right-6 z-50 bg-[#141417] text-white px-4 py-3 rounded-xs shadow-xl border-l-4 border-[#27272A] flex items-center gap-2.5 text-xs">
-          <CheckCircle2 className="w-4 h-4 text-[#F4F4F5] shrink-0" />
-          <span>Alterações da conta salvas (simulado).</span>
+    <div className="w-full space-y-6 pb-12 select-none">
+      {/* Feedback Toast */}
+      {toast && (
+        <div
+          className={`fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border border-[#27272A] border-l-4 ${
+            toast.type === 'error'
+              ? 'border-l-[#EF4444]'
+              : 'border-l-emerald-500'
+          } flex items-start gap-3 animate-content-fade`}
+        >
+          {toast.type === 'error' ? (
+            <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+          )}
+          <div className="flex-1 text-xs">
+            <p className="font-semibold text-[#F4F4F5]">{toast.title}</p>
+            {toast.subtitle && (
+              <p className="text-[#A1A1AA] mt-0.5 leading-relaxed">
+                {toast.subtitle}
+              </p>
+            )}
+          </div>
           <button
             type="button"
-            onClick={() => setSavedToast(false)}
-            className="text-[#A1A1AA] hover:text-white ml-2 cursor-pointer"
+            onClick={() => setToast(null)}
+            className="text-[#A1A1AA] hover:text-white cursor-pointer"
           >
-            <X className="w-3.5 h-3.5" />
+            <X className="w-4 h-4" />
           </button>
         </div>
       )}
 
-      <div className="max-w-[1160px] w-full mx-auto">
-        {/* Topo: Breadcrumb 'Início > Minha Conta' */}
-        <div className="bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-3 flex items-center justify-between gap-3 mb-5">
-          <div className="flex items-center gap-1.5 text-xs">
-            <Link
-              to="/"
-              className="text-[#F4F4F5] hover:underline font-normal"
-            >
-              Início
-            </Link>
-            <span className="text-[#A1A1AA]">&gt;</span>
-            <span className="text-[#A1A1AA] font-normal">Minha Conta</span>
-          </div>
+      {/* Editorial Page Header */}
+      <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="border-l-2 border-white pl-4">
+          <h1 className="font-serif text-3xl text-[#F4F4F5] tracking-tight">
+            Minha Conta
+          </h1>
+          <p className="text-xs text-zinc-400 mt-1">
+            Gerencie seus dados pessoais, credenciais e preferências
+          </p>
         </div>
 
-        {/* Aba / Título 'Minha Conta' com ícone e linha horizontal separadora */}
-        <div className="border-b border-[#27272A] flex items-end mb-7">
-          <div className="bg-[#141417] border border-b-[#141417] border-[#27272A] -mb-px px-4 py-2.5 rounded-t-xs inline-flex items-center gap-2 text-xs text-[#A1A1AA]">
-            <span className="w-6 h-6 rounded-full bg-[#141417] text-white flex items-center justify-center shrink-0">
-              <User className="w-3.5 h-3.5 fill-white" />
-            </span>
-            <span>Minha Conta</span>
+        {isLoadingProfile && (
+          <div className="inline-flex items-center gap-2 text-xs text-[#A1A1AA]">
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            <span>Carregando perfil...</span>
           </div>
-        </div>
+        )}
+      </header>
 
-        {/* Estrutura Principal (3 Colunas: Avatar, Dados Pessoais, Contactos) */}
-        <form onSubmit={handleSave}>
-          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-start px-0 sm:px-4 md:px-8">
-            {/* Coluna Esquerda (Avatar) */}
-            <div className="md:col-span-3 flex flex-col items-center pt-1">
-              <div className="w-36 h-36 rounded-[28px] bg-[#27272A] flex items-center justify-center overflow-hidden shadow-xs">
-                {avatarUrl ? (
+      <form onSubmit={handleSave} className="space-y-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Card: Avatar + Plan & Account Details */}
+          <aside className="lg:col-span-4 bg-[#141417] border border-[#27272A] rounded-2xl p-6 space-y-6">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-28 h-28 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center overflow-hidden shadow-inner">
+                {activeAvatarSrc ? (
                   <img
-                    src={avatarUrl}
-                    alt="Avatar"
+                    src={activeAvatarSrc}
+                    alt={displayName || 'Avatar do usuário'}
                     className="w-full h-full object-cover"
                   />
                 ) : (
-                  <svg
-                    viewBox="0 0 120 120"
-                    className="w-24 h-24 text-white fill-current"
-                  >
-                    <circle cx="60" cy="42" r="20" />
-                    <path d="M24 98 C24 74, 96 74, 96 98 Z" />
-                  </svg>
+                  <span className="font-serif text-2xl font-medium text-[#F4F4F5]">
+                    {initials}
+                  </span>
                 )}
               </div>
 
@@ -124,192 +356,173 @@ export default function MyAccount() {
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="mt-3.5 h-8 px-3.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
               >
-                <Folder className="w-3.5 h-3.5 fill-white text-white" />
-                <span>UPLOAD AVATAR</span>
+                <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                <span>Alterar foto</span>
               </button>
+
+              <div className="mt-4 space-y-0.5 max-w-full">
+                <p className="text-sm font-semibold text-[#F4F4F5] truncate">
+                  {displayName || 'Usuário'}
+                </p>
+                <p className="text-xs text-[#A1A1AA] truncate">
+                  {email || '—'}
+                </p>
+              </div>
             </div>
 
-            {/* Coluna Central (Dados Pessoais) */}
-            <div className="md:col-span-5 space-y-2.5 text-[11px]">
-              {/* Plano */}
-              <div className="grid grid-cols-12 items-center gap-3 min-h-[28px]">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Plano
-                </label>
-                <div className="col-span-8 flex items-center gap-1.5 text-xs">
-                  <strong className="font-bold text-white">
-                    Premium Plus
-                  </strong>
-                  <button
-                    type="button"
-                    className="text-[11px] text-[#F4F4F5] underline cursor-pointer"
-                  >
-                    [Trocar]
-                  </button>
-                </div>
+            <div className="pt-5 border-t border-[#27272A] space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#A1A1AA]">Plano</span>
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[11px] font-medium">
+                  <ShieldCheck className="w-3 h-3" />
+                  <span>Premium Plus</span>
+                </span>
               </div>
 
-              {/* Nome de Usuário */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Nome de Usuário
-                </label>
-                <div className="col-span-8">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[#A1A1AA]">Tipo de conta</span>
+                <span className="px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[11px] font-medium text-[#F4F4F5]">
+                  {role || 'Usuário'}
+                </span>
+              </div>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  disabled={isSendingReset || !email}
+                  onClick={handlePasswordReset}
+                  className="w-full inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {isSendingReset ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <KeyRound className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  )}
+                  <span>Redefinir senha por e-mail</span>
+                </button>
+              </div>
+            </div>
+          </aside>
+
+          {/* Right Cards: Personal Info & Contact/Social */}
+          <div className="lg:col-span-8 space-y-6">
+            {/* Card 1: Dados Pessoais & Preferências */}
+            <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-6 space-y-5">
+              <div className="pb-3 border-b border-[#27272A]">
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Dados Pessoais &amp; Preferências
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Nome de exibição usado no painel e nas comunicações internas
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nome completo / exibição{' '}
+                    <span className="text-red-400">*</span>
+                  </label>
                   <input
                     type="text"
-                    value={userName}
-                    onChange={(e) => setUserName(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    required
+                    value={displayName}
+                    onChange={(e) => setDisplayName(e.target.value)}
+                    placeholder="Seu nome"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Data de Nascimento */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Data de Nascimento
-                </label>
-                <div className="col-span-8">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    E-mail da conta
+                  </label>
                   <input
-                    type="text"
+                    type="email"
+                    value={email}
+                    disabled
+                    className={`${INPUT_CLASS} opacity-60 cursor-not-allowed`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Data de nascimento
+                  </label>
+                  <input
+                    type="date"
                     value={birthDate}
                     onChange={(e) => setBirthDate(e.target.value)}
-                    placeholder="Data de Nascimento"
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white placeholder:text-[#A1A1AA] focus:outline-none focus:border-[#FAFAFA]/45"
+                    className={`${INPUT_CLASS} [color-scheme:dark]`}
                   />
                 </div>
-              </div>
 
-              {/* Gênero */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Gênero
-                </label>
-                <div className="col-span-8">
-                  <div className="relative w-full max-w-[235px]">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Gênero
+                  </label>
+                  <div className="relative">
                     <select
                       value={gender}
                       onChange={(e) => setGender(e.target.value)}
-                      className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
+                      className={SELECT_CLASS}
                     >
-                      <option value="">selecione um gênero</option>
+                      <option value="">Selecione um gênero</option>
                       <option value="Masculino">Masculino</option>
                       <option value="Feminino">Feminino</option>
                       <option value="Outro">Outro</option>
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
-              </div>
 
-              {/* Cargo */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Cargo
-                </label>
-                <div className="col-span-8">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Cargo
+                  </label>
                   <input
                     type="text"
                     value={role}
                     onChange={(e) => setRole(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="Ex: Booker, Diretor(a), Produtor(a)"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Departamento */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Departamento
-                </label>
-                <div className="col-span-8">
-                  <div className="relative w-full max-w-[235px]">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Departamento
+                  </label>
+                  <div className="relative">
                     <select
                       value={department}
                       onChange={(e) => setDepartment(e.target.value)}
-                      className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
+                      className={SELECT_CLASS}
                     >
-                      <option value="">Faça uma seleção</option>
+                      <option value="">Selecione um departamento</option>
                       <option value="Comercial">Comercial</option>
                       <option value="Fashion">Fashion</option>
                       <option value="Editorial">Editorial</option>
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
-              </div>
 
-              {/* Email */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Email
-                </label>
-                <div className="col-span-8">
-                  <input
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white focus:outline-none focus:border-[#FAFAFA]/45"
-                  />
-                </div>
-              </div>
-
-              {/* Senha */}
-              <div className="grid grid-cols-12 items-center gap-3 min-h-[28px]">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Senha
-                </label>
-                <div className="col-span-8 flex items-center gap-2">
-                  {isEditingPassword ? (
-                    <input
-                      type="password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="w-36 h-7 px-2 border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
-                    />
-                  ) : (
-                    <span className="text-xs font-bold text-white tracking-wider">
-                      ••••••
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setIsEditingPassword((prev) => !prev)}
-                    className="text-[11px] text-[#F4F4F5] underline cursor-pointer"
-                  >
-                    Trocar
-                  </button>
-                </div>
-              </div>
-
-              {/* Tipo de Conta */}
-              <div className="grid grid-cols-12 items-center gap-3 pt-2 min-h-[28px]">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Tipo de Conta
-                </label>
-                <div className="col-span-8">
-                  <strong className="text-xs font-bold text-white">
-                    User
-                  </strong>
-                </div>
-              </div>
-
-              {/* Seção padrão */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-4 text-right text-[#A1A1AA]">
-                  Seção padrão
-                </label>
-                <div className="col-span-8">
-                  <div className="relative w-full max-w-[235px]">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Seção padrão ao entrar
+                  </label>
+                  <div className="relative">
                     <select
                       value={defaultSection}
                       onChange={(e) => setDefaultSection(e.target.value)}
-                      className="w-full h-8 px-2.5 pr-7 bg-[#141417] border border-[#27272A] rounded-xs text-xs font-bold text-white appearance-none focus:outline-none focus:border-[#FAFAFA]/45"
+                      className={SELECT_CLASS}
                     >
-                      <option value="Contatos">Contatos</option>
+                      <option value="Dashboard">Dashboard</option>
                       <option value="Talentos">Talentos</option>
+                      <option value="Contatos">Contatos</option>
                       <option value="Webmail">Webmail</option>
                       <option value="Projetos">Projetos</option>
                       <option value="Calendário">Calendário</option>
@@ -317,132 +530,114 @@ export default function MyAccount() {
                       <option value="Estatísticas">Estatísticas</option>
                       <option value="Contabilidade">Contabilidade</option>
                     </select>
-                    <ChevronDown className="w-3.5 h-3.5 text-[#A1A1AA] absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
                 </div>
               </div>
-            </div>
+            </section>
 
-            {/* Coluna Direita (Contactos: Telefone, Celular, Skype, Facebook, Twitter) */}
-            <div className="md:col-span-4 space-y-2.5 text-[11px]">
-              {/* Telefone */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-3 text-right text-[#A1A1AA]">
-                  Telefone
-                </label>
-                <div className="col-span-9">
+            {/* Card 2: Contato & Redes Sociais */}
+            <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-6 space-y-5">
+              <div className="pb-3 border-b border-[#27272A]">
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Contato &amp; Redes Sociais
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Telefones diretos e perfis vinculados ao seu usuário
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Telefone fixo
+                  </label>
                   <input
-                    type="text"
+                    type="tel"
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="(11) 3000-0000"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Celular */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-3 text-right text-[#A1A1AA]">
-                  Celular
-                </label>
-                <div className="col-span-9">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Celular / WhatsApp
+                  </label>
                   <input
-                    type="text"
+                    type="tel"
                     value={mobile}
                     onChange={(e) => setMobile(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="(11) 99999-9999"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Skype */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-3 text-right text-[#A1A1AA]">
-                  Skype
-                </label>
-                <div className="col-span-9">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Skype
+                  </label>
                   <input
                     type="text"
                     value={skype}
                     onChange={(e) => setSkype(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="@usuario"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Facebook */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-3 text-right text-[#A1A1AA]">
-                  Facebook
-                </label>
-                <div className="col-span-9">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Facebook
+                  </label>
                   <input
                     type="text"
                     value={facebook}
                     onChange={(e) => setFacebook(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="facebook.com/usuario"
+                    className={INPUT_CLASS}
                   />
                 </div>
-              </div>
 
-              {/* Twitter */}
-              <div className="grid grid-cols-12 items-center gap-3">
-                <label className="col-span-3 text-right text-[#A1A1AA]">
-                  Twitter
-                </label>
-                <div className="col-span-9">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Twitter / X
+                  </label>
                   <input
                     type="text"
                     value={twitter}
                     onChange={(e) => setTwitter(e.target.value)}
-                    className="w-full max-w-[235px] h-8 px-2.5 bg-[#141417] border border-[#27272A] rounded-xs text-xs text-white focus:outline-none focus:border-[#FAFAFA]/45"
+                    placeholder="@usuario"
+                    className={INPUT_CLASS}
                   />
                 </div>
               </div>
+            </section>
+
+            {/* Footer Save Action */}
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={isSaving}
+                className="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs font-semibold uppercase tracking-wider transition-colors cursor-pointer disabled:cursor-not-allowed"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Salvando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="w-3.5 h-3.5" />
+                    <span>Salvar alterações</span>
+                  </>
+                )}
+              </button>
             </div>
           </div>
-
-          {/* Rodapé de Ações: Linha separadora e botão azul 'SALVAR ALTERAÇÕES' alinhado à direita */}
-          <div className="mt-7 pt-4 border-t border-[#27272A] flex justify-end">
-            <button
-              type="submit"
-              className="h-8 px-3.5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-[10px] font-semibold uppercase rounded-xs transition-colors cursor-pointer"
-            >
-              SALVAR ALTERAÇÕES
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Rodapé Padrão Évora Models */}
-      <footer className="mt-6 pb-6 text-center space-y-2 text-xs text-[#A1A1AA]">
-        <div className="flex items-center justify-center gap-4">
-          <span className="inline-flex items-center gap-1.5 text-[#A1A1AA]">
-            <Globe className="w-3.5 h-3.5" />
-            <span>Idiomas</span>
-          </span>
-          <button
-            type="button"
-            className="text-[#F4F4F5] underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            ENGLISH
-          </button>
-          <button
-            type="button"
-            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            ESPAÑOL
-          </button>
-          <button
-            type="button"
-            className="text-[#F4F4F5] hover:underline font-normal text-[11px] uppercase cursor-pointer"
-          >
-            PORTUGUÊS
-          </button>
         </div>
-        <p className="text-[#A1A1AA] text-xs">© Évora Models</p>
-      </footer>
+      </form>
     </div>
   );
 }
-

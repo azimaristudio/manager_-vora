@@ -16,6 +16,7 @@ import {
 import ContractsDropdown from './ContractsDropdown';
 import TasksDropdown from './TasksDropdown';
 import UserDropdown from './UserDropdown';
+import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS = [
   { label: 'Dashboard', path: '/dashboard' },
@@ -32,6 +33,7 @@ const NAV_ITEMS = [
 export default function Header({ onOpenCompoMake, onToggleMobileFilters }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const [isContractsOpen, setIsContractsOpen] = useState(false);
   const [isTasksOpen, setIsTasksOpen] = useState(false);
@@ -277,12 +279,20 @@ export default function Header({ onOpenCompoMake, onToggleMobileFilters }) {
             <button
               type="button"
               onClick={handleToggleUserMenu}
-              title="Menu do Usuário"
-              className={`flex items-center gap-1 text-[#A1A1AA] hover:text-[#F4F4F5] p-1 rounded-lg transition-colors cursor-pointer ${
+              title={user?.displayName || user?.email || 'Menu do Usuário'}
+              className={`flex items-center gap-1.5 text-[#A1A1AA] hover:text-[#F4F4F5] p-1 rounded-lg transition-colors cursor-pointer ${
                 isUserMenuOpen ? 'bg-[#27272A] text-[#F4F4F5]' : 'hover:bg-[#141417]'
               }`}
             >
-              <UserCircle2 className="w-7 h-7 stroke-[1.5]" />
+              {user?.photoURL ? (
+                <img
+                  src={user.photoURL}
+                  alt={user.displayName || user.email || 'Avatar'}
+                  className="w-7 h-7 rounded-full object-cover border border-[#27272A]"
+                />
+              ) : (
+                <UserCircle2 className="w-7 h-7 stroke-[1.5]" />
+              )}
               <ChevronDown className="w-3.5 h-3.5" />
             </button>
 

@@ -20,12 +20,14 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
+  Link2,
 } from 'lucide-react';
 import FilterSidebar, { cloneFilters } from '../components/FilterSidebar';
 import TalentCard, { formatTitleCase } from '../components/talents/TalentCard';
 import TalentList from '../components/talents/TalentList';
 import TalentOverviewModal from '../components/talents/TalentOverviewModal';
 import ConfirmDeleteModal from '../components/talents/ConfirmDeleteModal';
+import { OnlineInfosheetModal } from '../components/talent-form/OnlineInfosheetModal';
 import { TalentCardSkeleton } from '../components/ui/Skeleton';
 import { INITIAL_NORMALIZED_FILTERS } from '../data/mockFilters';
 import {
@@ -281,6 +283,7 @@ export default function Talentos({
   const [deleteTargets, setDeleteTargets] = useState([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
+  const [isShareFichaOpen, setIsShareFichaOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
   const [toastMessage, setToastMessage] = useState(
     () => location.state?.toast || null
@@ -812,6 +815,15 @@ export default function Talentos({
 
             <button
               type="button"
+              onClick={() => setIsShareFichaOpen(true)}
+              className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 rounded-xl text-sm font-medium text-[#F4F4F5] transition-colors cursor-pointer whitespace-nowrap"
+            >
+              <Link2 className="w-4 h-4 text-[#A1A1AA]" />
+              <span>Ficha Online</span>
+            </button>
+
+            <button
+              type="button"
               onClick={handleAddTalent}
               className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-sm font-medium shadow-md transition-colors cursor-pointer whitespace-nowrap"
             >
@@ -1226,6 +1238,12 @@ export default function Talentos({
           }
         }}
         onConfirm={handleConfirmDelete}
+      />
+
+      {/* Modal Compartilhar Ficha Online */}
+      <OnlineInfosheetModal
+        isOpen={isShareFichaOpen}
+        onClose={() => setIsShareFichaOpen(false)}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import {
+  addDoc,
   collection,
   deleteDoc,
   doc,
@@ -619,4 +620,127 @@ export async function updateTalentStatus(talentId, newStatus = 'Inativo') {
   }
 
   await updateDoc(talentRef, payload);
+}
+
+export async function createPublicTalentFromFichaOnline({
+  formData,
+  profilePhotoFile = null,
+  galleryItems = [],
+  unit = 'ÉVORA MODELS',
+  onProgress,
+}) {
+  const trimmedUnit = String(unit || '').trim() || 'ÉVORA MODELS';
+  const [unitFirst, ...unitRest] = trimmedUnit.split(' ');
+  const officeName = unitFirst || 'ÉVORA';
+  const officeSubtitle = unitRest.join(' ') || 'MODELS';
+
+  const itemsToUpload = Array.isArray(galleryItems) ? galleryItems : [];
+  const totalUploads =
+    (profilePhotoFile instanceof File ? 1 : 0) +
+    itemsToUpload.filter((item) => item?.file instanceof File).length;
+  let completedUploads = 0;
+
+  onProgress?.({
+    stage: totalUploads > 0 ? 'uploading' : 'saving',
+    completed: 0,
+    total: totalUploads,
+  });
+
+  let dedicatedProfileUrl = null;
+  if (profilePhotoFile instanceof File) {
+    dedicatedProfileUrl = await uploadImageToCloudinary(profilePhotoFile);
+    completedUploads += 1;
+    onProgress?.({
+      stage: 'uploading',
+      completed: completedUploads,
+      total: totalUploads,
+    });
+  }
+
+  const galleryMedia = [];
+  for (const item of itemsToUpload) {
+    if (item?.file instanceof File) {
+      const url = await uploadImageToCloudinary(item.file);
+      completedUploads += 1;
+      onProgress?.({
+        stage: 'uploading',
+        completed: completedUploads,
+        total: totalUploads,
+      });
+      galleryMedia.push({
+        id: item.id,
+        name: item.name || item.file.name,
+        category: item.category || 'Polaroid / Snap',
+        sizeKB: item.sizeKB || Math.round(item.file.size / 1024),
+        mimeType: item.mimeType || item.file.type || 'image/jpeg',
+        url,
+      });
+    } else if (item?.url) {
+      galleryMedia.push({
+        id: item.id,
+        name: item.name || 'Imagem',
+        category: item.category || 'Polaroid / Snap',
+        sizeKB: item.sizeKB || 0,
+        mimeType: item.mimeType || 'image/jpeg',
+        url: item.url,
+      });
+    }
+  }
+
+  onProgress?.({
+    stage: 'saving',
+    completed: totalUploads,
+    total: totalUploads,
+  });
+
+  const galleryUrls = galleryMedia.map((m) => m.url).filter(Boolean);
+  const photoUrl = dedicatedProfileUrl || galleryUrls[0] || null;
+  const nowIso = new Date().toISOString();
+  const tempSeed = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const generatedCode = `FO-${tempSeed}`;
+
+  const normalizedForm = {
+    ...formData,
+    personal: {
+      ...(formData?.personal || {}),
+      status: '-1',
+      office: trimmedUnit.toUpperCase() === 'ÉVORA MODELS' ? '2848' : '0',
+    },
+  };
+
+  const baseFields = buildTalentDocumentFields({
+    talentId: tempSeed,
+    formData: normalizedForm,
+    photoUrl,
+    galleryMedia,
+    galleryUrls,
+    nowIso,
+  });
+
+  const { id: _discardId, ...fieldsWithoutId } = baseFields;
+
+  const docPayload = {
+    ...fieldsWithoutId,
+    code: generatedCode,
+    unit: trimmedUnit,
+    officeName,
+    officeSubtitle,
+    status: 'Stand by',
+    source: 'ficha_online',
+    overview: {
+      ...fieldsWithoutId.overview,
+      info: {
+        ...fieldsWithoutId.overview?.info,
+        codigo: generatedCode,
+        unidade: trimmedUnit,
+        status: 'Stand by',
+      },
+    },
+    createdAtIso: nowIso,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const docRef = await addDoc(collection(db, 'talents'), docPayload);
+  return { id: docRef.id, ...docPayload };
 }

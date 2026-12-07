@@ -26,6 +26,7 @@ import MyAccount from './components/MyAccount';
 import SettingsLayout from './components/settings/SettingsLayout';
 import Dashboard from './pages/Dashboard';
 import Talentos from './pages/Talentos';
+import FichaOnline from './pages/FichaOnline';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { auth } from './firebase';
 import { subscribeToTalents } from './services/talentsService';
@@ -591,6 +592,9 @@ function AppRoutes() {
 
         {/* Rota (/login): Tela de Autenticação */}
         <Route path="/login" element={<Login />} />
+
+        {/* Rota Pública (/ficha-online): Auto-cadastro de talentos sem autenticação */}
+        <Route path="/ficha-online" element={<FichaOnline />} />
 
         {/* Fallback para rotas desconhecidas */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />

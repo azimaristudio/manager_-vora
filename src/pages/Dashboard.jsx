@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCountUp } from '../hooks/useCountUp';
+import { useAuth } from '../context/AuthContext';
 import { KpiCardSkeleton, AgendaItemSkeleton } from '../components/ui/Skeleton';
 import {
   Plus,
@@ -220,6 +221,7 @@ export default function Dashboard({
   isLoading: externalLoading,
 }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [isMounted, setIsMounted] = useState(false);
   const [localLoading, setLocalLoading] = useState(true);
   const [selectedCalDay, setSelectedCalDay] = useState(23);
@@ -294,7 +296,9 @@ export default function Dashboard({
             <span>Painel Operacional • {workspaceName}</span>
           </div>
           <h1 className="font-serif text-2xl md:text-3xl font-semibold text-[#F4F4F5] tracking-tight">
-            Bem-vindo de volta, Mozart de Marias
+            Bem-vindo de volta,{' '}
+            {user?.displayName?.trim() ||
+              (user?.email ? user.email.split('@')[0] : 'Usuário')}
           </h1>
           <p className="text-xs text-[#A1A1AA]">
             Resumo executivo de castings, talentos, pacotes e faturamento da agência em tempo real.

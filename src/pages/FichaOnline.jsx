@@ -1,0 +1,1282 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Camera,
+  CheckCircle2,
+  ChevronDown,
+  Loader2,
+  Trash2,
+  Upload,
+  X,
+  AlertCircle,
+  Sparkles,
+} from 'lucide-react';
+import {
+  BUST_WAIST_HIPS_OPTIONS,
+  CATEGORY_OPTIONS,
+  ETHNICITY_OPTIONS,
+  EYES_OPTIONS,
+  GENDER_OPTIONS,
+  HAIR_COLOR_OPTIONS,
+  HEIGHT_OPTIONS,
+  LANGUAGE_OPTIONS,
+  MANNEQUIN_OPTIONS,
+  NATIONALITY_OPTIONS,
+  SHOES_OPTIONS,
+  STATE_OPTIONS,
+  WEIGHT_OPTIONS,
+} from '../data/talentFormOptions';
+import { createPublicTalentFromFichaOnline } from '../services/talentsService';
+
+const INPUT_CLASS =
+  'w-full px-3 py-2.5 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition-colors';
+
+const SELECT_CLASS =
+  'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
+
+export default function FichaOnline() {
+  const [searchParams] = useSearchParams();
+  const unit = searchParams.get('unidade')?.trim() || 'ÉVORA MODELS';
+
+  const profileInputRef = useRef(null);
+  const galleryInputRef = useRef(null);
+  const createdObjectUrlsRef = useRef([]);
+
+  // Dados Pessoais
+  const [stageName, setStageName] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [categories, setCategories] = useState(['1']);
+  const [birthDate, setBirthDate] = useState('');
+  const [gender, setGender] = useState('woman');
+  const [ethnicity, setEthnicity] = useState('');
+  const [nationality, setNationality] = useState('BR');
+  const [city, setCity] = useState('');
+  const [stateUf, setStateUf] = useState('SP');
+  const [languages, setLanguages] = useState(['PT']);
+
+  // Contato & Redes
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [instagram, setInstagram] = useState('');
+  const [tiktok, setTiktok] = useState('');
+  const [portfolioLink, setPortfolioLink] = useState('');
+
+  // Medidas & Características
+  const [height, setHeight] = useState('');
+  const [weight, setWeight] = useState('');
+  const [bust, setBust] = useState('');
+  const [waist, setWaist] = useState('');
+  const [hips, setHips] = useState('');
+  const [mannequin, setMannequin] = useState('');
+  const [shoes, setShoes] = useState('');
+  const [eyes, setEyes] = useState('');
+  const [hairColor, setHairColor] = useState('');
+  const [hasTattoo, setHasTattoo] = useState('no');
+  const [tattooNotes, setTattooNotes] = useState('');
+  const [hasPiercing, setHasPiercing] = useState('no');
+  const [piercingNotes, setPiercingNotes] = useState('');
+  const [toplessRestriction, setToplessRestriction] = useState('no');
+  const [fullNudityRestriction, setFullNudityRestriction] = useState('no');
+  const [bodyRestrictions, setBodyRestrictions] = useState('');
+
+  // Mídia
+  const [profilePhotoFile, setProfilePhotoFile] = useState(null);
+  const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
+  const [galleryItems, setGalleryItems] = useState([]);
+
+  // Submissão
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState({
+    stage: 'idle',
+    completed: 0,
+    total: 0,
+  });
+  const [submitError, setSubmitError] = useState('');
+  const [isSubmitted, setIsSubmitted] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      createdObjectUrlsRef.current.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      });
+    };
+  }, []);
+
+  const toggleCategory = (val) => {
+    setCategories((prev) =>
+      prev.includes(val)
+        ? prev.length > 1
+          ? prev.filter((item) => item !== val)
+          : prev
+        : [...prev, val]
+    );
+  };
+
+  const toggleLanguage = (code) => {
+    setLanguages((prev) =>
+      prev.includes(code)
+        ? prev.length > 1
+          ? prev.filter((item) => item !== code)
+          : prev
+        : [...prev, code]
+    );
+  };
+
+  const handleSelectProfilePhoto = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const objectUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(objectUrl);
+    setProfilePhotoFile(file);
+    setProfilePhotoPreview(objectUrl);
+    e.target.value = '';
+  };
+
+  const handleClearProfilePhoto = () => {
+    setProfilePhotoFile(null);
+    setProfilePhotoPreview('');
+  };
+
+  const handleAddGalleryFiles = (e) => {
+    const files = Array.from(e.target.files || []);
+    if (files.length === 0) return;
+
+    const newItems = files.map((file, idx) => {
+      const objectUrl = URL.createObjectURL(file);
+      createdObjectUrlsRef.current.push(objectUrl);
+      return {
+        id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
+        name: file.name,
+        sizeKB: Math.round(file.size / 1024),
+        mimeType: file.type || 'image/jpeg',
+        category: 'Polaroid / Snap',
+        previewUrl: objectUrl,
+        file,
+      };
+    });
+
+    setGalleryItems((prev) => [...prev, ...newItems]);
+    e.target.value = '';
+  };
+
+  const handleRemoveGalleryItem = (id) => {
+    setGalleryItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const handleUpdateGalleryCategory = (id, nextCategory) => {
+    setGalleryItems((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, category: nextCategory } : item
+      )
+    );
+  };
+
+  const handleResetForm = () => {
+    setStageName('');
+    setFullName('');
+    setCategories(['1']);
+    setBirthDate('');
+    setGender('woman');
+    setEthnicity('');
+    setNationality('BR');
+    setCity('');
+    setStateUf('SP');
+    setLanguages(['PT']);
+    setEmail('');
+    setPhone('');
+    setInstagram('');
+    setTiktok('');
+    setPortfolioLink('');
+    setHeight('');
+    setWeight('');
+    setBust('');
+    setWaist('');
+    setHips('');
+    setMannequin('');
+    setShoes('');
+    setEyes('');
+    setHairColor('');
+    setHasTattoo('no');
+    setTattooNotes('');
+    setHasPiercing('no');
+    setPiercingNotes('');
+    setToplessRestriction('no');
+    setFullNudityRestriction('no');
+    setBodyRestrictions('');
+    setProfilePhotoFile(null);
+    setProfilePhotoPreview('');
+    setGalleryItems([]);
+    setSubmitError('');
+    setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
+    setIsSubmitted(false);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (isSubmitting) return;
+
+    setSubmitError('');
+
+    if (
+      !stageName.trim() ||
+      !fullName.trim() ||
+      !email.trim() ||
+      !phone.trim()
+    ) {
+      setSubmitError(
+        'Preencha os campos obrigatórios: Nome Artístico, Nome Completo, E-mail e Telefone / WhatsApp.'
+      );
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    const [birthYear = '', birthMonth = '', birthDay = ''] = birthDate
+      ? birthDate.split('-')
+      : [];
+
+    const genderIdentity =
+      gender === 'man' ? 'Male' : gender === 'woman' ? 'Female' : 'NonBinary';
+
+    const formData = {
+      personal: {
+        office: unit.toUpperCase() === 'ÉVORA MODELS' ? '2848' : '0',
+        categories,
+        tag: '0',
+        status: '-1',
+        gender,
+        genderIdentity,
+        pronoun: gender === 'man' ? 'ele_dele' : 'ela_dela',
+        stageName: stageName.trim(),
+        fullName: fullName.trim(),
+        birthDay,
+        birthMonth,
+        birthYear,
+        ethnicity,
+        nationality,
+        birthCity: '',
+        languages: languages.map((code, idx) => ({
+          id: idx + 1,
+          language: code,
+          level: code === 'PT' ? 'native' : 'intermediary',
+        })),
+        country: 'BR',
+        state: stateUf,
+        city: city.trim(),
+        currentAddress: '',
+        street: '',
+        streetNumber: '',
+        neighborhood: '',
+        zipCode: '',
+        email: email.trim(),
+        altEmails: [],
+        phones: [
+          {
+            id: 1,
+            type: 'WhatsApp',
+            ddi: '+55',
+            number: phone.trim(),
+            notes: 'Ficha Online',
+          },
+        ],
+        socials: {
+          instagram: instagram.trim(),
+          tiktok: tiktok.trim(),
+          youtube: portfolioLink.trim(),
+          facebook: '',
+          modelsDotCom: portfolioLink.trim(),
+        },
+        packageNotes: '',
+        relatedContacts: [],
+      },
+      measurements: {
+        height,
+        weight,
+        bust,
+        waist,
+        hips,
+        eyes,
+        hairColor,
+        hairDye: 'natural',
+        hairLength: '',
+        hairType: '',
+        shirt: '',
+        mannequin,
+        shoes,
+        skinTone: '',
+        scars: '',
+        hasTattoo,
+        tattooNotes: tattooNotes.trim(),
+        hasPiercing,
+        piercingNotes: piercingNotes.trim(),
+        birthmarks: '',
+        bodyRestrictions: bodyRestrictions.trim(),
+        hasFoodRestriction: 'no',
+        foodRestrictionNotes: '',
+        toplessRestriction,
+        fullNudityRestriction,
+      },
+      skills: {
+        sport: [],
+        drive_pilot: [],
+        music: [],
+        other_skills: [],
+      },
+      career: {
+        careerNotes: '',
+        motherAgency: unit,
+        startYear: '',
+      },
+      admin: {
+        maritalStatus: '',
+        children: '',
+        rg: '',
+        cpf: '',
+        invoicesAsCompany: '',
+        municipalRegistration: '',
+        imageRightsAuthorized: 'no',
+        drtActor: '',
+        drtModel: '',
+        drtPresenter: '',
+      },
+      bankAccounts: [],
+    };
+
+    setIsSubmitting(true);
+    try {
+      await createPublicTalentFromFichaOnline({
+        formData,
+        profilePhotoFile,
+        galleryItems,
+        unit,
+        onProgress: setUploadProgress,
+      });
+
+      setIsSubmitted(true);
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    } catch (err) {
+      console.error('Erro ao enviar ficha online:', err);
+      setSubmitError(
+        err?.message ||
+          'Não foi possível enviar sua ficha no momento. Verifique sua conexão e tente novamente.'
+      );
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  if (isSubmitted) {
+    return (
+      <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex items-center justify-center px-4 py-12">
+        <div className="max-w-lg w-full bg-[#141417] border border-[#27272A] ring-1 ring-inset ring-white/[0.06] rounded-2xl p-8 sm:p-10 text-center space-y-5 shadow-2xl animate-content-fade">
+          <img
+            src="/Management.svg"
+            alt="Pose Manager"
+            className="w-[150px] h-auto mx-auto select-none"
+          />
+
+          <div className="w-14 h-14 rounded-2xl bg-emerald-500/15 border border-emerald-500/25 flex items-center justify-center mx-auto text-emerald-400">
+            <CheckCircle2 className="w-7 h-7" />
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#F4F4F5] tracking-tight">
+              Ficha enviada com sucesso!
+            </h1>
+            <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
+              Recebemos seus dados, medidas e fotografias. A equipe de{' '}
+              <span className="text-[#F4F4F5] font-medium">{unit}</span> fará a
+              análise do seu perfil e entrará em contato em breve.
+            </p>
+          </div>
+
+          <div className="pt-2">
+            <button
+              type="button"
+              onClick={handleResetForm}
+              className="inline-flex items-center justify-center px-5 py-2.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              Enviar outra ficha
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const progressPercent =
+    uploadProgress.total > 0
+      ? Math.round((uploadProgress.completed / uploadProgress.total) * 100)
+      : uploadProgress.stage === 'saving'
+      ? 100
+      : 0;
+
+  return (
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] px-4 py-8 sm:py-12">
+      <div className="max-w-2xl mx-auto space-y-6">
+        {/* Editorial Header */}
+        <header className="text-center space-y-2 pb-2">
+          <img
+            src="/Management.svg"
+            alt="Pose Manager"
+            className="w-[160px] h-auto mx-auto mb-3 select-none"
+          />
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141417] border border-[#27272A] text-[11px] font-medium uppercase tracking-widest text-[#A1A1AA]">
+            <Sparkles className="w-3 h-3 text-[#F4F4F5]" />
+            <span>{unit}</span>
+          </span>
+          <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#F4F4F5] tracking-tight pt-1">
+            Ficha de Cadastro de Talento
+          </h1>
+          <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+            Preencha suas informações, medidas e envie suas polaroids ou fotos
+            recentes para avaliação da agência.
+          </p>
+        </header>
+
+        {submitError && (
+          <div className="bg-[#141417] border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-xs text-red-400 animate-content-fade">
+            <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="leading-relaxed">{submitError}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-5">
+          {/* Card 1: Dados Pessoais */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A]">
+              <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                Dados Pessoais
+              </h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Identificação básica e idiomas falados
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nome Artístico <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={stageName}
+                    onChange={(e) => setStageName(e.target.value)}
+                    placeholder="Como deseja ser chamado(a)"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nome Completo <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    placeholder="Nome civil completo"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Categorias */}
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Categoria(s)
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORY_OPTIONS.map((cat) => {
+                    const active = categories.includes(cat.value);
+                    return (
+                      <button
+                        key={cat.value}
+                        type="button"
+                        onClick={() => toggleCategory(cat.value)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#27272A] text-white border-zinc-500'
+                            : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Data de Nascimento
+                  </label>
+                  <input
+                    type="date"
+                    value={birthDate}
+                    onChange={(e) => setBirthDate(e.target.value)}
+                    className={`${INPUT_CLASS} h-10 [color-scheme:dark]`}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Gênero
+                  </label>
+                  <div className="grid grid-cols-3 gap-2">
+                    {GENDER_OPTIONS.map((opt) => {
+                      const active = gender === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setGender(opt.value)}
+                          className={`h-10 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#27272A] text-white border-zinc-500'
+                              : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Etnia
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={ethnicity}
+                      onChange={(e) => setEthnicity(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      <option value="">Selecione</option>
+                      {ETHNICITY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nacionalidade
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={nationality}
+                      onChange={(e) => setNationality(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      {NATIONALITY_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Cidade Atual
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Ex: São Paulo"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Estado (UF)
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={stateUf}
+                      onChange={(e) => setStateUf(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      {STATE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Idiomas
+                </label>
+                <div className="flex flex-wrap gap-2">
+                  {LANGUAGE_OPTIONS.map((lang) => {
+                    const active = languages.includes(lang.value);
+                    return (
+                      <button
+                        key={lang.value}
+                        type="button"
+                        onClick={() => toggleLanguage(lang.value)}
+                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-[#27272A] text-white border-zinc-500'
+                            : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                        }`}
+                      >
+                        {lang.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Card 2: Contato & Redes */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A]">
+              <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                Contato &amp; Redes Sociais
+              </h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Canais para retorno de castings e trabalhos
+              </p>
+            </div>
+
+            <div className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    E-mail <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="seuemail@exemplo.com"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Telefone / WhatsApp <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="(11) 99999-9999"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Instagram
+                  </label>
+                  <input
+                    type="text"
+                    value={instagram}
+                    onChange={(e) => setInstagram(e.target.value)}
+                    placeholder="@usuario"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    TikTok
+                  </label>
+                  <input
+                    type="text"
+                    value={tiktok}
+                    onChange={(e) => setTiktok(e.target.value)}
+                    placeholder="@usuario"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Portfólio / Links (opcional)
+                </label>
+                <input
+                  type="text"
+                  value={portfolioLink}
+                  onChange={(e) => setPortfolioLink(e.target.value)}
+                  placeholder="https://models.com/... ou link do portfólio"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Card 3: Medidas & Características */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A]">
+              <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                Medidas &amp; Características
+              </h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Medidas atualizadas e observações corporais
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Altura
+                </label>
+                <div className="relative">
+                  <select
+                    value={height}
+                    onChange={(e) => setHeight(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {HEIGHT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Peso
+                </label>
+                <div className="relative">
+                  <select
+                    value={weight}
+                    onChange={(e) => setWeight(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {WEIGHT_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Busto / Tórax
+                </label>
+                <div className="relative">
+                  <select
+                    value={bust}
+                    onChange={(e) => setBust(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Cintura
+                </label>
+                <div className="relative">
+                  <select
+                    value={waist}
+                    onChange={(e) => setWaist(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Quadril
+                </label>
+                <div className="relative">
+                  <select
+                    value={hips}
+                    onChange={(e) => setHips(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Manequim
+                </label>
+                <div className="relative">
+                  <select
+                    value={mannequin}
+                    onChange={(e) => setMannequin(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {MANNEQUIN_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Sapato
+                </label>
+                <div className="relative">
+                  <select
+                    value={shoes}
+                    onChange={(e) => setShoes(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {SHOES_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Olhos
+                </label>
+                <div className="relative">
+                  <select
+                    value={eyes}
+                    onChange={(e) => setEyes(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {EYES_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div className="col-span-2 sm:col-span-1">
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Cabelo
+                </label>
+                <div className="relative">
+                  <select
+                    value={hairColor}
+                    onChange={(e) => setHairColor(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {HAIR_COLOR_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+            </div>
+
+            {/* Tatuagem & Piercing */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#27272A]">
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-zinc-400">
+                  Possui tatuagem?
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'no', label: 'Não' },
+                    { value: 'yes', label: 'Sim' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setHasTattoo(opt.value)}
+                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        hasTattoo === opt.value
+                          ? 'bg-[#27272A] text-white border-zinc-500'
+                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {hasTattoo === 'yes' && (
+                  <input
+                    type="text"
+                    value={tattooNotes}
+                    onChange={(e) => setTattooNotes(e.target.value)}
+                    placeholder="Locais e tamanho aproximado"
+                    className={INPUT_CLASS}
+                  />
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-zinc-400">
+                  Possui piercing?
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'no', label: 'Não' },
+                    { value: 'yes', label: 'Sim' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setHasPiercing(opt.value)}
+                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        hasPiercing === opt.value
+                          ? 'bg-[#27272A] text-white border-zinc-500'
+                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {hasPiercing === 'yes' && (
+                  <input
+                    type="text"
+                    value={piercingNotes}
+                    onChange={(e) => setPiercingNotes(e.target.value)}
+                    placeholder="Locais"
+                    className={INPUT_CLASS}
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Restrições Fotográficas */}
+            <div className="space-y-3 pt-2 border-t border-[#27272A]">
+              <p className="text-xs font-medium text-zinc-400">
+                Restrições para sessão fotográfica
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="flex items-center justify-between gap-3 bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5">
+                  <span className="text-xs text-[#F4F4F5]">Topless</span>
+                  <div className="inline-flex gap-1.5">
+                    {[
+                      { value: 'no', label: 'Não' },
+                      { value: 'yes', label: 'Sim' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setToplessRestriction(opt.value)}
+                        className={`px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
+                          toplessRestriction === opt.value
+                            ? 'bg-[#27272A] text-white border-zinc-500 font-medium'
+                            : 'bg-transparent text-zinc-400 border-[#27272A]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-3 bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5">
+                  <span className="text-xs text-[#F4F4F5]">Nudez total</span>
+                  <div className="inline-flex gap-1.5">
+                    {[
+                      { value: 'no', label: 'Não' },
+                      { value: 'yes', label: 'Sim' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setFullNudityRestriction(opt.value)}
+                        className={`px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
+                          fullNudityRestriction === opt.value
+                            ? 'bg-[#27272A] text-white border-zinc-500 font-medium'
+                            : 'bg-transparent text-zinc-400 border-[#27272A]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <input
+                type="text"
+                value={bodyRestrictions}
+                onChange={(e) => setBodyRestrictions(e.target.value)}
+                placeholder="Outras restrições (ex: lingerie, biquíni, marcas específicas)..."
+                className={INPUT_CLASS}
+              />
+            </div>
+          </section>
+
+          {/* Card 4: Foto de Perfil & Polaroids / Composites */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A]">
+              <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                Foto de Perfil &amp; Polaroids / Composites
+              </h2>
+              <p className="text-xs text-[#A1A1AA] mt-0.5">
+                Prefira fotos bem iluminadas e naturais (rosto e corpo inteiro)
+              </p>
+            </div>
+
+            {/* Foto de Perfil */}
+            <div className="space-y-2.5">
+              <label className="block text-xs font-medium text-zinc-400">
+                Foto de Perfil Principal
+              </label>
+              <input
+                ref={profileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleSelectProfilePhoto}
+                className="hidden"
+              />
+
+              {profilePhotoPreview ? (
+                <div className="flex items-center gap-4 bg-[#09090B] border border-[#27272A] rounded-xl p-3">
+                  <div className="w-20 aspect-[3/4] rounded-lg overflow-hidden border border-[#27272A] shrink-0">
+                    <img
+                      src={profilePhotoPreview}
+                      alt="Prévia da foto de perfil"
+                      className="w-full h-full object-cover object-top"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0 space-y-2">
+                    <p className="text-xs font-medium text-[#F4F4F5] truncate">
+                      {profilePhotoFile?.name || 'Foto selecionada'}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        onClick={() => profileInputRef.current?.click()}
+                        className="px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs text-[#F4F4F5] transition-colors cursor-pointer"
+                      >
+                        Trocar foto
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleClearProfilePhoto}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-xs text-[#A1A1AA] transition-colors cursor-pointer"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                        <span>Remover</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => profileInputRef.current?.click()}
+                  className="w-full bg-[#09090B] border border-dashed border-[#27272A] hover:border-zinc-500 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
+                >
+                  <Camera className="w-6 h-6 text-[#A1A1AA]" />
+                  <span className="text-xs font-medium text-[#F4F4F5]">
+                    Selecionar foto de perfil
+                  </span>
+                  <span className="text-[11px] text-zinc-500">
+                    Proporção 3:4 recomendada • JPG, PNG ou WEBP
+                  </span>
+                </button>
+              )}
+            </div>
+
+            {/* Galeria Polaroids / Composites */}
+            <div className="space-y-3 pt-2 border-t border-[#27272A]">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-zinc-400">
+                  Polaroids, Composites &amp; Book
+                </label>
+                <span className="text-[11px] text-[#A1A1AA] tabular-nums">
+                  {galleryItems.length}{' '}
+                  {galleryItems.length === 1 ? 'foto' : 'fotos'}
+                </span>
+              </div>
+
+              <input
+                ref={galleryInputRef}
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={handleAddGalleryFiles}
+                className="hidden"
+              />
+
+              <button
+                type="button"
+                onClick={() => galleryInputRef.current?.click()}
+                className="w-full bg-[#09090B] border border-dashed border-[#27272A] hover:border-zinc-500 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
+              >
+                <Upload className="w-6 h-6 text-[#A1A1AA]" />
+                <span className="text-xs font-medium text-[#F4F4F5]">
+                  Toque para adicionar múltiplas fotos
+                </span>
+                <span className="text-[11px] text-zinc-500">
+                  Envie polaroids digitais, composites ou fotos do book
+                </span>
+              </button>
+
+              {galleryItems.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
+                  {galleryItems.map((item) => (
+                    <div
+                      key={item.id}
+                      className="bg-[#09090B] border border-[#27272A] rounded-xl overflow-hidden"
+                    >
+                      <div className="relative aspect-[3/4] bg-[#141417]">
+                        <img
+                          src={item.previewUrl}
+                          alt={item.name}
+                          className="w-full h-full object-cover object-top"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveGalleryItem(item.id)}
+                          aria-label="Remover foto"
+                          className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-red-500 text-white transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                      <div className="p-2 border-t border-[#27272A]">
+                        <select
+                          value={item.category}
+                          onChange={(e) =>
+                            handleUpdateGalleryCategory(item.id, e.target.value)
+                          }
+                          className="w-full px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-lg text-[#F4F4F5] outline-none cursor-pointer"
+                        >
+                          <option value="Polaroid / Snap">Polaroid / Snap</option>
+                          <option value="Composite">Composite</option>
+                          <option value="Book">Book / Portfólio</option>
+                        </select>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Upload Progress + Submit Button */}
+          <div className="space-y-3 pt-1">
+            {isSubmitting && (
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="text-[#F4F4F5] font-medium">
+                    {uploadProgress.stage === 'uploading' &&
+                    uploadProgress.total > 0
+                      ? `Enviando fotos (${uploadProgress.completed} de ${uploadProgress.total})...`
+                      : 'Salvando ficha na agência...'}
+                  </span>
+                  <span className="text-[#A1A1AA] tabular-nums">
+                    {progressPercent}%
+                  </span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-[#09090B] overflow-hidden">
+                  <div
+                    className="h-full bg-[#FAFAFA] transition-all duration-300"
+                    style={{ width: `${Math.max(8, progressPercent)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={isSubmitting}
+              className="w-full py-3.5 px-6 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs sm:text-sm font-semibold uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>ENVIANDO FICHA...</span>
+                </>
+              ) : (
+                <span>ENVIAR FICHA PARA AVALIAÇÃO</span>
+              )}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  );
+}

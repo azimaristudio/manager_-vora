@@ -79,6 +79,8 @@ export default function TalentCard({
       ? talent.categories
       : [talent.category || 'Modelo'];
   const initials = getTalentInitials(talent);
+  const isFichaOnlinePending =
+    talent.source === 'ficha_online' && talent.status === 'Stand by';
 
   return (
     <article
@@ -223,6 +225,12 @@ export default function TalentCard({
               <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
               {talent.status || 'Ativo'}
             </span>
+
+            {isFichaOnlinePending && (
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
+                Ficha Online
+              </span>
+            )}
 
             {categories.slice(0, 3).map((cat) => (
               <span

@@ -7,9 +7,10 @@ export default function UserDropdown({ onClose }) {
   const navigate = useNavigate();
   const { user, logout } = useAuth();
 
-  const displayName = user?.displayName || user?.email || 'Usuário';
-  const secondaryLabel =
-    user?.displayName && user?.email ? user.email : 'Pose Manager';
+  const displayName =
+    user?.displayName?.trim() ||
+    (user?.email ? user.email.split('@')[0] : 'Usuário');
+  const secondaryLabel = user?.email || 'Pose Manager';
 
   const handleNavigate = (path) => {
     if (onClose) onClose();
@@ -36,19 +37,28 @@ export default function UserDropdown({ onClose }) {
       <div className="absolute -top-1.5 right-4 w-3 h-3 bg-[#141417] border-t border-l border-[#27272A] rotate-45" />
 
       {/* Cabeçalho do Dropdown: Usuário autenticado via Firebase Auth */}
-      <div className="relative px-3.5 pb-2 border-b border-[#27272A]/60 mb-1">
-        <p
-          title={displayName}
-          className="text-xs text-[#F4F4F5] leading-tight font-medium truncate"
-        >
-          {displayName}
-        </p>
-        <p
-          title={secondaryLabel}
-          className="text-[11px] text-[#A1A1AA] tracking-tight mt-0.5 truncate"
-        >
-          {secondaryLabel}
-        </p>
+      <div className="relative px-3.5 pb-2.5 border-b border-[#27272A]/60 mb-1 flex items-center gap-2.5">
+        {user?.photoURL && (
+          <img
+            src={user.photoURL}
+            alt={displayName}
+            className="w-8 h-8 rounded-full object-cover border border-[#27272A] shrink-0"
+          />
+        )}
+        <div className="min-w-0">
+          <p
+            title={displayName}
+            className="text-xs text-[#F4F4F5] leading-tight font-medium truncate"
+          >
+            {displayName}
+          </p>
+          <p
+            title={secondaryLabel}
+            className="text-[11px] text-[#A1A1AA] tracking-tight mt-0.5 truncate"
+          >
+            {secondaryLabel}
+          </p>
+        </div>
       </div>
 
       {/* Primeira secção (links): Minha conta */}
