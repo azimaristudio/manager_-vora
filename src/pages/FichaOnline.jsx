@@ -5,8 +5,8 @@ import {
   CheckCircle2,
   ChevronDown,
   Loader2,
+  Plus,
   Trash2,
-  Upload,
   X,
   AlertCircle,
   Sparkles,
@@ -14,14 +14,13 @@ import {
 } from 'lucide-react';
 import {
   BUST_WAIST_HIPS_OPTIONS,
-  CATEGORY_OPTIONS,
   ETHNICITY_OPTIONS,
   EYES_OPTIONS,
   GENDER_OPTIONS,
   HAIR_COLOR_OPTIONS,
   HEIGHT_OPTIONS,
+  LANGUAGE_LEVEL_OPTIONS,
   LANGUAGE_OPTIONS,
-  MANNEQUIN_OPTIONS,
   NATIONALITY_OPTIONS,
   SHOES_OPTIONS,
   WEIGHT_OPTIONS,
@@ -40,12 +39,38 @@ const INPUT_CLASS =
 const SELECT_CLASS =
   'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
 
+const FICHA_CATEGORY_OPTIONS = [
+  { value: '1', label: 'Modelo' },
+  { value: '2', label: 'Ator / Atriz' },
+  { value: '4', label: 'Influenciador / Digital' },
+  { value: '5', label: 'Figurante' },
+  { value: '3', label: 'Celebridade' },
+];
+
+const FICHA_LANGUAGE_OPTIONS = [
+  ...LANGUAGE_OPTIONS,
+  { value: 'OUTRO', label: 'Outro' },
+];
+
+const MANNEQUIN_LETTER_OPTIONS = ['PP', 'P', 'M', 'G', 'GG', 'XG'];
+const MANNEQUIN_NUMBER_OPTIONS = [
+  '34',
+  '36',
+  '38',
+  '40',
+  '42',
+  '44',
+  '46',
+  '48',
+  '50',
+  '52',
+];
+
 export default function FichaOnline() {
   const [searchParams] = useSearchParams();
   const unit = searchParams.get('unidade')?.trim() || 'ÉVORA MODELS';
 
   const profileInputRef = useRef(null);
-  const galleryInputRef = useRef(null);
   const streetNumberRef = useRef(null);
   const lastFetchedCepRef = useRef('');
   const cepAbortRef = useRef(null);
@@ -59,7 +84,9 @@ export default function FichaOnline() {
   const [gender, setGender] = useState('woman');
   const [ethnicity, setEthnicity] = useState('');
   const [nationality, setNationality] = useState('BR');
-  const [languages, setLanguages] = useState(['PT']);
+  const [languages, setLanguages] = useState([
+    { id: 1, language: 'PT', level: 'native' },
+  ]);
 
   // Residência e Endereço
   const [zipCode, setZipCode] = useState('');
@@ -86,6 +113,7 @@ export default function FichaOnline() {
   const [bust, setBust] = useState('');
   const [waist, setWaist] = useState('');
   const [hips, setHips] = useState('');
+  const [mannequinMode, setMannequinMode] = useState('letters');
   const [mannequin, setMannequin] = useState('');
   const [shoes, setShoes] = useState('');
   const [eyes, setEyes] = useState('');
@@ -94,6 +122,8 @@ export default function FichaOnline() {
   const [tattooNotes, setTattooNotes] = useState('');
   const [hasPiercing, setHasPiercing] = useState('no');
   const [piercingNotes, setPiercingNotes] = useState('');
+  const [hasScar, setHasScar] = useState('no');
+  const [scarNotes, setScarNotes] = useState('');
   const [toplessRestriction, setToplessRestriction] = useState('no');
   const [fullNudityRestriction, setFullNudityRestriction] = useState('no');
   const [bodyRestrictions, setBodyRestrictions] = useState('');
@@ -101,7 +131,6 @@ export default function FichaOnline() {
   // Mídia
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
-  const [galleryItems, setGalleryItems] = useState([]);
 
   // Submissão
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -188,14 +217,29 @@ export default function FichaOnline() {
     );
   };
 
-  const toggleLanguage = (code) => {
+  const handleAddLanguage = () => {
+    setLanguages((prev) => [
+      ...prev,
+      { id: Date.now() + Math.random(), language: 'EN', level: 'intermediary' },
+    ]);
+  };
+
+  const handleUpdateLanguage = (id, key, value) => {
     setLanguages((prev) =>
-      prev.includes(code)
-        ? prev.length > 1
-          ? prev.filter((item) => item !== code)
-          : prev
-        : [...prev, code]
+      prev.map((item) => (item.id === id ? { ...item, [key]: value } : item))
     );
+  };
+
+  const handleRemoveLanguage = (id) => {
+    setLanguages((prev) =>
+      prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
+    );
+  };
+
+  const handleChangeMannequinMode = (nextMode) => {
+    if (nextMode === mannequinMode) return;
+    setMannequinMode(nextMode);
+    setMannequin('');
   };
 
   const handleSelectProfilePhoto = (e) => {
@@ -211,40 +255,6 @@ export default function FichaOnline() {
   const handleClearProfilePhoto = () => {
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
-  };
-
-  const handleAddGalleryFiles = (e) => {
-    const files = Array.from(e.target.files || []);
-    if (files.length === 0) return;
-
-    const newItems = files.map((file, idx) => {
-      const objectUrl = URL.createObjectURL(file);
-      createdObjectUrlsRef.current.push(objectUrl);
-      return {
-        id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-        name: file.name,
-        sizeKB: Math.round(file.size / 1024),
-        mimeType: file.type || 'image/jpeg',
-        category: 'Polaroid / Snap',
-        previewUrl: objectUrl,
-        file,
-      };
-    });
-
-    setGalleryItems((prev) => [...prev, ...newItems]);
-    e.target.value = '';
-  };
-
-  const handleRemoveGalleryItem = (id) => {
-    setGalleryItems((prev) => prev.filter((item) => item.id !== id));
-  };
-
-  const handleUpdateGalleryCategory = (id, nextCategory) => {
-    setGalleryItems((prev) =>
-      prev.map((item) =>
-        item.id === id ? { ...item, category: nextCategory } : item
-      )
-    );
   };
 
   const handleResetForm = () => {
@@ -266,7 +276,7 @@ export default function FichaOnline() {
     setIsFetchingCep(false);
     setCepError('');
     lastFetchedCepRef.current = '';
-    setLanguages(['PT']);
+    setLanguages([{ id: 1, language: 'PT', level: 'native' }]);
     setEmail('');
     setPhone('');
     setInstagram('');
@@ -277,6 +287,7 @@ export default function FichaOnline() {
     setBust('');
     setWaist('');
     setHips('');
+    setMannequinMode('letters');
     setMannequin('');
     setShoes('');
     setEyes('');
@@ -285,12 +296,13 @@ export default function FichaOnline() {
     setTattooNotes('');
     setHasPiercing('no');
     setPiercingNotes('');
+    setHasScar('no');
+    setScarNotes('');
     setToplessRestriction('no');
     setFullNudityRestriction('no');
     setBodyRestrictions('');
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
-    setGalleryItems([]);
     setSubmitError('');
     setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
     setIsSubmitted(false);
@@ -344,10 +356,10 @@ export default function FichaOnline() {
         ethnicity,
         nationality,
         birthCity: '',
-        languages: languages.map((code, idx) => ({
+        languages: languages.map((item, idx) => ({
           id: idx + 1,
-          language: code,
-          level: code === 'PT' ? 'native' : 'intermediary',
+          language: item.language,
+          level: item.level,
         })),
         country,
         state: stateName.trim(),
@@ -391,13 +403,16 @@ export default function FichaOnline() {
         hairType: '',
         shirt: '',
         mannequin,
+        clothingSize: mannequin,
         shoes,
         skinTone: '',
-        scars: '',
+        scars: hasScar === 'yes' ? scarNotes.trim() || 'Sim' : '',
+        hasScar,
+        scarNotes: hasScar === 'yes' ? scarNotes.trim() : '',
         hasTattoo,
-        tattooNotes: tattooNotes.trim(),
+        tattooNotes: hasTattoo === 'yes' ? tattooNotes.trim() : '',
         hasPiercing,
-        piercingNotes: piercingNotes.trim(),
+        piercingNotes: hasPiercing === 'yes' ? piercingNotes.trim() : '',
         birthmarks: '',
         bodyRestrictions: bodyRestrictions.trim(),
         hasFoodRestriction: 'no',
@@ -436,7 +451,7 @@ export default function FichaOnline() {
       await createPublicTalentFromFichaOnline({
         formData,
         profilePhotoFile,
-        galleryItems,
+        galleryItems: [],
         unit,
         onProgress: setUploadProgress,
       });
@@ -475,7 +490,7 @@ export default function FichaOnline() {
               Ficha enviada com sucesso!
             </h1>
             <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
-              Recebemos seus dados, medidas e fotografias. A equipe de{' '}
+              Recebemos seus dados, medidas e foto de perfil. A equipe de{' '}
               <span className="text-[#F4F4F5] font-medium">{unit}</span> fará a
               análise do seu perfil e entrará em contato em breve.
             </p>
@@ -520,8 +535,8 @@ export default function FichaOnline() {
             Ficha de Cadastro de Talento
           </h1>
           <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
-            Preencha suas informações, medidas e envie suas polaroids ou fotos
-            recentes para avaliação da agência.
+            Preencha suas informações, medidas e envie sua foto de perfil para
+            avaliação da agência.
           </p>
         </header>
 
@@ -581,7 +596,7 @@ export default function FichaOnline() {
                   Categoria(s)
                 </label>
                 <div className="flex flex-wrap gap-2">
-                  {CATEGORY_OPTIONS.map((cat) => {
+                  {FICHA_CATEGORY_OPTIONS.map((cat) => {
                     const active = categories.includes(cat.value);
                     return (
                       <button
@@ -683,28 +698,76 @@ export default function FichaOnline() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Idiomas
-                </label>
-                <div className="flex flex-wrap gap-2">
-                  {LANGUAGE_OPTIONS.map((lang) => {
-                    const active = languages.includes(lang.value);
-                    return (
-                      <button
-                        key={lang.value}
-                        type="button"
-                        onClick={() => toggleLanguage(lang.value)}
-                        className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-[#27272A] text-white border-zinc-500'
-                            : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
-                        }`}
-                      >
-                        {lang.label}
-                      </button>
-                    );
-                  })}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Idiomas &amp; Nível de fluência
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleAddLanguage}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-transparent border border-[#27272A] hover:border-zinc-500 hover:bg-[#27272A]/40 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>Adicionar idioma</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {languages.map((item) => (
+                    <div
+                      key={item.id}
+                      className="grid grid-cols-12 gap-2.5 items-center"
+                    >
+                      <div className="col-span-6 relative">
+                        <select
+                          value={item.language}
+                          onChange={(e) =>
+                            handleUpdateLanguage(item.id, 'language', e.target.value)
+                          }
+                          aria-label="Idioma"
+                          className={SELECT_CLASS}
+                        >
+                          {FICHA_LANGUAGE_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+
+                      <div className="col-span-5 relative">
+                        <select
+                          value={item.level}
+                          onChange={(e) =>
+                            handleUpdateLanguage(item.id, 'level', e.target.value)
+                          }
+                          aria-label="Nível de fluência"
+                          className={SELECT_CLASS}
+                        >
+                          {LANGUAGE_LEVEL_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>
+                              {opt.label}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
+
+                      <div className="col-span-1 flex justify-end">
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveLanguage(item.id)}
+                          disabled={languages.length <= 1}
+                          aria-label="Remover idioma"
+                          className="h-10 w-10 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-[#A1A1AA] disabled:opacity-35 disabled:hover:border-[#27272A] disabled:hover:text-[#A1A1AA] disabled:cursor-not-allowed flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
               </div>
             </div>
@@ -1082,10 +1145,31 @@ export default function FichaOnline() {
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Manequim
-                </label>
+              <div className="col-span-2 sm:col-span-1">
+                <div className="flex items-center justify-between gap-2 mb-1.5">
+                  <label className="block text-xs font-medium text-zinc-400">
+                    Manequim
+                  </label>
+                  <div className="inline-flex rounded-md bg-[#09090B] border border-[#27272A] p-0.5">
+                    {[
+                      { value: 'letters', label: 'Letras' },
+                      { value: 'numbers', label: 'Números' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => handleChangeMannequinMode(opt.value)}
+                        className={`px-2 py-0.5 rounded-[5px] text-[10px] font-medium transition-colors cursor-pointer ${
+                          mannequinMode === opt.value
+                            ? 'bg-[#27272A] text-white'
+                            : 'text-zinc-400 hover:text-[#F4F4F5]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
                 <div className="relative">
                   <select
                     value={mannequin}
@@ -1093,9 +1177,12 @@ export default function FichaOnline() {
                     className={SELECT_CLASS}
                   >
                     <option value="">Selecione</option>
-                    {MANNEQUIN_OPTIONS.map((opt) => (
-                      <option key={opt.value} value={opt.value}>
-                        {opt.label}
+                    {(mannequinMode === 'letters'
+                      ? MANNEQUIN_LETTER_OPTIONS
+                      : MANNEQUIN_NUMBER_OPTIONS
+                    ).map((size) => (
+                      <option key={size} value={size}>
+                        {size}
                       </option>
                     ))}
                   </select>
@@ -1167,8 +1254,8 @@ export default function FichaOnline() {
               </div>
             </div>
 
-            {/* Tatuagem & Piercing */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#27272A]">
+            {/* Tatuagem, Piercing & Cicatriz */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#27272A]">
               <div className="space-y-2">
                 <label className="block text-xs font-medium text-zinc-400">
                   Possui tatuagem?
@@ -1232,6 +1319,40 @@ export default function FichaOnline() {
                     value={piercingNotes}
                     onChange={(e) => setPiercingNotes(e.target.value)}
                     placeholder="Locais"
+                    className={INPUT_CLASS}
+                  />
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label className="block text-xs font-medium text-zinc-400">
+                  Possui cicatriz?
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  {[
+                    { value: 'no', label: 'Não' },
+                    { value: 'yes', label: 'Sim' },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setHasScar(opt.value)}
+                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                        hasScar === opt.value
+                          ? 'bg-[#27272A] text-white border-zinc-500'
+                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+                {hasScar === 'yes' && (
+                  <input
+                    type="text"
+                    value={scarNotes}
+                    onChange={(e) => setScarNotes(e.target.value)}
+                    placeholder="Descreva a cicatriz (localização, tamanho, visibilidade)..."
                     className={INPUT_CLASS}
                   />
                 )}
@@ -1302,14 +1423,14 @@ export default function FichaOnline() {
             </div>
           </section>
 
-          {/* Card 4: Foto de Perfil & Polaroids / Composites */}
+          {/* Card 4: Foto de Perfil */}
           <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                Foto de Perfil &amp; Polaroids / Composites
+                Foto de Perfil
               </h2>
               <p className="text-xs text-[#A1A1AA] mt-0.5">
-                Prefira fotos bem iluminadas e naturais (rosto e corpo inteiro)
+                Prefira uma foto nítida, bem iluminada e natural do seu rosto
               </p>
             </div>
 
@@ -1374,82 +1495,6 @@ export default function FichaOnline() {
                 </button>
               )}
             </div>
-
-            {/* Galeria Polaroids / Composites */}
-            <div className="space-y-3 pt-2 border-t border-[#27272A]">
-              <div className="flex items-center justify-between gap-2">
-                <label className="text-xs font-medium text-zinc-400">
-                  Polaroids, Composites &amp; Book
-                </label>
-                <span className="text-[11px] text-[#A1A1AA] tabular-nums">
-                  {galleryItems.length}{' '}
-                  {galleryItems.length === 1 ? 'foto' : 'fotos'}
-                </span>
-              </div>
-
-              <input
-                ref={galleryInputRef}
-                type="file"
-                accept="image/*"
-                multiple
-                onChange={handleAddGalleryFiles}
-                className="hidden"
-              />
-
-              <button
-                type="button"
-                onClick={() => galleryInputRef.current?.click()}
-                className="w-full bg-[#09090B] border border-dashed border-[#27272A] hover:border-zinc-500 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
-              >
-                <Upload className="w-6 h-6 text-[#A1A1AA]" />
-                <span className="text-xs font-medium text-[#F4F4F5]">
-                  Toque para adicionar múltiplas fotos
-                </span>
-                <span className="text-[11px] text-zinc-500">
-                  Envie polaroids digitais, composites ou fotos do book
-                </span>
-              </button>
-
-              {galleryItems.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-1">
-                  {galleryItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="bg-[#09090B] border border-[#27272A] rounded-xl overflow-hidden"
-                    >
-                      <div className="relative aspect-[3/4] bg-[#141417]">
-                        <img
-                          src={item.previewUrl}
-                          alt={item.name}
-                          className="w-full h-full object-cover object-top"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveGalleryItem(item.id)}
-                          aria-label="Remover foto"
-                          className="absolute top-1.5 right-1.5 p-1.5 rounded-lg bg-black/75 hover:bg-red-500 text-white transition-colors cursor-pointer"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <div className="p-2 border-t border-[#27272A]">
-                        <select
-                          value={item.category}
-                          onChange={(e) =>
-                            handleUpdateGalleryCategory(item.id, e.target.value)
-                          }
-                          className="w-full px-2 py-1 text-[11px] bg-[#141417] border border-[#27272A] rounded-lg text-[#F4F4F5] outline-none cursor-pointer"
-                        >
-                          <option value="Polaroid / Snap">Polaroid / Snap</option>
-                          <option value="Composite">Composite</option>
-                          <option value="Book">Book / Portfólio</option>
-                        </select>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
           </section>
 
           {/* Upload Progress + Submit Button */}
@@ -1460,7 +1505,7 @@ export default function FichaOnline() {
                   <span className="text-[#F4F4F5] font-medium">
                     {uploadProgress.stage === 'uploading' &&
                     uploadProgress.total > 0
-                      ? `Enviando fotos (${uploadProgress.completed} de ${uploadProgress.total})...`
+                      ? 'Enviando foto de perfil...'
                       : 'Salvando ficha na agência...'}
                   </span>
                   <span className="text-[#A1A1AA] tabular-nums">
