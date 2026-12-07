@@ -1142,7 +1142,9 @@ export default function Talentos({
                     onOpenOverview={(t, tab = 'Info') =>
                       setOverviewState({ talent: t, tab })
                     }
-                    onOpenCompoMake={() => navigate('/compomake')}
+                    onOpenCompoMake={(t) =>
+                      navigate('/compomake', { state: { talent: t || talent } })
+                    }
                     onEditTalent={handleEditTalent}
                     onMarkInactive={handleMarkInactive}
                     onRequestDelete={requestDeleteSingle}
@@ -1159,7 +1161,9 @@ export default function Talentos({
                 onOpenOverview={(t, tab = 'Info') =>
                   setOverviewState({ talent: t, tab })
                 }
-                onOpenCompoMake={() => navigate('/compomake')}
+                onOpenCompoMake={(t) =>
+                  navigate('/compomake', { state: t ? { talent: t } : undefined })
+                }
                 onEditTalent={handleEditTalent}
                 onMarkInactive={handleMarkInactive}
                 onRequestDelete={requestDeleteSingle}
@@ -1232,7 +1236,11 @@ export default function Talentos({
         talent={overviewState.talent}
         initialTab={overviewState.tab}
         onClose={() => setOverviewState({ talent: null, tab: 'Info' })}
-        onOpenCompoMake={() => navigate('/compomake')}
+        onOpenCompoMake={(t) =>
+          navigate('/compomake', {
+            state: { talent: t || overviewState.talent },
+          })
+        }
         onEditTalent={handleEditTalent}
         onRequestDelete={requestDeleteSingle}
       />

@@ -1,94 +1,597 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
-  Move,
-  Crop,
-  ZoomIn,
-  ZoomOut,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   ArrowDown,
+  ZoomIn,
+  ZoomOut,
   RotateCcw,
   RotateCw,
-  MoveHorizontal,
-  MoveVertical,
+  FlipHorizontal2,
+  FlipVertical2,
   RefreshCw,
+  Upload,
+  Check,
   CheckCircle2,
   Eye,
   X,
+  Plus,
+  Users,
+  Loader2,
+  Trash2,
+  Image as ImageIcon,
 } from 'lucide-react';
+import CompoMakeModal, { COMPOMAKE_DESIGNS } from './CompoMakeModal';
+import { uploadImageToCloudinary } from '../services/cloudinaryService';
+import { updateTalent } from '../services/talentsService';
 
-const INITIAL_SELECTED_ATTRS = [
-  { id: 'altura', label: 'Altura', value: '180/5\'11"' },
-  { id: 'olhos', label: 'Olhos', value: 'Avelãs' },
-  { id: 'cabelo', label: 'Cabelo', value: 'Loiro' },
-  { id: 'manequim', label: 'Manequim', value: '32x4.5 BR' },
-  { id: 'sapato', label: 'Sapato', value: '36.5/35.5 BR' },
-];
+const EDITOR_FRAME_WIDTH = 280;
 
-const INITIAL_AVAILABLE_ATTRS = [
-  { id: 'nacionalidade', label: 'Nacionalidade', value: 'Brasil' },
-  { id: 'peso', label: 'Peso', value: '15/33.1' },
-  { id: 'coloracao', label: 'Coloração', value: 'natural' },
-  { id: 'tipo_cabelo', label: 'Tipo de cabelo', value: 'Liso' },
-  { id: 'nascimento', label: 'Data de Nascimento', value: '05/04/2004' },
-  { id: 'residencia', label: 'Residencia', value: 'Recife' },
-  { id: 'idiomas', label: 'Idiomas', value: 'Inglês Avançado / Português Nativo' },
-];
+function createDefaultSlot(index, imageUrl = null) {
+  return {
+    id: `slot-${index}`,
+    index,
+    label: index === 0 ? 'Capa' : `Verso ${index}`,
+    imageUrl: imageUrl || null,
+    localFile: null,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+  };
+}
 
-export default function CompoMakeEditor() {
+function getTalentDisplayName(talent) {
+  const raw =
+    talent?.stageName || talent?.fullName || talent?.name || 'Novo Composite';
+  return String(raw)
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+    .join(' ');
+}
+
+function collectTalentPhotoPool(talent) {
+  if (!talent) return [];
+  const seen = new Set();
+  const urls = [];
+  const addUrl = (u) => {
+    if (!u || typeof u !== 'string') return;
+    const trimmed = u.trim();
+    if (!trimmed || seen.has(trimmed)) return;
+    seen.add(trimmed);
+    urls.push(trimmed);
+  };
+
+  addUrl(talent.photoUrl);
+  addUrl(talent.coverUrl);
+  if (Array.isArray(talent.galleryUrls)) {
+    talent.galleryUrls.forEach(addUrl);
+  }
+  if (Array.isArray(talent.galleryMedia)) {
+    talent.galleryMedia.forEach((item) => addUrl(item?.url));
+  }
+  if (Array.isArray(talent.overview?.book)) {
+    talent.overview.book.forEach((item) => addUrl(item?.url));
+  }
+  if (Array.isArray(talent.overview?.snaps)) {
+    talent.overview.snaps.forEach((item) => addUrl(item?.url));
+  }
+
+  return urls;
+}
+
+function cleanVal(val) {
+  if (val === null || val === undefined) return '';
+  const str = String(val).trim();
+  if (!str || str === '—' || str === '-' || str === 'Não informado') return '';
+  return str;
+}
+
+function extractTalentSpecs(talent) {
+  if (!talent) {
+    return {
+      selected: [
+        { id: 'altura', label: 'Altura', value: '178 cm' },
+        { id: 'olhos', label: 'Olhos', value: 'Castanhos' },
+        { id: 'cabelo', label: 'Cabelo', value: 'Castanho' },
+        { id: 'manequim', label: 'Manequim', value: '36 BR' },
+        { id: 'sapato', label: 'Sapato', value: '37 BR' },
+      ],
+      available: [
+        { id: 'busto', label: 'Busto', value: '84 cm' },
+        { id: 'cintura', label: 'Cintura', value: '60 cm' },
+        { id: 'quadril', label: 'Quadril', value: '89 cm' },
+      ],
+    };
+  }
+
+  const info = talent.overview?.info || {};
+  const attrs = talent.attributes || {};
+  const meas = talent.measurements || {};
+
+  const candidates = [
+    {
+      id: 'altura',
+      label: 'Altura',
+      value:
+        cleanVal(info.altura) ||
+        (meas.height ? `${meas.height} cm` : '') ||
+        (attrs.height ? `${attrs.height} cm` : ''),
+      defaultSelected: true,
+    },
+    {
+      id: 'olhos',
+      label: 'Olhos',
+      value: cleanVal(info.olhos) || cleanVal(attrs.eyesLabel),
+      defaultSelected: true,
+    },
+    {
+      id: 'cabelo',
+      label: 'Cabelo',
+      value: cleanVal(info.cabelo) || cleanVal(attrs.hairLabel),
+      defaultSelected: true,
+    },
+    {
+      id: 'manequim',
+      label: 'Manequim',
+      value:
+        cleanVal(info.manequim) ||
+        cleanVal(meas.mannequin) ||
+        cleanVal(attrs.manequim),
+      defaultSelected: true,
+    },
+    {
+      id: 'sapato',
+      label: 'Sapato',
+      value:
+        cleanVal(info.sapato) || cleanVal(meas.shoes) || cleanVal(attrs.sapato),
+      defaultSelected: true,
+    },
+    {
+      id: 'busto',
+      label: 'Busto',
+      value:
+        cleanVal(info.busto) || (meas.bust ? `${meas.bust} cm` : ''),
+      defaultSelected: false,
+    },
+    {
+      id: 'cintura',
+      label: 'Cintura',
+      value:
+        cleanVal(info.cintura) || (meas.waist ? `${meas.waist} cm` : ''),
+      defaultSelected: false,
+    },
+    {
+      id: 'quadril',
+      label: 'Quadril',
+      value:
+        cleanVal(info.quadril) || (meas.hips ? `${meas.hips} cm` : ''),
+      defaultSelected: false,
+    },
+    {
+      id: 'peso',
+      label: 'Peso',
+      value:
+        cleanVal(info.peso) ||
+        (meas.weight ? `${meas.weight} kg` : '') ||
+        (attrs.weight ? `${attrs.weight} kg` : ''),
+      defaultSelected: false,
+    },
+    {
+      id: 'tipo_cabelo',
+      label: 'Tipo de cabelo',
+      value: cleanVal(attrs.hairTypeLabel),
+      defaultSelected: false,
+    },
+    {
+      id: 'pele',
+      label: 'Pele',
+      value: cleanVal(attrs.skinTone),
+      defaultSelected: false,
+    },
+    {
+      id: 'cidade',
+      label: 'Cidade',
+      value: cleanVal(info.cidade) || cleanVal(attrs.city),
+      defaultSelected: false,
+    },
+    {
+      id: 'idiomas',
+      label: 'Idiomas',
+      value:
+        cleanVal(info.idiomas) ||
+        (Array.isArray(attrs.languagesLabel)
+          ? attrs.languagesLabel.join(', ')
+          : ''),
+      defaultSelected: false,
+    },
+    {
+      id: 'categoria',
+      label: 'Categoria',
+      value: cleanVal(talent.category) || cleanVal(info.categorias),
+      defaultSelected: false,
+    },
+  ];
+
+  const populated = candidates
+    .filter((item) => Boolean(item.value))
+    .map(({ defaultSelected: _d, ...rest }) => rest);
+
+  if (populated.length === 0) {
+    return {
+      selected: [
+        {
+          id: 'categoria',
+          label: 'Categoria',
+          value: talent.category || 'Modelo',
+        },
+        {
+          id: 'unidade',
+          label: 'Unidade',
+          value: `${talent.officeName || 'ÉVORA'} ${
+            talent.officeSubtitle || 'MODELS'
+          }`.trim(),
+        },
+      ],
+      available: [],
+    };
+  }
+
+  const defaultIds = new Set(
+    candidates.filter((c) => c.value && c.defaultSelected).map((c) => c.id)
+  );
+
+  let selected = populated.filter((item) => defaultIds.has(item.id));
+  if (selected.length === 0) {
+    selected = populated.slice(0, 4);
+  }
+  const selectedIdSet = new Set(selected.map((item) => item.id));
+  const available = populated.filter((item) => !selectedIdSet.has(item.id));
+
+  return { selected, available };
+}
+
+function CompositeSlotImage({ slot, fixedRatio = null, className = '' }) {
+  const boxRef = useRef(null);
+  const [ratio, setRatio] = useState(fixedRatio || 1);
+
+  useEffect(() => {
+    if (fixedRatio !== null) {
+      setRatio(fixedRatio);
+      return;
+    }
+    const el = boxRef.current;
+    if (!el) return;
+
+    const updateRatio = () => {
+      const width = el.clientWidth;
+      if (width > 0) {
+        setRatio(width / EDITOR_FRAME_WIDTH);
+      }
+    };
+
+    updateRatio();
+    const observer = new ResizeObserver(updateRatio);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [fixedRatio]);
+
+  if (!slot?.imageUrl) return null;
+
+  const tx = (slot.offsetX || 0) * ratio;
+  const ty = (slot.offsetY || 0) * ratio;
+  const sx = (slot.zoom || 1) * (slot.flipX ? -1 : 1);
+  const sy = (slot.zoom || 1) * (slot.flipY ? -1 : 1);
+  const rot = slot.rotation || 0;
+
+  return (
+    <div ref={boxRef} className={`w-full h-full overflow-hidden ${className}`}>
+      <img
+        src={slot.imageUrl}
+        alt={slot.label || 'Slot do composite'}
+        draggable={false}
+        onDragStart={(e) => e.preventDefault()}
+        className="w-full h-full object-cover object-center select-none pointer-events-none will-change-transform"
+        style={{
+          transform: `translate(${tx}px, ${ty}px) scale(${sx}, ${sy}) rotate(${rot}deg)`,
+          transformOrigin: 'center center',
+        }}
+      />
+    </div>
+  );
+}
+
+export default function CompoMakeEditor({ talents = [] }) {
   const location = useLocation();
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
+  const canvasFrameRef = useRef(null);
+  const createdObjectUrlsRef = useRef([]);
+  const hydratedTalentKeyRef = useRef(null);
 
-  // Nome do talento vindo da navegação do modal ou padrão 'sophia évora'
-  const talentName =
-    location.state?.talent?.name?.toLowerCase() || 'sophia évora';
+  const [switchedContext, setSwitchedContext] = useState(null);
+  const [isSwitchModalOpen, setIsSwitchModalOpen] = useState(false);
 
-  // Estados de transformação interativa do Canvas
-  const [activeTool, setActiveTool] = useState('move'); // 'move' | 'crop'
-  const [zoom, setZoom] = useState(1);
-  const [rotation, setRotation] = useState(0);
-  const [offset, setOffset] = useState({ x: 0, y: 0 });
-  const [flip, setFlip] = useState({ x: 1, y: 1 });
-  const [importedImageUrl, setImportedImageUrl] = useState(null);
-  const [activeSlot, setActiveSlot] = useState(0); // 0 = foto principal, 1..4 = slots pontilhados
+  const activeTalent = useMemo(() => {
+    const requested = switchedContext?.talent || location.state?.talent || null;
+    if (requested?.id) {
+      const liveMatch = talents.find((t) => t.id === requested.id);
+      if (liveMatch) return liveMatch;
+      return requested;
+    }
+    if (requested) {
+      const reqName = String(
+        requested.stageName || requested.name || requested.fullName || ''
+      )
+        .trim()
+        .toLowerCase();
+      if (reqName) {
+        const nameMatch = talents.find(
+          (t) =>
+            String(t.stageName || t.fullName || '')
+              .trim()
+              .toLowerCase() === reqName
+        );
+        if (nameMatch) return nameMatch;
+      }
+      return requested;
+    }
+    return talents[0] || null;
+  }, [switchedContext, location.state, talents]);
 
-  // Estados da Barra Lateral Direita (Informações do Talento)
-  const [infoPreset, setInfoPreset] = useState('default');
-  const [selectedAttrs, setSelectedAttrs] = useState(INITIAL_SELECTED_ATTRS);
-  const [availableAttrs, setAvailableAttrs] = useState(INITIAL_AVAILABLE_ATTRS);
+  const designTemplate =
+    switchedContext?.designTemplate ||
+    location.state?.designTemplate ||
+    activeTalent?.lastComposite?.designTemplate ||
+    COMPOMAKE_DESIGNS[0];
 
-  // Modais / Toasts de Pré-visualização e Salvamento
+  const showEmailInCard =
+    switchedContext?.showEmailInCard ??
+    location.state?.showEmailInCard ??
+    activeTalent?.lastComposite?.showEmailInCard ??
+    true;
+
+  const talentDisplayName = getTalentDisplayName(activeTalent);
+  const talentAgencyLabel = `${activeTalent?.officeName || 'ÉVORA'} ${
+    activeTalent?.officeSubtitle || 'MODELS'
+  }`.trim();
+  const photoPool = useMemo(
+    () => collectTalentPhotoPool(activeTalent),
+    [activeTalent]
+  );
+
+  const [slots, setSlots] = useState(() =>
+    Array.from({ length: 5 }, (_, idx) => createDefaultSlot(idx))
+  );
+  const [activeSlotIndex, setActiveSlotIndex] = useState(0);
+  const [isDragging, setIsDragging] = useState(false);
+  const dragStateRef = useRef(null);
+
+  const [infoPreset, setInfoPreset] = useState('editorial');
+  const [selectedAttrs, setSelectedAttrs] = useState([]);
+  const [availableAttrs, setAvailableAttrs] = useState([]);
+
   const [toast, setToast] = useState(null);
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
-  // Limpa Blob URL ao desmontar
+  const showToast = useCallback((title, subtitle, tone = 'success') => {
+    setToast({ title, subtitle, tone });
+    setTimeout(() => {
+      setToast((curr) => (curr?.title === title ? null : curr));
+    }, 4500);
+  }, []);
+
+  // Revoga object URLs ao desmontar
   useEffect(() => {
     return () => {
-      if (importedImageUrl) {
-        URL.revokeObjectURL(importedImageUrl);
-      }
+      createdObjectUrlsRef.current.forEach((url) => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          // ignore
+        }
+      });
     };
-  }, [importedImageUrl]);
+  }, []);
+
+  // Hidrata os 5 slots e atributos apenas quando o talento ativo muda
+  useEffect(() => {
+    const key = activeTalent
+      ? `${activeTalent.id || ''}:${activeTalent.stageName || activeTalent.name || ''}`
+      : 'empty';
+
+    if (hydratedTalentKeyRef.current === key) return;
+    hydratedTalentKeyRef.current = key;
+
+    const saved = activeTalent?.lastComposite;
+    if (saved && Array.isArray(saved.slots) && saved.slots.length === 5) {
+      setSlots(
+        saved.slots.map((s, idx) => ({
+          ...createDefaultSlot(idx),
+          ...s,
+          localFile: null,
+        }))
+      );
+      if (Array.isArray(saved.selectedSpecs) && saved.selectedSpecs.length > 0) {
+        const { selected: baseSel, available: baseAvail } =
+          extractTalentSpecs(activeTalent);
+        const allPool = [...baseSel, ...baseAvail];
+        const savedIds = new Set(saved.selectedSpecs.map((item) => item.id));
+        const matchedSelected = saved.selectedSpecs.map((item) => {
+          const fresh = allPool.find((p) => p.id === item.id);
+          return fresh || item;
+        });
+        const remaining = allPool.filter((item) => !savedIds.has(item.id));
+        setSelectedAttrs(matchedSelected);
+        setAvailableAttrs(remaining);
+      } else {
+        const specs = extractTalentSpecs(activeTalent);
+        setSelectedAttrs(specs.selected);
+        setAvailableAttrs(specs.available);
+      }
+      setActiveSlotIndex(0);
+      return;
+    }
+
+    const pool = collectTalentPhotoPool(activeTalent);
+    setSlots(
+      Array.from({ length: 5 }, (_, idx) =>
+        createDefaultSlot(idx, pool[idx] || null)
+      )
+    );
+    const specs = extractTalentSpecs(activeTalent);
+    setSelectedAttrs(specs.selected);
+    setAvailableAttrs(specs.available);
+    setActiveSlotIndex(0);
+  }, [activeTalent]);
+
+  const activeSlot = slots[activeSlotIndex] || slots[0];
+
+  const updateActiveSlot = useCallback(
+    (updater) => {
+      setSlots((prev) =>
+        prev.map((slot, idx) => {
+          if (idx !== activeSlotIndex) return slot;
+          const patch = typeof updater === 'function' ? updater(slot) : updater;
+          return { ...slot, ...patch };
+        })
+      );
+    },
+    [activeSlotIndex]
+  );
+
+  // Wheel zoom non-passive listener no canvas editor
+  useEffect(() => {
+    const frameEl = canvasFrameRef.current;
+    if (!frameEl) return;
+
+    const handleWheel = (e) => {
+      if (!activeSlot?.imageUrl) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.08 : -0.08;
+      updateActiveSlot((slot) => ({
+        zoom: Number(
+          Math.min(3.0, Math.max(0.5, (slot.zoom || 1) + delta)).toFixed(2)
+        ),
+      }));
+    };
+
+    frameEl.addEventListener('wheel', handleWheel, { passive: false });
+    return () => frameEl.removeEventListener('wheel', handleWheel);
+  }, [activeSlot?.imageUrl, updateActiveSlot]);
+
+  const handlePointerDown = (e) => {
+    if (!activeSlot?.imageUrl) return;
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    e.preventDefault();
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // ignore if unsupported
+    }
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      origOffsetX: activeSlot.offsetX || 0,
+      origOffsetY: activeSlot.offsetY || 0,
+    };
+    setIsDragging(true);
+  };
+
+  const handlePointerMove = (e) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    const dx = e.clientX - drag.startX;
+    const dy = e.clientY - drag.startY;
+    updateActiveSlot({
+      offsetX: Math.round(drag.origOffsetX + dx),
+      offsetY: Math.round(drag.origOffsetY + dy),
+    });
+  };
+
+  const handlePointerUp = (e) => {
+    const drag = dragStateRef.current;
+    if (!drag || drag.pointerId !== e.pointerId) return;
+    try {
+      e.currentTarget.releasePointerCapture(e.pointerId);
+    } catch {
+      // ignore
+    }
+    dragStateRef.current = null;
+    setIsDragging(false);
+  };
 
   const handleResetTransform = () => {
-    setZoom(1);
-    setRotation(0);
-    setOffset({ x: 0, y: 0 });
-    setFlip({ x: 1, y: 1 });
+    updateActiveSlot({
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
+    });
   };
 
   const handleImportFile = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (importedImageUrl) {
-      URL.revokeObjectURL(importedImageUrl);
-    }
-    const nextUrl = URL.createObjectURL(file);
-    setImportedImageUrl(nextUrl);
+    const objectUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(objectUrl);
+    updateActiveSlot({
+      imageUrl: objectUrl,
+      localFile: file,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
+    });
     e.target.value = '';
+  };
+
+  const handleAssignGalleryPhoto = (url) => {
+    updateActiveSlot({
+      imageUrl: url,
+      localFile: null,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+      rotation: 0,
+      flipX: false,
+      flipY: false,
+    });
+  };
+
+  const handleClearSlot = (index, e) => {
+    if (e) e.stopPropagation();
+    setSlots((prev) =>
+      prev.map((slot, idx) =>
+        idx === index ? createDefaultSlot(idx, null) : slot
+      )
+    );
+  };
+
+  const handleApplySlot = () => {
+    const nextEmptyIdx = slots.findIndex(
+      (s, idx) => idx !== activeSlotIndex && !s.imageUrl
+    );
+    showToast(
+      `Enquadramento aplicado (${activeSlot.label})`,
+      nextEmptyIdx !== -1
+        ? `Avançando para o próximo slot vazio (${slots[nextEmptyIdx].label}).`
+        : 'Todos os ajustes deste slot foram confirmados.'
+    );
+    if (nextEmptyIdx !== -1) {
+      setActiveSlotIndex(nextEmptyIdx);
+    }
   };
 
   const moveToAvailable = (attr) => {
@@ -101,39 +604,133 @@ export default function CompoMakeEditor() {
     setSelectedAttrs((prev) => [...prev, attr]);
   };
 
-  const handleSaveComposite = () => {
-    const compositePayload = {
-      talentName,
-      infoPreset,
-      transform: { zoom, rotation, offset, flip },
-      selectedAttributes: selectedAttrs,
-      availableAttributes: availableAttrs,
-      savedAt: new Date().toISOString(),
-    };
-    console.log('💾 [CompoMakeEditor] Composite salvo com sucesso:', compositePayload);
-    setToast({
-      title: 'Composite salvo com sucesso!',
-      subtitle: `O composite de "${talentName}" foi processado e registrado no console.log.`,
-    });
-    setTimeout(() => setToast(null), 5000);
+  const handleSwitchTalent = (payload) => {
+    hydratedTalentKeyRef.current = null;
+    setSwitchedContext(payload);
+    showToast(
+      'Talento carregado no CompoMake',
+      `${getTalentDisplayName(payload.talent)} selecionado para edição.`
+    );
   };
 
-  const handleDoneSlot = () => {
-    setToast({
-      title: 'Recorte aplicado ao slot!',
-      subtitle: 'Os ajustes de enquadramento da imagem foram aplicados ao esquema do composite.',
-    });
-    setTimeout(() => setToast(null), 4000);
+  const handleSaveComposite = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
+
+    try {
+      // Sobe para o Cloudinary qualquer imagem local recém-importada nos slots
+      const persistedSlots = await Promise.all(
+        slots.map(async (slot) => {
+          let finalUrl = slot.imageUrl;
+          if (slot.localFile instanceof File) {
+            finalUrl = await uploadImageToCloudinary(slot.localFile);
+          }
+          return {
+            id: slot.id,
+            index: slot.index,
+            label: slot.label,
+            imageUrl: finalUrl || null,
+            zoom: slot.zoom ?? 1,
+            offsetX: slot.offsetX ?? 0,
+            offsetY: slot.offsetY ?? 0,
+            rotation: slot.rotation ?? 0,
+            flipX: Boolean(slot.flipX),
+            flipY: Boolean(slot.flipY),
+          };
+        })
+      );
+
+      setSlots(
+        persistedSlots.map((s) => ({
+          ...s,
+          localFile: null,
+        }))
+      );
+
+      const nowIso = new Date().toISOString();
+      const filledCount = persistedSlots.filter((s) => Boolean(s.imageUrl)).length;
+      const coverUrl =
+        persistedSlots[0]?.imageUrl ||
+        persistedSlots.find((s) => s.imageUrl)?.imageUrl ||
+        activeTalent?.photoUrl ||
+        null;
+
+      const compositeSnapshot = {
+        designTemplate,
+        infoPreset,
+        showEmailInCard,
+        slots: persistedSlots,
+        selectedSpecs: selectedAttrs,
+        updatedAtIso: nowIso,
+      };
+
+      if (activeTalent?.id) {
+        const existingCompo = Array.isArray(activeTalent.overview?.compo)
+          ? activeTalent.overview.compo
+          : [];
+        const newEntry = {
+          id: `compo-${Date.now()}`,
+          title: `Composite — ${talentDisplayName}`,
+          subtitle: `${designTemplate} • ${filledCount}/5 fotos`,
+          url: coverUrl,
+          status: 'Salvo',
+          updatedAtIso: nowIso,
+        };
+        const nextCompoList = [
+          newEntry,
+          ...existingCompo.filter((item) => item?.id !== newEntry.id),
+        ].slice(0, 12);
+
+        await updateTalent(activeTalent.id, {
+          lastComposite: compositeSnapshot,
+          'overview.compo': nextCompoList,
+        });
+
+        showToast(
+          'Composite salvo no Firestore!',
+          `Card de ${talentDisplayName} atualizado com ${filledCount}/5 fotos.`
+        );
+      } else {
+        showToast(
+          'Composite finalizado!',
+          `${filledCount}/5 fotos preparadas no estúdio. Selecione um talento do Firestore para persistir na nuvem.`
+        );
+      }
+
+      setIsPreviewModalOpen(false);
+    } catch (error) {
+      console.error('Erro ao salvar composite:', error);
+      showToast(
+        'Erro ao salvar composite',
+        error?.message || 'Não foi possível concluir o salvamento.',
+        'error'
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
+
+  const filledCount = slots.filter((s) => Boolean(s.imageUrl)).length;
+  const zoomPercent = Math.round((activeSlot?.zoom || 1) * 100);
 
   return (
-    <div className="w-full pb-16 select-none">
+    <div className="w-full pb-16">
       {/* Toast Flutuante */}
       {toast && (
-        <div className="fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-white px-4 py-3.5 rounded-md shadow-2xl border-l-4 border-[#27272A] flex items-start gap-3 animate-in fade-in slide-in-from-top-3 duration-150">
-          <CheckCircle2 className="w-5 h-5 text-[#F4F4F5] shrink-0 mt-0.5" />
+        <div
+          className={`fixed bottom-6 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border flex items-start gap-3 animate-in fade-in slide-in-from-bottom-3 duration-150 ${
+            toast.tone === 'error'
+              ? 'border-red-500/40'
+              : 'border-emerald-500/30'
+          }`}
+        >
+          <CheckCircle2
+            className={`w-5 h-5 shrink-0 mt-0.5 ${
+              toast.tone === 'error' ? 'text-red-400' : 'text-emerald-400'
+            }`}
+          />
           <div className="flex-1 text-xs">
-            <p className="font-bold">{toast.title}</p>
+            <p className="font-semibold text-[#F4F4F5]">{toast.title}</p>
             <p className="text-[#A1A1AA] mt-0.5 leading-relaxed">
               {toast.subtitle}
             </p>
@@ -148,524 +745,880 @@ export default function CompoMakeEditor() {
         </div>
       )}
 
-      {/* 1. BARRA DE BREADCRUMB ("Início > CompoMake") */}
-      <div className="w-full bg-[#09090B] border border-[#27272A] rounded-xs px-4 py-2.5 mb-5 flex items-center gap-2 text-xs text-[#A1A1AA]">
-        <Link
-          to="/"
-          className="text-[#F4F4F5] hover:underline font-normal cursor-pointer"
-        >
-          Início
-        </Link>
-        <span>&gt;</span>
-        <span className="text-[#A1A1AA]">CompoMake</span>
-      </div>
-
-      {/* 2. CABEÇALHO DO EDITOR ("CompoMake / sophia évora" + Botões à direita) */}
-      <div className="w-full bg-[#09090B] border border-[#27272A] rounded-xs px-5 py-3.5 mb-6 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-baseline gap-1.5">
-          <h1 className="text-xl font-bold text-white tracking-tight">
-            CompoMake /
-          </h1>
-          <span className="text-base font-bold text-[#F4F4F5]">
-            {talentName}
-          </span>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
+      {/* CABEÇALHO EDITORIAL (Zero Button Fatigue, sem breadcrumb legado) */}
+      <header className="mb-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 pb-5 border-b border-[#27272A]">
+        <div className="flex flex-wrap items-center gap-3.5">
           <button
             type="button"
-            onClick={() => navigate('/')}
-            className="px-4 py-2.5 bg-[#141417] hover:bg-[#141417] text-[#A1A1AA] border border-[#27272A] text-xs font-medium uppercase tracking-wider rounded-xs transition-colors cursor-pointer"
+            onClick={() => navigate('/talentos')}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
           >
-            CANCELAR
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Voltar</span>
+          </button>
+
+          <div className="border-l-2 border-white pl-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#F4F4F5] tracking-tight leading-none">
+                CompoMake
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#141417] border border-[#27272A] text-xs font-medium text-[#F4F4F5]">
+                {talentDisplayName}
+              </span>
+              <button
+                type="button"
+                onClick={() => setIsSwitchModalOpen(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                <Users className="w-3 h-3" />
+                <span>Trocar talento</span>
+              </button>
+            </div>
+            <p className="text-xs text-[#A1A1AA] mt-1.5">
+              {designTemplate} • {talentAgencyLabel}
+            </p>
+          </div>
+        </div>
+
+        {/* Ações do Cabeçalho (Máx 1 CTA sólido branco) */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => navigate('/talentos')}
+            className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+          >
+            Cancelar
           </button>
 
           <button
             type="button"
             onClick={() => setIsPreviewModalOpen(true)}
-            className="px-4 py-2.5 bg-[#f58220] hover:bg-[#e07112] active:scale-[0.99] text-white text-xs font-semibold uppercase tracking-wider rounded-xs shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
           >
-            PRÉ-VISUALIZAR
+            <Eye className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            <span>Pré-visualizar</span>
           </button>
 
           <button
             type="button"
+            disabled={isSaving}
             onClick={handleSaveComposite}
-            className="px-4 py-2.5 bg-[#FAFAFA] hover:bg-zinc-200 active:scale-[0.99] text-[#09090B] text-xs font-semibold uppercase tracking-wider rounded-xs shadow-2xs transition-all cursor-pointer"
+            className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 active:scale-[0.99] text-[#09090B] text-xs font-semibold rounded-xl transition-all cursor-pointer"
           >
-            SALVAR COMPOSITE
+            {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>{isSaving ? 'Salvando...' : 'Salvar Composite'}</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* 3. LAYOUT PRINCIPAL EM DUAS COLUNAS (Esquerda: Canvas | Direita: Esquema e Informações) */}
-      <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-start">
-        {/* COLUNA ESQUERDA (8 colunas): Toolbar + Canvas Quadriculado */}
-        <div className="md:col-span-8 space-y-3">
-          {/* Toolbar de Ferramentas do Editor */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              {/* Grupo 1: Mover e Cortar */}
-              <div className="inline-flex rounded-xs border border-[#27272A] bg-[#141417] overflow-hidden">
-                <button
-                  type="button"
-                  onClick={() => setActiveTool('move')}
-                  title="Mover Imagem"
-                  className={`p-2 transition-colors cursor-pointer ${
-                    activeTool === 'move'
-                      ? 'bg-[#141417] text-white'
-                      : 'text-white hover:bg-[#141417]'
-                  }`}
-                >
-                  <Move className="w-3.5 h-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTool('crop')}
-                  title="Recortar Enquadramento"
-                  className={`p-2 border-l border-[#27272A] transition-colors cursor-pointer ${
-                    activeTool === 'crop'
-                      ? 'bg-[#141417] text-white'
-                      : 'text-white hover:bg-[#141417]'
-                  }`}
-                >
-                  <Crop className="w-3.5 h-3.5" />
-                </button>
+      {/* LAYOUT PRINCIPAL EM DUAS COLUNAS */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        {/* COLUNA ESQUERDA (7 colunas): Editor Interativo + Toolbar + Galeria do Talento */}
+        <div className="xl:col-span-7 space-y-4">
+          {/* Card do Canvas Editor */}
+          <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-4 sm:p-5 space-y-4">
+            {/* Barra do Slot Ativo */}
+            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#27272A]">
+              <div className="flex items-center gap-2.5">
+                <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] text-xs font-semibold text-[#F4F4F5]">
+                  Editando: {activeSlot.label}
+                </span>
+                <span className="text-xs text-[#A1A1AA] tabular-nums">
+                  Zoom {zoomPercent}%
+                </span>
+                {(activeSlot.offsetX !== 0 || activeSlot.offsetY !== 0) && (
+                  <span className="text-[11px] text-zinc-400 tabular-nums hidden sm:inline">
+                    • Posição ({activeSlot.offsetX}px, {activeSlot.offsetY}px)
+                  </span>
+                )}
               </div>
 
-              {/* Grupo 2: Zoom In / Zoom Out */}
-              <div className="inline-flex rounded-xs border border-[#27272A] bg-[#141417] overflow-hidden">
+              {activeSlot.imageUrl && (
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.min(z + 0.1, 2.2))}
-                  title="Aumentar Zoom"
-                  className="p-2 text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  onClick={() => handleClearSlot(activeSlotIndex)}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-transparent hover:bg-red-500/10 border border-[#27272A] hover:border-red-500/30 text-[11px] font-medium text-[#A1A1AA] hover:text-red-400 transition-colors cursor-pointer"
+                >
+                  <Trash2 className="w-3 h-3" />
+                  <span>Remover foto</span>
+                </button>
+              )}
+            </div>
+
+            {/* Palco Escuro do Estúdio */}
+            <div className="bg-[#09090B] border border-[#27272A] rounded-xl py-6 px-4 flex flex-col items-center justify-center relative overflow-hidden">
+              {/* Moldura Fixa 3:4 do Slot Ativo */}
+              <div
+                ref={canvasFrameRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                onClick={() => {
+                  if (!activeSlot.imageUrl) {
+                    fileInputRef.current?.click();
+                  }
+                }}
+                className={`relative w-[280px] aspect-[3/4] rounded-xl overflow-hidden border bg-[#141417] select-none touch-none transition-colors ${
+                  activeSlot.imageUrl
+                    ? isDragging
+                      ? 'border-white cursor-grabbing shadow-2xl'
+                      : 'border-zinc-500 cursor-grab shadow-xl'
+                    : 'border-dashed border-[#27272A] hover:border-zinc-500 cursor-pointer flex items-center justify-center'
+                }`}
+              >
+                {activeSlot.imageUrl ? (
+                  <>
+                    <CompositeSlotImage slot={activeSlot} fixedRatio={1} />
+
+                    {/* Grade sutil de Regra dos Terços (pointer-events-none) */}
+                    <div className="absolute inset-0 pointer-events-none">
+                      <div className="w-full h-full grid grid-cols-3 grid-rows-3">
+                        <div className="border-r border-b border-white/[0.08]" />
+                        <div className="border-r border-b border-white/[0.08]" />
+                        <div className="border-b border-white/[0.08]" />
+                        <div className="border-r border-b border-white/[0.08]" />
+                        <div className="border-r border-b border-white/[0.08]" />
+                        <div className="border-b border-white/[0.08]" />
+                        <div className="border-r border-white/[0.08]" />
+                        <div className="border-r border-white/[0.08]" />
+                        <div />
+                      </div>
+                      <span className="w-2.5 h-2.5 border-t-2 border-l-2 border-white/60 absolute top-2 left-2" />
+                      <span className="w-2.5 h-2.5 border-t-2 border-r-2 border-white/60 absolute top-2 right-2" />
+                      <span className="w-2.5 h-2.5 border-b-2 border-l-2 border-white/60 absolute bottom-2 left-2" />
+                      <span className="w-2.5 h-2.5 border-b-2 border-r-2 border-white/60 absolute bottom-2 right-2" />
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center p-6 text-center space-y-2.5">
+                    <div className="w-11 h-11 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
+                      <Upload className="w-4 h-4" />
+                    </div>
+                    <div>
+                      <p className="text-xs font-semibold text-[#F4F4F5]">
+                        Importar foto para {activeSlot.label}
+                      </p>
+                      <p className="text-[11px] text-[#A1A1AA] mt-1">
+                        Clique aqui ou escolha na galeria do talento abaixo
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Controle Deslizante de Zoom */}
+              <div className="w-full max-w-[280px] mt-4 flex items-center gap-2.5">
+                <button
+                  type="button"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      zoom: Number(Math.max(0.5, (s.zoom || 1) - 0.1).toFixed(2)),
+                    }))
+                  }
+                  title="Diminuir zoom"
+                  className="p-1.5 rounded-lg bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  <ZoomOut className="w-3.5 h-3.5" />
+                </button>
+
+                <input
+                  type="range"
+                  min={0.5}
+                  max={3}
+                  step={0.05}
+                  disabled={!activeSlot.imageUrl}
+                  value={activeSlot.zoom || 1}
+                  onChange={(e) =>
+                    updateActiveSlot({ zoom: Number(e.target.value) })
+                  }
+                  aria-label="Zoom da foto"
+                  className="flex-1 h-1.5 bg-[#27272A] rounded-lg appearance-none cursor-pointer accent-[#FAFAFA] disabled:opacity-40"
+                />
+
+                <button
+                  type="button"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      zoom: Number(Math.min(3.0, (s.zoom || 1) + 0.1).toFixed(2)),
+                    }))
+                  }
+                  title="Aumentar zoom"
+                  className="p-1.5 rounded-lg bg-[#141417] border border-[#27272A] text-[#A1A1AA] hover:text-white disabled:opacity-40 cursor-pointer"
+                >
+                  <ZoomIn className="w-3.5 h-3.5" />
+                </button>
+              </div>
+              <p className="text-[10px] text-[#A1A1AA] mt-2">
+                {activeSlot.imageUrl
+                  ? 'Arraste a foto para reposicionar • Use o scroll do mouse para ajustar o zoom'
+                  : 'Aceita JPG, PNG e WebP em alta resolução'}
+              </p>
+            </div>
+
+            {/* Toolbar de Transformação (Sem botões sólidos brancos — zero poluição) */}
+            <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {/* Zoom */}
+                <button
+                  type="button"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      zoom: Number(Math.min(3.0, (s.zoom || 1) + 0.1).toFixed(2)),
+                    }))
+                  }
+                  title="Aumentar zoom (+0.1)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ZoomIn className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setZoom((z) => Math.max(z - 0.1, 0.5))}
-                  title="Diminuir Zoom"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      zoom: Number(Math.max(0.5, (s.zoom || 1) - 0.1).toFixed(2)),
+                    }))
+                  }
+                  title="Diminuir zoom (-0.1)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-              </div>
 
-              {/* Grupo 3: Setas de Deslocamento */}
-              <div className="inline-flex rounded-xs border border-[#27272A] bg-[#141417] overflow-hidden">
+                <span className="h-5 w-px bg-[#27272A] mx-0.5" />
+
+                {/* Setas de Nudge (±10px) */}
                 <button
                   type="button"
-                  onClick={() => setOffset((o) => ({ ...o, x: o.x - 10 }))}
-                  title="Mover para Esquerda"
-                  className="p-2 text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ offsetX: (s.offsetX || 0) - 10 }))
+                  }
+                  title="Mover esquerda (-10px)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOffset((o) => ({ ...o, x: o.x + 10 }))}
-                  title="Mover para Direita"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ offsetX: (s.offsetX || 0) + 10 }))
+                  }
+                  title="Mover direita (+10px)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ArrowRight className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOffset((o) => ({ ...o, y: o.y - 10 }))}
-                  title="Mover para Cima"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ offsetY: (s.offsetY || 0) - 10 }))
+                  }
+                  title="Mover cima (-10px)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ArrowUp className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setOffset((o) => ({ ...o, y: o.y + 10 }))}
-                  title="Mover para Baixo"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ offsetY: (s.offsetY || 0) + 10 }))
+                  }
+                  title="Mover baixo (+10px)"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <ArrowDown className="w-3.5 h-3.5" />
                 </button>
-              </div>
 
-              {/* Grupo 4: Girar Esquerda / Direita */}
-              <div className="inline-flex rounded-xs border border-[#27272A] bg-[#141417] overflow-hidden">
+                <span className="h-5 w-px bg-[#27272A] mx-0.5" />
+
+                {/* Rotação ±90° */}
                 <button
                   type="button"
-                  onClick={() => setRotation((r) => r - 90)}
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      rotation: ((s.rotation || 0) - 90) % 360,
+                    }))
+                  }
                   title="Girar -90°"
-                  className="p-2 text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setRotation((r) => r + 90)}
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({
+                      rotation: ((s.rotation || 0) + 90) % 360,
+                    }))
+                  }
                   title="Girar +90°"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
                 >
                   <RotateCw className="w-3.5 h-3.5" />
                 </button>
-              </div>
 
-              {/* Grupo 5: Espelhar Horizontal / Vertical */}
-              <div className="inline-flex rounded-xs border border-[#27272A] bg-[#141417] overflow-hidden">
+                {/* Espelhar H / V */}
                 <button
                   type="button"
-                  onClick={() => setFlip((f) => ({ ...f, x: f.x * -1 }))}
-                  title="Espelhar Horizontalmente"
-                  className="p-2 text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ flipX: !s.flipX }))
+                  }
+                  title="Espelhar horizontalmente"
+                  className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                    activeSlot.flipX
+                      ? 'bg-[#27272A] border-zinc-400 text-white'
+                      : 'bg-[#141417] border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white'
+                  }`}
                 >
-                  <MoveHorizontal className="w-3.5 h-3.5" />
+                  <FlipHorizontal2 className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => setFlip((f) => ({ ...f, y: f.y * -1 }))}
-                  title="Espelhar Verticalmente"
-                  className="p-2 border-l border-[#27272A] text-white hover:bg-[#141417] transition-colors cursor-pointer"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={() =>
+                    updateActiveSlot((s) => ({ flipY: !s.flipY }))
+                  }
+                  title="Espelhar verticalmente"
+                  className={`p-2 rounded-lg border transition-colors cursor-pointer disabled:opacity-40 ${
+                    activeSlot.flipY
+                      ? 'bg-[#27272A] border-zinc-400 text-white'
+                      : 'bg-[#141417] border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white'
+                  }`}
                 >
-                  <MoveVertical className="w-3.5 h-3.5" />
+                  <FlipVertical2 className="w-3.5 h-3.5" />
+                </button>
+
+                {/* Resetar */}
+                <button
+                  type="button"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={handleResetTransform}
+                  title="Resetar enquadramento"
+                  className="p-2 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-zinc-300 hover:text-white disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <RefreshCw className="w-3.5 h-3.5" />
                 </button>
               </div>
 
-              {/* Grupo 6: Resetar */}
-              <button
-                type="button"
-                onClick={handleResetTransform}
-                title="Restaurar Transformação"
-                className="p-2 rounded-xs border border-[#27272A] bg-[#141417] text-white hover:bg-[#141417] transition-colors cursor-pointer"
-              >
-                <RefreshCw className="w-3.5 h-3.5" />
-              </button>
-            </div>
+              {/* Ações Outline à direita da Toolbar */}
+              <div className="flex items-center gap-2 ml-auto">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImportFile}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                >
+                  <Upload className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <span>Importar foto</span>
+                </button>
 
-            {/* Botões de Texto à Direita da Toolbar: IMPORTAR (azul claro) e FEITO! (verde) */}
-            <div className="flex items-center gap-1.5 ml-auto">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImportFile}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-semibold uppercase rounded-xs transition-colors cursor-pointer"
-              >
-                IMPORTAR
-              </button>
-              <button
-                type="button"
-                onClick={handleDoneSlot}
-                className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-semibold uppercase rounded-xs transition-colors cursor-pointer"
-              >
-                FEITO!
-              </button>
+                <button
+                  type="button"
+                  disabled={!activeSlot.imageUrl}
+                  onClick={handleApplySlot}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#141417] hover:bg-[#27272A]/70 border border-[#27272A] hover:border-zinc-400 text-xs font-medium text-[#F4F4F5] disabled:opacity-40 transition-colors cursor-pointer"
+                >
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>Aplicar</span>
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* Grande Área Cinza Escuro com Padrão Quadriculado (Checkerboard) e Retângulo Central "ÉVORA MODELS" */}
-          <div
-            className="w-full h-[380px] sm:h-[540px] rounded-xs border border-[#27272A] relative overflow-hidden flex items-center justify-center"
-            style={{
-              backgroundColor: '#585858',
-              backgroundImage: `
-                linear-gradient(45deg, #686868 25%, transparent 25%),
-                linear-gradient(-45deg, #686868 25%, transparent 25%),
-                linear-gradient(45deg, transparent 75%, #686868 75%),
-                linear-gradient(-45deg, transparent 75%, #686868 75%)
-              `,
-              backgroundSize: '18px 18px',
-              backgroundPosition: '0 0, 0 9px, 9px -9px, -9px 0',
-            }}
-          >
-            {/* Retângulo Central Branco simulando a imagem sendo editada ("ÉVORA MODELS") */}
-            <div
-              className="relative w-64 h-80 bg-[#141417] shadow-2xl flex flex-col items-center justify-center transition-transform duration-150"
-              style={{
-                transform: `translate(${offset.x}px, ${offset.y}px) scale(${
-                  zoom * flip.x
-                }, ${zoom * flip.y}) rotate(${rotation}deg)`,
-              }}
-            >
-              {importedImageUrl ? (
-                <img
-                  src={importedImageUrl}
-                  alt="Imagem em edição"
-                  className="w-full h-full object-cover pointer-events-none"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center p-6 text-center">
-                  <span className="text-3xl font-serif tracking-[0.22em] text-white font-semibold leading-none">
-                    ÉVORA
-                  </span>
-                  <span className="text-[11px] tracking-[0.42em] text-[#A1A1AA] mt-2 uppercase font-medium">
-                    MODELS
-                  </span>
-                </div>
-              )}
-
-              {/* Moldura Azul de Crop com Grade 3x3 (Regra dos Terços) e Alças */}
-              <div className="absolute inset-3 border-[1.5px] border-[#27272A] pointer-events-none">
-                {/* Linhas tracejadas de terços */}
-                <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
-                  <div className="border-r border-b border-dashed border-[#27272A]" />
-                  <div className="border-r border-b border-dashed border-[#27272A]" />
-                  <div className="border-b border-dashed border-[#27272A]" />
-                  <div className="border-r border-b border-dashed border-[#27272A]" />
-                  <div className="border-r border-b border-dashed border-[#27272A]" />
-                  <div className="border-b border-dashed border-[#27272A]" />
-                  <div className="border-r border-dashed border-[#27272A]" />
-                  <div className="border-r border-dashed border-[#27272A]" />
-                  <div />
-                </div>
-
-                {/* Alças quadradas azuis nos cantos e meios */}
-                <span className="w-2 h-2 bg-[#27272A] absolute -top-1 -left-1" />
-                <span className="w-2 h-2 bg-[#27272A] absolute -top-1 left-1/2 -translate-x-1/2" />
-                <span className="w-2 h-2 bg-[#27272A] absolute -top-1 -right-1" />
-                <span className="w-2 h-2 bg-[#27272A] absolute top-1/2 -translate-y-1/2 -left-1" />
-                <span className="w-2 h-2 bg-[#27272A] absolute top-1/2 -translate-y-1/2 -right-1" />
-                <span className="w-2 h-2 bg-[#27272A] absolute -bottom-1 -left-1" />
-                <span className="w-2 h-2 bg-[#27272A] absolute -bottom-1 left-1/2 -translate-x-1/2" />
-                <span className="w-2 h-2 bg-[#27272A] absolute -bottom-1 -right-1" />
+          {/* Tira Rápida de Fotos do Talento (Cloudinary) */}
+          <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-4">
+            <div className="flex items-center justify-between gap-3 mb-3">
+              <div className="flex items-center gap-2">
+                <ImageIcon className="w-4 h-4 text-[#A1A1AA]" />
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-[#F4F4F5]">
+                  Fotos do Talento
+                </h2>
               </div>
+              <span className="text-[11px] text-[#A1A1AA]">
+                Clique para aplicar em{' '}
+                <strong className="text-[#F4F4F5]">{activeSlot.label}</strong>
+              </span>
             </div>
+
+            {photoPool.length > 0 ? (
+              <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+                {photoPool.map((url, idx) => {
+                  const isCurrentActive = activeSlot.imageUrl === url;
+                  const assignedLabels = slots
+                    .filter((s) => s.imageUrl === url)
+                    .map((s) => s.label);
+                  return (
+                    <button
+                      key={`${url}-${idx}`}
+                      type="button"
+                      onClick={() => handleAssignGalleryPhoto(url)}
+                      className={`relative w-16 h-20 rounded-xl overflow-hidden shrink-0 border transition-all cursor-pointer group ${
+                        isCurrentActive
+                          ? 'border-white ring-2 ring-white/40'
+                          : 'border-[#27272A] hover:border-zinc-400'
+                      }`}
+                    >
+                      <img
+                        src={url}
+                        alt={`Foto ${idx + 1} de ${talentDisplayName}`}
+                        className="w-full h-full object-cover object-top"
+                        loading="lazy"
+                      />
+                      {assignedLabels.length > 0 && (
+                        <span className="absolute bottom-1 left-1 right-1 px-1 py-0.5 rounded bg-black/80 text-[8px] font-semibold text-white truncate text-center">
+                          {assignedLabels[0]}
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-4 px-3 rounded-xl bg-[#09090B] border border-dashed border-[#27272A] text-center text-xs text-[#A1A1AA]">
+                Nenhuma foto cadastrada na galeria deste talento. Use{' '}
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="text-[#F4F4F5] underline hover:text-white cursor-pointer"
+                >
+                  Importar foto
+                </button>{' '}
+                para enviar novas imagens.
+              </div>
+            )}
           </div>
         </div>
 
-        {/* COLUNA DIREITA (4 colunas): Esquema Pontilhado do Composite + Informações do Talento */}
-        <div className="md:col-span-4 space-y-6">
-          {/* Bloco Superior Branco: Esboço/Esquema de Layout do Composite com Linhas Pontilhadas */}
-          <div className="bg-[#141417] border border-[#27272A] p-3 shadow-2xs">
-            <div className="grid grid-cols-12 gap-3 items-stretch">
-              {/* Lado Esquerdo do Esquema: Logo MF + Foto Principal + Nome do Talento */}
-              <div className="col-span-5 flex flex-col items-center justify-between">
-                {/* Logótipo Pose Manager */}
-                <div className="flex items-center justify-center mb-1.5">
-                  <img
-                    src="/pose manager.png"
-                    alt="Pose Manager"
-                    className="h-12 w-auto object-contain"
-                  />
-                </div>
-
-                {/* Slot Principal */}
-                <div
-                  onClick={() => setActiveSlot(0)}
-                  className={`w-full aspect-[3/4] border flex flex-col items-center justify-center overflow-hidden cursor-pointer transition-all ${
-                    activeSlot === 0
-                      ? 'border-[#27272A] ring-2 ring-[#FAFAFA]/30 bg-[#141417]'
-                      : 'border-[#27272A] bg-[#09090B]'
-                  }`}
-                >
-                  {importedImageUrl ? (
-                    <img
-                      src={importedImageUrl}
-                      alt={talentName}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center p-2 text-center">
-                      <span className="text-sm font-serif tracking-widest text-white font-semibold leading-none">
-                        ÉVORA
-                      </span>
-                      <span className="text-[6px] tracking-[0.3em] text-[#A1A1AA] mt-1 uppercase">
-                        MODELS
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <span className="text-[10px] text-[#A1A1AA] mt-1.5 font-medium">
-                  {talentName}
-                </span>
+        {/* COLUNA DIREITA (5 colunas): Preview 5 Slots + Informações do Talento */}
+        <div className="xl:col-span-5 space-y-5">
+          {/* Bloco 1: Preview Interativo de 5 Slots (Capa + 4 Verso) */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5">
+            <div className="flex items-center justify-between gap-2 mb-4">
+              <div>
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Estrutura do Composite
+                </h2>
+                <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                  Clique em qualquer slot para editar foto e recorte
+                </p>
               </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-[11px] font-medium text-[#F4F4F5] tabular-nums">
+                {filledCount}/5 fotos
+              </span>
+            </div>
 
-              {/* Lado Direito do Esquema: Grid 2x2 Pontilhado + Rodapé "Informações do talento" */}
-              <div className="col-span-7 flex flex-col justify-between gap-2">
-                <div className="flex-1 grid grid-cols-2 grid-rows-2 gap-2">
-                  {[1, 2, 3, 4].map((slotIdx) => (
-                    <div
-                      key={slotIdx}
-                      onClick={() => setActiveSlot(slotIdx)}
-                      title={`Selecionar Slot #${slotIdx}`}
-                      className={`border border-dashed rounded-[1px] flex items-center justify-center text-[10px] cursor-pointer transition-colors ${
-                        activeSlot === slotIdx
-                          ? 'border-[#27272A] bg-[#141417] text-[#F4F4F5] font-semibold'
-                          : 'border-[#27272A] hover:border-[#27272A] text-transparent hover:text-neutral-300'
-                      }`}
-                    >
-                      Slot {slotIdx}
-                    </div>
-                  ))}
+            <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-3.5">
+              <div className="grid grid-cols-12 gap-3.5 items-stretch">
+                {/* Frente / Capa (Slot 0) */}
+                <div className="col-span-5 flex flex-col justify-between">
+                  <div className="text-center mb-2">
+                    <span className="block font-serif text-xs tracking-[0.22em] text-[#F4F4F5] uppercase leading-none">
+                      {activeTalent?.officeName || 'ÉVORA'}
+                    </span>
+                    <span className="block text-[7px] tracking-[0.3em] text-[#A1A1AA] uppercase mt-1">
+                      {activeTalent?.officeSubtitle || 'MODELS'}
+                    </span>
+                  </div>
+
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setActiveSlotIndex(0)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        setActiveSlotIndex(0);
+                      }
+                    }}
+                    className={`group relative w-full aspect-[3/4] rounded-lg overflow-hidden flex items-center justify-center cursor-pointer transition-all ${
+                      activeSlotIndex === 0
+                        ? 'ring-2 ring-white border border-white'
+                        : slots[0]?.imageUrl
+                        ? 'border border-[#27272A] hover:border-zinc-500'
+                        : 'border border-dashed border-[#27272A] hover:border-zinc-500 bg-[#141417]'
+                    }`}
+                  >
+                    {slots[0]?.imageUrl ? (
+                      <>
+                        <CompositeSlotImage slot={slots[0]} />
+                        <button
+                          type="button"
+                          onClick={(e) => handleClearSlot(0, e)}
+                          title="Limpar Capa"
+                          aria-label="Limpar Capa"
+                          className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-black/75 hover:bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      </>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center p-2 text-center gap-1">
+                        <Plus className="w-4 h-4 text-[#A1A1AA]" />
+                        <span className="text-[10px] font-medium text-[#A1A1AA]">
+                          Capa
+                        </span>
+                      </div>
+                    )}
+                    <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[8px] font-semibold uppercase tracking-wider text-white pointer-events-none">
+                      Capa
+                    </span>
+                  </div>
+
+                  <div className="mt-2 text-center">
+                    <p className="text-[11px] font-semibold text-[#F4F4F5] truncate">
+                      {talentDisplayName}
+                    </p>
+                  </div>
                 </div>
 
-                {/* Caixa Pontilhada Inferior: "Informações do talento" */}
-                <div className="border border-dashed border-[#27272A] py-1 px-2 text-center text-[10px] text-[#A1A1AA]">
-                  Informações do talento
+                {/* Verso (Grid 2x2: Slots 1..4) */}
+                <div className="col-span-7 flex flex-col justify-between gap-2.5">
+                  <div className="grid grid-cols-2 grid-rows-2 gap-2 flex-1">
+                    {[1, 2, 3, 4].map((slotIdx) => {
+                      const slot = slots[slotIdx];
+                      const isActive = activeSlotIndex === slotIdx;
+                      const hasImg = Boolean(slot?.imageUrl);
+                      return (
+                        <div
+                          key={slot.id}
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => setActiveSlotIndex(slotIdx)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setActiveSlotIndex(slotIdx);
+                            }
+                          }}
+                          className={`group relative aspect-[3/4] rounded-lg overflow-hidden flex items-center justify-center cursor-pointer transition-all ${
+                            isActive
+                              ? 'ring-2 ring-white border border-white'
+                              : hasImg
+                              ? 'border border-[#27272A] hover:border-zinc-500'
+                              : 'border border-dashed border-[#27272A] hover:border-zinc-500 bg-[#141417]'
+                          }`}
+                        >
+                          {hasImg ? (
+                            <>
+                              <CompositeSlotImage slot={slot} />
+                              <button
+                                type="button"
+                                onClick={(e) => handleClearSlot(slotIdx, e)}
+                                title={`Remover ${slot.label}`}
+                                aria-label={`Remover ${slot.label}`}
+                                className="absolute top-1 right-1 w-5 h-5 rounded-full bg-black/75 hover:bg-red-500 text-white flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </>
+                          ) : (
+                            <div className="flex flex-col items-center justify-center p-1 text-center gap-0.5">
+                              <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                              <span className="text-[9px] font-medium text-[#A1A1AA]">
+                                {slot.label}
+                              </span>
+                            </div>
+                          )}
+
+                          <span className="absolute bottom-1 left-1 px-1 py-0.5 rounded bg-black/75 text-[8px] font-medium text-white pointer-events-none">
+                            {slot.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Rodapé de medidas dentro do esquema */}
+                  <div className="border border-dashed border-[#27272A] rounded-lg py-1.5 px-2 text-center text-[10px] text-[#A1A1AA] truncate">
+                    {selectedAttrs.length > 0
+                      ? selectedAttrs
+                          .slice(0, 4)
+                          .map((a) => `${a.label}: ${a.value}`)
+                          .join(' • ')
+                      : 'Selecione medidas abaixo'}
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          {/* Seção: "Informações do talento" + Dropdown "default" */}
-          <div>
-            <div className="flex items-center justify-between gap-3 mb-4">
-              <h2 className="text-sm font-bold text-white">
-                Informações do talento
-              </h2>
+          {/* Bloco 2: Informações do Talento */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-semibold text-[#F4F4F5]">
+                  Informações do talento
+                </h2>
+                <p className="text-[11px] text-[#A1A1AA] mt-0.5">
+                  Clique nos itens para incluir ou remover do rodapé
+                </p>
+              </div>
               <select
                 value={infoPreset}
                 onChange={(e) => setInfoPreset(e.target.value)}
-                className="px-3 py-1.5 text-xs font-medium text-white bg-[#141417] border border-[#27272A] rounded-xs focus:border-[#FAFAFA]/45 outline-none cursor-pointer"
+                className="px-2.5 py-1.5 text-xs font-medium text-[#F4F4F5] bg-[#09090B] border border-[#27272A] rounded-lg focus:border-zinc-500 outline-none cursor-pointer"
               >
-                <option value="default">default</option>
-                <option value="Kids">Kids</option>
-                <option value="Fashion">Fashion</option>
-                <option value="Commercial">Commercial</option>
+                <option value="editorial">Editorial</option>
+                <option value="fashion">Fashion</option>
+                <option value="commercial">Comercial</option>
+                <option value="kids">Kids</option>
               </select>
             </div>
 
-            {/* Quadro Dividido em Duas Colunas: SELECIONADO e DISPONIBILIDADE */}
-            <div className="grid grid-cols-2 gap-3 items-start">
-              {/* Coluna 1: SELECIONADO */}
-              <fieldset className="border border-[#27272A] rounded-xs p-2.5 bg-[#141417]">
-                <legend className="px-1.5 text-[10px] font-semibold tracking-wider text-[#A1A1AA] uppercase">
-                  SELECIONADO
-                </legend>
-                <div className="divide-y divide-dotted divide-[#27272A]">
-                  {selectedAttrs.map((attr) => (
-                    <button
-                      key={attr.id}
-                      type="button"
-                      onClick={() => moveToAvailable(attr)}
-                      title="Clique para mover para DISPONIBILIDADE"
-                      className="w-full py-2 px-1 text-center text-[11px] text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
-                    >
-                      <span>{attr.label}: </span>
-                      <strong className="font-bold text-white">
-                        {attr.value}
-                      </strong>
-                    </button>
-                  ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-start">
+              {/* Selecionado */}
+              <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#F4F4F5]">
+                    Selecionado
+                  </span>
+                  <span className="text-[10px] text-[#A1A1AA] tabular-nums">
+                    {selectedAttrs.length}
+                  </span>
                 </div>
-              </fieldset>
 
-              {/* Coluna 2: DISPONIBILIDADE */}
-              <fieldset className="border border-[#27272A] rounded-xs p-2.5 bg-[#09090B]">
-                <legend className="px-1.5 text-[10px] font-semibold tracking-wider text-[#A1A1AA] uppercase bg-[#141417]">
-                  DISPONIBILIDADE
-                </legend>
-                <div className="divide-y divide-dotted divide-[#27272A]">
-                  {availableAttrs.map((attr) => (
-                    <button
-                      key={attr.id}
-                      type="button"
-                      onClick={() => moveToSelected(attr)}
-                      title="Clique para mover para SELECIONADO"
-                      className="w-full py-2 px-1 text-center text-[11px] text-[#A1A1AA] hover:bg-[#141417] transition-colors cursor-pointer"
-                    >
-                      <span>{attr.label}: </span>
-                      <strong className="font-bold text-white">
-                        {attr.value}
-                      </strong>
-                    </button>
-                  ))}
+                {selectedAttrs.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {selectedAttrs.map((attr) => (
+                      <button
+                        key={attr.id}
+                        type="button"
+                        onClick={() => moveToAvailable(attr)}
+                        title="Mover para Disponibilidade"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-left text-[11px] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="text-[#A1A1AA] truncate">
+                          {attr.label}
+                        </span>
+                        <span className="font-semibold text-[#F4F4F5] shrink-0">
+                          {attr.value}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#A1A1AA] py-3 text-center">
+                    Nenhum item selecionado
+                  </p>
+                )}
+              </div>
+
+              {/* Disponibilidade */}
+              <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                    Disponibilidade
+                  </span>
+                  <span className="text-[10px] text-[#A1A1AA] tabular-nums">
+                    {availableAttrs.length}
+                  </span>
                 </div>
-              </fieldset>
+
+                {availableAttrs.length > 0 ? (
+                  <div className="flex flex-wrap gap-1.5">
+                    {availableAttrs.map((attr) => (
+                      <button
+                        key={attr.id}
+                        type="button"
+                        onClick={() => moveToSelected(attr)}
+                        title="Mover para Selecionado"
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-transparent border border-dashed border-[#27272A] hover:border-zinc-500 text-left text-[11px] transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                      >
+                        <span className="text-[#A1A1AA] truncate">
+                          {attr.label}
+                        </span>
+                        <span className="font-medium text-zinc-300 shrink-0">
+                          {attr.value}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#A1A1AA] py-3 text-center">
+                    Todos os dados incluídos
+                  </p>
+                )}
+              </div>
             </div>
-          </div>
+          </section>
         </div>
       </div>
 
-      {/* Modal de Pré-Visualização do Composite (quando clica em PRÉ-VISUALIZAR) */}
+      {/* Modal de Pré-Visualização do Composite (Frente + Verso) */}
       {isPreviewModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 animate-in fade-in duration-150"
           onClick={() => setIsPreviewModalOpen(false)}
         >
           <div
-            className="bg-[#141417] rounded-sm shadow-2xl max-w-2xl w-full p-6 border border-[#27272A]"
+            className="bg-[#141417] border border-[#27272A] ring-1 ring-inset ring-white/[0.06] rounded-2xl shadow-2xl max-w-4xl w-full max-h-[92vh] overflow-y-auto p-6"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#27272A]">
-              <div className="flex items-center gap-2 text-sm font-bold text-white">
-                <Eye className="w-4 h-4 text-[#F4F4F5]" />
-                <span>Pré-visualização do Composite — {talentName}</span>
+            <div className="flex items-center justify-between pb-4 mb-5 border-b border-[#27272A]">
+              <div>
+                <h3 className="font-serif text-xl font-medium text-[#F4F4F5]">
+                  Pré-visualização — {talentDisplayName}
+                </h3>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  {designTemplate} • Frente e Verso ({filledCount}/5 fotos)
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsPreviewModalOpen(false)}
-                className="text-[#A1A1AA] hover:text-white cursor-pointer"
+                aria-label="Fechar pré-visualização"
+                className="p-1.5 rounded-lg text-[#A1A1AA] hover:text-white hover:bg-[#27272A]/60 transition-colors cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="border border-[#27272A] p-6 bg-[#141417]">
-              <div className="grid grid-cols-12 gap-6 items-center">
-                <div className="col-span-5 flex flex-col items-center">
-                  <div className="w-full aspect-[3/4] border border-[#27272A] flex flex-col items-center justify-center bg-[#09090B] overflow-hidden">
-                    {importedImageUrl ? (
-                      <img
-                        src={importedImageUrl}
-                        alt={talentName}
-                        className="w-full h-full object-cover"
-                      />
+            {/* Folha Editorial do Composite */}
+            <div className="bg-[#09090B] border border-[#27272A] rounded-2xl p-6 sm:p-8">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-stretch">
+                {/* Frente (Capa) */}
+                <div className="md:col-span-5 flex flex-col justify-between items-center">
+                  <div className="w-full flex items-center justify-between mb-3">
+                    <div>
+                      <span className="block font-serif text-sm tracking-[0.26em] text-[#F4F4F5] uppercase leading-none">
+                        {activeTalent?.officeName || 'ÉVORA'}
+                      </span>
+                      <span className="block text-[8px] tracking-[0.35em] text-[#A1A1AA] uppercase mt-1">
+                        {activeTalent?.officeSubtitle || 'MODELS'}
+                      </span>
+                    </div>
+                    <span className="text-[10px] uppercase tracking-widest text-zinc-500">
+                      Frente
+                    </span>
+                  </div>
+
+                  <div className="w-full aspect-[3/4] rounded-xl border border-[#27272A] bg-[#141417] overflow-hidden flex items-center justify-center">
+                    {slots[0]?.imageUrl ? (
+                      <CompositeSlotImage slot={slots[0]} />
                     ) : (
-                      <div className="text-center">
-                        <p className="text-2xl font-serif tracking-widest font-semibold text-white">
-                          ÉVORA
+                      <div className="text-center p-4">
+                        <p className="font-serif text-xl tracking-[0.25em] text-white uppercase">
+                          {activeTalent?.officeName || 'ÉVORA'}
                         </p>
-                        <p className="text-[8px] tracking-[0.35em] text-[#A1A1AA] uppercase mt-1">
-                          MODELS
+                        <p className="text-[9px] tracking-[0.35em] text-[#A1A1AA] uppercase mt-1">
+                          Capa vazia
                         </p>
                       </div>
                     )}
                   </div>
-                  <p className="mt-3 text-sm font-bold uppercase tracking-widest text-white">
-                    {talentName}
-                  </p>
+
+                  <div className="w-full mt-4 text-center">
+                    <p className="font-serif text-xl font-medium text-[#F4F4F5] tracking-wide">
+                      {talentDisplayName}
+                    </p>
+                    <p className="text-[11px] text-[#A1A1AA] uppercase tracking-[0.18em] mt-0.5">
+                      {activeTalent?.category || 'Modelo'}
+                    </p>
+                  </div>
                 </div>
 
-                <div className="col-span-7 flex flex-col justify-between h-full space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    {[1, 2, 3, 4].map((n) => (
-                      <div
-                        key={n}
-                        className="aspect-[3/4] bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[10px] text-[#A1A1AA]"
-                      >
-                        Foto {n}
-                      </div>
-                    ))}
+                {/* Verso (2x2 + Medidas + Contato) */}
+                <div className="md:col-span-7 flex flex-col justify-between gap-5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[10px] uppercase tracking-widest text-zinc-500">
+                      Verso do Composite
+                    </span>
+                    <span className="text-[10px] uppercase tracking-[0.2em] text-[#A1A1AA]">
+                      {talentAgencyLabel}
+                    </span>
                   </div>
-                  <div className="pt-2 border-t border-[#27272A] flex flex-wrap justify-center gap-x-4 gap-y-1 text-[11px] text-[#A1A1AA]">
-                    {selectedAttrs.map((a) => (
-                      <span key={a.id}>
-                        {a.label}: <strong className="text-white">{a.value}</strong>
-                      </span>
-                    ))}
+
+                  <div className="grid grid-cols-2 gap-3.5 flex-1">
+                    {[1, 2, 3, 4].map((slotIdx) => {
+                      const slot = slots[slotIdx];
+                      return (
+                        <div
+                          key={slot.id}
+                          className="aspect-[3/4] rounded-xl bg-[#141417] border border-[#27272A] overflow-hidden flex items-center justify-center"
+                        >
+                          {slot?.imageUrl ? (
+                            <CompositeSlotImage slot={slot} />
+                          ) : (
+                            <span className="text-[11px] text-[#A1A1AA]">
+                              {slot.label}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="pt-4 border-t border-[#27272A] space-y-2.5">
+                    <div className="flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-xs text-[#A1A1AA]">
+                      {selectedAttrs.map((a) => (
+                        <span key={a.id}>
+                          {a.label}:{' '}
+                          <strong className="font-semibold text-[#F4F4F5]">
+                            {a.value}
+                          </strong>
+                        </span>
+                      ))}
+                    </div>
+                    {showEmailInCard && (
+                      <p className="text-center text-[10px] tracking-[0.18em] uppercase text-zinc-500">
+                        {talentAgencyLabel} • booking@evoramodels.com
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="mt-5 flex justify-end">
+            <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setIsPreviewModalOpen(false)}
-                className="px-4 py-2 bg-[#27272A] text-white text-xs font-semibold uppercase rounded-xs cursor-pointer"
+                className="px-4 py-2 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
               >
-                Fechar Pré-visualização
+                Fechar
+              </button>
+
+              <button
+                type="button"
+                disabled={isSaving}
+                onClick={handleSaveComposite}
+                className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
+              >
+                {isSaving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                <span>{isSaving ? 'Salvando...' : 'Salvar Composite'}</span>
               </button>
             </div>
           </div>
         </div>
       )}
+
+      {/* Modal Trocar Talento */}
+      <CompoMakeModal
+        isOpen={isSwitchModalOpen}
+        onClose={() => setIsSwitchModalOpen(false)}
+        customTalents={talents}
+        initialTalentName={talentDisplayName}
+        initialDesign={designTemplate}
+        mode="switch"
+        onSelectTalent={handleSwitchTalent}
+      />
     </div>
   );
 }
-

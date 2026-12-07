@@ -567,7 +567,7 @@ function AppRoutes() {
                 customTalents={talents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <CompoMakeEditor />
+                <CompoMakeEditor talents={talents} />
               </AppLayout>
             </ProtectedRoute>
           }
