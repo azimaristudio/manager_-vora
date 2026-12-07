@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import {
   MEASUREMENT_FIELD_META,
+  POLA_SLOT_DEFS,
   applyTalentUpdate,
   formatMeasurementDisplay,
   rejectTalentUpdate,
@@ -264,33 +265,51 @@ export default function PendingUpdatesModal({
                     </div>
                   )}
 
-                  {/* Polas enviadas */}
-                  {polasList.length > 0 && (
-                    <div className="space-y-2">
-                      <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#A1A1AA]">
-                        <Camera className="w-3.5 h-3.5" />
-                        <span>Polas Recebidas ({polasList.length})</span>
+                  {/* Polas enviadas (com rótulo de ângulo quando disponível) */}
+                  {polasList.length > 0 && (() => {
+                    const slotThumbs =
+                      item.polaSlots && typeof item.polaSlots === 'object'
+                        ? POLA_SLOT_DEFS.map((def) => ({
+                            key: def.key,
+                            label: def.label,
+                            url: item.polaSlots[def.key],
+                          })).filter((entry) => Boolean(entry.url))
+                        : polasList.map((url, idx) => ({
+                            key: `${url}-${idx}`,
+                            label: `Pola #${idx + 1}`,
+                            url,
+                          }));
+
+                    return (
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#A1A1AA]">
+                          <Camera className="w-3.5 h-3.5" />
+                          <span>Polas Recebidas ({slotThumbs.length})</span>
+                        </div>
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                          {slotThumbs.map((thumb) => (
+                            <a
+                              key={thumb.key}
+                              href={thumb.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="group relative aspect-[3/4] rounded-lg overflow-hidden bg-[#141417] border border-[#27272A] hover:border-zinc-400 transition-colors"
+                            >
+                              <img
+                                src={thumb.url}
+                                alt={thumb.label}
+                                className="w-full h-full object-cover object-top"
+                                loading="lazy"
+                              />
+                              <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/80 text-[10px] font-medium text-white">
+                                {thumb.label}
+                              </span>
+                            </a>
+                          ))}
+                        </div>
                       </div>
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
-                        {polasList.map((url, idx) => (
-                          <a
-                            key={`${url}-${idx}`}
-                            href={url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="aspect-[3/4] rounded-lg overflow-hidden bg-[#141417] border border-[#27272A] hover:border-zinc-400 transition-colors"
-                          >
-                            <img
-                              src={url}
-                              alt={`Pola ${idx + 1}`}
-                              className="w-full h-full object-cover object-top"
-                              loading="lazy"
-                            />
-                          </a>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                    );
+                  })()}
 
                   {/* Observações */}
                   {item.notes && (

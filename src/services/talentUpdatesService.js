@@ -22,6 +22,29 @@ function lookupLabel(options, value, fallback = '') {
   return match ? match.label : fallback;
 }
 
+export const POLA_SLOT_DEFS = [
+  {
+    key: 'frente',
+    label: 'Frente',
+    subtitle: 'Corpo inteiro de frente',
+  },
+  {
+    key: 'costas',
+    label: 'Costas',
+    subtitle: 'Corpo inteiro de costas',
+  },
+  {
+    key: 'ladoDireito',
+    label: 'Lado Direito',
+    subtitle: 'Perfil lateral direito',
+  },
+  {
+    key: 'ladoEsquerdo',
+    label: 'Lado Esquerdo',
+    subtitle: 'Perfil lateral esquerdo',
+  },
+];
+
 export const MEASUREMENT_FIELD_META = {
   height: { label: 'Altura' },
   weight: { label: 'Peso' },
@@ -110,29 +133,75 @@ export async function submitTalentPolasUpdate({
   instagram = '',
   unit = 'ÉVORA MODELS',
   measurements = {},
+  polaSlots = null,
   polaFiles = [],
   notes = '',
   onProgress,
 }) {
-  const filesToUpload = Array.isArray(polaFiles)
-    ? polaFiles.filter((item) => item?.file instanceof File).slice(0, 6)
-    : [];
+  let uploadedUrls = [];
+  let structuredPolaSlots = null;
 
-  const total = filesToUpload.length;
-  onProgress?.({ stage: total > 0 ? 'uploading' : 'saving', completed: 0, total });
+  if (polaSlots && typeof polaSlots === 'object') {
+    const slotEntriesToUpload = POLA_SLOT_DEFS.map((def) => ({
+      key: def.key,
+      file: polaSlots[def.key] instanceof File ? polaSlots[def.key] : null,
+    }));
 
-  const uploadedUrls = [];
-  for (let i = 0; i < filesToUpload.length; i++) {
-    const url = await uploadImageToCloudinary(filesToUpload[i].file);
-    uploadedUrls.push(url);
+    const filledEntries = slotEntriesToUpload.filter((entry) => Boolean(entry.file));
+    const total = filledEntries.length;
     onProgress?.({
-      stage: 'uploading',
-      completed: i + 1,
+      stage: total > 0 ? 'uploading' : 'saving',
+      completed: 0,
       total,
     });
-  }
 
-  onProgress?.({ stage: 'saving', completed: total, total });
+    const uploadedBySlot = {
+      frente: null,
+      costas: null,
+      ladoDireito: null,
+      ladoEsquerdo: null,
+    };
+
+    let completed = 0;
+    for (const entry of slotEntriesToUpload) {
+      if (!entry.file) continue;
+      const url = await uploadImageToCloudinary(entry.file);
+      uploadedBySlot[entry.key] = url;
+      uploadedUrls.push(url);
+      completed += 1;
+      onProgress?.({
+        stage: 'uploading',
+        completed,
+        total,
+      });
+    }
+
+    structuredPolaSlots = uploadedBySlot;
+    onProgress?.({ stage: 'saving', completed: total, total });
+  } else {
+    const filesToUpload = Array.isArray(polaFiles)
+      ? polaFiles.filter((item) => item?.file instanceof File).slice(0, 6)
+      : [];
+
+    const total = filesToUpload.length;
+    onProgress?.({
+      stage: total > 0 ? 'uploading' : 'saving',
+      completed: 0,
+      total,
+    });
+
+    for (let i = 0; i < filesToUpload.length; i++) {
+      const url = await uploadImageToCloudinary(filesToUpload[i].file);
+      uploadedUrls.push(url);
+      onProgress?.({
+        stage: 'uploading',
+        completed: i + 1,
+        total,
+      });
+    }
+
+    onProgress?.({ stage: 'saving', completed: total, total });
+  }
 
   const onlyFilledMeasurements = {};
   Object.entries(measurements || {}).forEach(([key, val]) => {
@@ -149,6 +218,7 @@ export async function submitTalentPolasUpdate({
     unit: String(unit || 'ÉVORA MODELS').trim() || 'ÉVORA MODELS',
     measurements: onlyFilledMeasurements,
     polas: uploadedUrls,
+    ...(structuredPolaSlots ? { polaSlots: structuredPolaSlots } : {}),
     notes: String(notes || '').trim(),
     status: 'pending',
     source: 'ficha_polas_medidas',
@@ -310,16 +380,30 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     : [];
   const nextPolas = [...existingPolas];
 
+  const urlAngleMap = {};
+  if (updateItem.polaSlots && typeof updateItem.polaSlots === 'object') {
+    POLA_SLOT_DEFS.forEach((def) => {
+      const slotUrl = updateItem.polaSlots[def.key];
+      if (slotUrl) {
+        urlAngleMap[slotUrl] = def.label;
+      }
+    });
+  }
+
   incomingPolas.forEach((url, idx) => {
     if (!nextGalleryUrls.includes(url)) {
       nextGalleryUrls.push(url);
     }
 
+    const angleLabel = urlAngleMap[url];
+    const displayTitle = angleLabel
+      ? `Pola Semanal — ${angleLabel}`
+      : `Pola Semanal #${idx + 1}`;
     const mediaId = `pola-${updateItem.id}-${idx + 1}`;
     if (!nextGalleryMedia.some((m) => m?.url === url)) {
       nextGalleryMedia.push({
         id: mediaId,
-        name: `Pola Semanal #${idx + 1}`,
+        name: displayTitle,
         category: 'Polaroid / Snap',
         sizeKB: 0,
         mimeType: 'image/jpeg',
@@ -331,8 +415,8 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     if (!nextSnaps.some((s) => s?.url === url)) {
       nextSnaps.unshift({
         id: mediaId,
-        title: `Pola Semanal #${idx + 1}`,
-        subtitle: 'Atualização de Polas',
+        title: displayTitle,
+        subtitle: angleLabel ? `Ângulo: ${angleLabel}` : 'Atualização de Polas',
         url,
         status: 'Recente',
       });
@@ -341,6 +425,7 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     if (!nextPolas.some((p) => (typeof p === 'string' ? p === url : p?.url === url))) {
       nextPolas.unshift({
         url,
+        ...(angleLabel ? { angle: angleLabel } : {}),
         uploadedAt: nowIso,
         updateId: updateItem.id,
       });

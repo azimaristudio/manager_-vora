@@ -13,16 +13,12 @@ import {
 } from 'lucide-react';
 import {
   BUST_WAIST_HIPS_OPTIONS,
-  EYES_OPTIONS,
-  HAIR_COLOR_OPTIONS,
-  HAIR_LENGTH_OPTIONS,
-  HAIR_TYPE_OPTIONS,
-  HEIGHT_OPTIONS,
-  SHIRT_SIZE_OPTIONS,
-  SHOES_OPTIONS,
   WEIGHT_OPTIONS,
 } from '../data/talentFormOptions';
-import { submitTalentPolasUpdate } from '../services/talentUpdatesService';
+import {
+  POLA_SLOT_DEFS,
+  submitTalentPolasUpdate,
+} from '../services/talentUpdatesService';
 
 const INPUT_CLASS =
   'w-full px-3 py-2.5 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition-colors';
@@ -30,37 +26,19 @@ const INPUT_CLASS =
 const SELECT_CLASS =
   'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
 
-const MANNEQUIN_LETTER_OPTIONS = ['PP', 'P', 'M', 'G', 'GG', 'XG'];
-const MANNEQUIN_NUMBER_OPTIONS = [
-  '34',
-  '36',
-  '38',
-  '40',
-  '42',
-  '44',
-  '46',
-  '48',
-  '50',
-  '52',
-];
-
 const INITIAL_MEASUREMENTS = {
-  height: '',
   weight: '',
   bust: '',
   waist: '',
   hips: '',
-  eyes: '',
-  hairColor: '',
-  hairDye: '',
-  hairLength: '',
-  hairType: '',
-  shirt: '',
-  mannequin: '',
-  shoes: '',
 };
 
-const MAX_POLAS = 6;
+const INITIAL_POLA_SLOTS = {
+  frente: null,
+  costas: null,
+  ladoDireito: null,
+  ladoEsquerdo: null,
+};
 
 export default function AtualizarPolas() {
   const { talentId } = useParams();
@@ -69,19 +47,18 @@ export default function AtualizarPolas() {
   const unit = searchParams.get('unidade')?.trim() || 'ÉVORA MODELS';
   const hasPersonalizedTarget = Boolean(talentId && queryName);
 
-  const fileInputRef = useRef(null);
+  const slotInputRefs = useRef({});
   const createdObjectUrlsRef = useRef([]);
 
   // Identificação
   const [talentName, setTalentName] = useState(queryName);
   const [instagram, setInstagram] = useState('');
 
-  // Medidas (todas opcionais individualmente)
+  // Medidas Atualizadas (apenas 4 medidas semanais)
   const [measurements, setMeasurements] = useState(INITIAL_MEASUREMENTS);
-  const [mannequinMode, setMannequinMode] = useState('letters');
 
-  // Polas da Semana (até 6)
-  const [polaFiles, setPolaFiles] = useState([]);
+  // Polas da Semana (4 slots guiados por ângulo)
+  const [polaSlots, setPolaSlots] = useState(INITIAL_POLA_SLOTS);
   const [notes, setNotes] = useState('');
 
   // Estado de envio
@@ -119,44 +96,41 @@ export default function AtualizarPolas() {
     }));
   };
 
-  const handleChangeMannequinMode = (nextMode) => {
-    if (nextMode === mannequinMode) return;
-    setMannequinMode(nextMode);
-    updateMeasurement('mannequin', '');
-  };
-
-  const handleAddPolas = (e) => {
-    const incoming = Array.from(e.target.files || []);
+  const handleSelectSlotFile = (slotKey, e) => {
+    const file = e.target.files?.[0];
     e.target.value = '';
-    if (incoming.length === 0) return;
+    if (!file) return;
 
-    const remainingSlots = Math.max(0, MAX_POLAS - polaFiles.length);
-    if (remainingSlots === 0) return;
+    const previewUrl = URL.createObjectURL(file);
+    createdObjectUrlsRef.current.push(previewUrl);
 
-    const selected = incoming.slice(0, remainingSlots).map((file, idx) => {
-      const previewUrl = URL.createObjectURL(file);
-      createdObjectUrlsRef.current.push(previewUrl);
-      return {
-        id: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 7)}`,
-        name: file.name,
-        previewUrl,
+    setPolaSlots((prev) => ({
+      ...prev,
+      [slotKey]: {
         file,
-      };
-    });
-
-    setPolaFiles((prev) => [...prev, ...selected]);
+        previewUrl,
+        name: file.name,
+      },
+    }));
   };
 
-  const handleRemovePola = (id) => {
-    setPolaFiles((prev) => prev.filter((item) => item.id !== id));
+  const handleClearSlot = (slotKey, e) => {
+    if (e) e.stopPropagation();
+    setPolaSlots((prev) => ({
+      ...prev,
+      [slotKey]: null,
+    }));
   };
+
+  const filledPolasCount = POLA_SLOT_DEFS.filter((def) =>
+    Boolean(polaSlots[def.key]?.file)
+  ).length;
 
   const handleReset = () => {
     setTalentName(queryName || '');
     setInstagram('');
     setMeasurements(INITIAL_MEASUREMENTS);
-    setMannequinMode('letters');
-    setPolaFiles([]);
+    setPolaSlots(INITIAL_POLA_SLOTS);
     setNotes('');
     setSubmitError('');
     setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
@@ -187,9 +161,9 @@ export default function AtualizarPolas() {
     const hasAnyMeasurement = Object.values(measurements).some(
       (v) => String(v || '').trim() !== ''
     );
-    if (!hasAnyMeasurement && polaFiles.length === 0 && !notes.trim()) {
+    if (!hasAnyMeasurement && filledPolasCount === 0 && !notes.trim()) {
       setSubmitError(
-        'Preencha pelo menos uma medida atualizada, envie uma foto pola ou escreva uma observação antes de enviar.'
+        'Preencha pelo menos uma medida atualizada, envie ao menos uma foto pola ou escreva uma observação antes de enviar.'
       );
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -205,7 +179,12 @@ export default function AtualizarPolas() {
         instagram: instagram.trim(),
         unit,
         measurements,
-        polaFiles,
+        polaSlots: {
+          frente: polaSlots.frente?.file || null,
+          costas: polaSlots.costas?.file || null,
+          ladoDireito: polaSlots.ladoDireito?.file || null,
+          ladoEsquerdo: polaSlots.ladoEsquerdo?.file || null,
+        },
         notes,
         onProgress: setUploadProgress,
       });
@@ -311,7 +290,7 @@ export default function AtualizarPolas() {
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Identificação (obrigatória quando aberto pelo link genérico /atualizar-polas) */}
+          {/* Identificação (quando aberto via link genérico /atualizar-polas) */}
           {!hasPersonalizedTarget && (
             <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-4">
               <div className="pb-3 border-b border-[#27272A]">
@@ -356,7 +335,7 @@ export default function AtualizarPolas() {
             </section>
           )}
 
-          {/* Card 1: Medidas Atualizadas */}
+          {/* Card 1: Medidas Atualizadas (somente 4 medidas semanais em grid 2x2) */}
           <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <Ruler className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
@@ -370,9 +349,8 @@ export default function AtualizarPolas() {
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
-                { field: 'height', label: 'Altura', options: HEIGHT_OPTIONS },
                 { field: 'weight', label: 'Peso', options: WEIGHT_OPTIONS },
                 {
                   field: 'bust',
@@ -389,24 +367,6 @@ export default function AtualizarPolas() {
                   label: 'Quadril',
                   options: BUST_WAIST_HIPS_OPTIONS,
                 },
-                { field: 'eyes', label: 'Olhos', options: EYES_OPTIONS },
-                {
-                  field: 'hairColor',
-                  label: 'Cabelo',
-                  options: HAIR_COLOR_OPTIONS,
-                },
-                {
-                  field: 'hairLength',
-                  label: 'Tamanho do Cabelo',
-                  options: HAIR_LENGTH_OPTIONS,
-                },
-                {
-                  field: 'hairType',
-                  label: 'Tipo de Cabelo',
-                  options: HAIR_TYPE_OPTIONS,
-                },
-                { field: 'shirt', label: 'Camisa', options: SHIRT_SIZE_OPTIONS },
-                { field: 'shoes', label: 'Sapato', options: SHOES_OPTIONS },
               ].map(({ field, label, options }) => (
                 <div key={field}>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
@@ -429,97 +389,10 @@ export default function AtualizarPolas() {
                   </div>
                 </div>
               ))}
-
-              {/* Manequim com Letras / Números */}
-              <div className="col-span-2 sm:col-span-1">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-xs font-medium text-zinc-400">
-                    Manequim
-                  </label>
-                  <div className="inline-flex rounded-md bg-[#09090B] border border-[#27272A] p-0.5">
-                    {[
-                      { value: 'letters', label: 'Letras' },
-                      { value: 'numbers', label: 'Números' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => handleChangeMannequinMode(opt.value)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[10px] font-medium transition-colors cursor-pointer ${
-                          mannequinMode === opt.value
-                            ? 'bg-[#27272A] text-white'
-                            : 'text-zinc-400 hover:text-[#F4F4F5]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="relative">
-                  <select
-                    value={measurements.mannequin}
-                    onChange={(e) =>
-                      updateMeasurement('mannequin', e.target.value)
-                    }
-                    className={SELECT_CLASS}
-                  >
-                    <option value="">Sem alteração</option>
-                    {(mannequinMode === 'letters'
-                      ? MANNEQUIN_LETTER_OPTIONS
-                      : MANNEQUIN_NUMBER_OPTIONS
-                    ).map((size) => (
-                      <option key={size} value={size}>
-                        {size}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
-              </div>
-            </div>
-
-            {/* Cor de Cabelo (natural | colorido) */}
-            <div className="pt-2 border-t border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400">
-                  Cor de Cabelo
-                </label>
-                <p className="text-[11px] text-zinc-500 mt-0.5">
-                  Opcional — selecione apenas se houve alteração
-                </p>
-              </div>
-              <div className="grid grid-cols-2 gap-2 sm:w-56">
-                {[
-                  { value: 'natural', label: 'Natural' },
-                  { value: 'colorido', label: 'Colorido' },
-                ].map((opt) => {
-                  const active = measurements.hairDye === opt.value;
-                  return (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() =>
-                        updateMeasurement(
-                          'hairDye',
-                          active ? '' : opt.value
-                        )
-                      }
-                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                        active
-                          ? 'bg-[#27272A] text-white border-zinc-500'
-                          : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </section>
 
-          {/* Card 2: Polas da Semana */}
+          {/* Card 2: Polas da Semana (Template guiado em 4 ângulos) */}
           <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="pb-3 border-b border-[#27272A] flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5">
@@ -529,68 +402,92 @@ export default function AtualizarPolas() {
                     Polas da Semana (Fotos de Acompanhamento)
                   </h2>
                   <p className="text-xs text-[#A1A1AA] mt-0.5 leading-relaxed">
-                    Dica: luz natural, fundo neutro, sem maquiagem pesada —
-                    rosto, perfil, corpo inteiro frente e costas.
+                    Dica: luz natural, fundo neutro, sem maquiagem pesada — envie
+                    cada ângulo no seu respectivo quadro.
                   </p>
                 </div>
               </div>
               <span className="text-[11px] font-medium text-[#A1A1AA] tabular-nums shrink-0 pt-1">
-                {polaFiles.length}/{MAX_POLAS} fotos
+                {filledPolasCount}/4 fotos
               </span>
             </div>
 
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              multiple
-              onChange={handleAddPolas}
-              className="hidden"
-            />
+            <div className="grid grid-cols-2 gap-4">
+              {POLA_SLOT_DEFS.map((slotDef) => {
+                const slotItem = polaSlots[slotDef.key];
+                const isFilled = Boolean(slotItem?.previewUrl);
 
-            {polaFiles.length < MAX_POLAS && (
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full bg-[#09090B] border border-dashed border-[#27272A] hover:border-zinc-500 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
-              >
-                <Upload className="w-6 h-6 text-[#A1A1AA]" />
-                <span className="text-xs font-medium text-[#F4F4F5]">
-                  Toque para enviar suas polas recentes (até {MAX_POLAS} fotos)
-                </span>
-                <span className="text-[11px] text-zinc-500">
-                  JPG, PNG ou WEBP • Câmera traseira ou janela com boa luz
-                </span>
-              </button>
-            )}
-
-            {polaFiles.length > 0 && (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {polaFiles.map((item, idx) => (
-                  <div
-                    key={item.id}
-                    className="relative aspect-[3/4] rounded-xl overflow-hidden bg-[#09090B] border border-[#27272A]"
-                  >
-                    <img
-                      src={item.previewUrl}
-                      alt={item.name || `Pola ${idx + 1}`}
-                      className="w-full h-full object-cover object-top"
+                return (
+                  <div key={slotDef.key} className="relative">
+                    <input
+                      ref={(el) => {
+                        slotInputRefs.current[slotDef.key] = el;
+                      }}
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleSelectSlotFile(slotDef.key, e)}
+                      className="hidden"
                     />
-                    <button
-                      type="button"
-                      onClick={() => handleRemovePola(item.id)}
-                      aria-label="Remover foto"
-                      className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/75 hover:bg-red-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() =>
+                        slotInputRefs.current[slotDef.key]?.click()
+                      }
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          slotInputRefs.current[slotDef.key]?.click();
+                        }
+                      }}
+                      className={`relative aspect-[3/4] rounded-xl overflow-hidden bg-[#09090B] transition-colors cursor-pointer flex items-center justify-center ${
+                        isFilled
+                          ? 'border border-[#27272A] hover:border-zinc-500'
+                          : 'border border-dashed border-[#27272A] hover:border-zinc-500'
+                      }`}
                     >
-                      <X className="w-3.5 h-3.5" />
-                    </button>
-                    <span className="absolute bottom-1.5 left-1.5 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-medium text-white">
-                      Pola #{idx + 1}
-                    </span>
+                      {isFilled ? (
+                        <>
+                          <img
+                            src={slotItem.previewUrl}
+                            alt={slotDef.label}
+                            className="w-full h-full object-cover object-top"
+                          />
+
+                          <button
+                            type="button"
+                            onClick={(e) => handleClearSlot(slotDef.key, e)}
+                            aria-label={`Remover foto ${slotDef.label}`}
+                            className="absolute top-2 right-2 w-7 h-7 rounded-full bg-black/75 hover:bg-red-500 text-white flex items-center justify-center transition-colors cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+
+                          <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-[11px] font-medium text-white pointer-events-none">
+                            {slotDef.label}
+                          </span>
+                        </>
+                      ) : (
+                        <div className="p-4 text-center flex flex-col items-center justify-center gap-2">
+                          <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-[#A1A1AA]">
+                            <Upload className="w-4 h-4" />
+                          </div>
+                          <div>
+                            <p className="text-xs font-semibold text-[#F4F4F5]">
+                              {slotDef.label}
+                            </p>
+                            <p className="text-[11px] text-zinc-500 mt-0.5 leading-snug">
+                              {slotDef.subtitle}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
-                ))}
-              </div>
-            )}
+                );
+              })}
+            </div>
 
             <div>
               <label className="block text-xs font-medium text-zinc-400 mb-1.5">
