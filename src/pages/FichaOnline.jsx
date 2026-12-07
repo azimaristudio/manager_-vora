@@ -10,6 +10,7 @@ import {
   X,
   AlertCircle,
   Sparkles,
+  MapPin,
 } from 'lucide-react';
 import {
   BUST_WAIST_HIPS_OPTIONS,
@@ -23,9 +24,14 @@ import {
   MANNEQUIN_OPTIONS,
   NATIONALITY_OPTIONS,
   SHOES_OPTIONS,
-  STATE_OPTIONS,
   WEIGHT_OPTIONS,
 } from '../data/talentFormOptions';
+import {
+  BRAZILIAN_STATES,
+  COUNTRIES,
+  formatCepMask,
+  fetchAddressByCep,
+} from '../constants/locations';
 import { createPublicTalentFromFichaOnline } from '../services/talentsService';
 
 const INPUT_CLASS =
@@ -40,6 +46,9 @@ export default function FichaOnline() {
 
   const profileInputRef = useRef(null);
   const galleryInputRef = useRef(null);
+  const streetNumberRef = useRef(null);
+  const lastFetchedCepRef = useRef('');
+  const cepAbortRef = useRef(null);
   const createdObjectUrlsRef = useRef([]);
 
   // Dados Pessoais
@@ -50,9 +59,19 @@ export default function FichaOnline() {
   const [gender, setGender] = useState('woman');
   const [ethnicity, setEthnicity] = useState('');
   const [nationality, setNationality] = useState('BR');
-  const [city, setCity] = useState('');
-  const [stateUf, setStateUf] = useState('SP');
   const [languages, setLanguages] = useState(['PT']);
+
+  // Residência e Endereço
+  const [zipCode, setZipCode] = useState('');
+  const [country, setCountry] = useState('Brasil');
+  const [stateName, setStateName] = useState('');
+  const [city, setCity] = useState('');
+  const [street, setStreet] = useState('');
+  const [streetNumber, setStreetNumber] = useState('');
+  const [neighborhood, setNeighborhood] = useState('');
+  const [complement, setComplement] = useState('');
+  const [isFetchingCep, setIsFetchingCep] = useState(false);
+  const [cepError, setCepError] = useState('');
 
   // Contato & Redes
   const [email, setEmail] = useState('');
@@ -96,6 +115,7 @@ export default function FichaOnline() {
 
   useEffect(() => {
     return () => {
+      cepAbortRef.current?.abort();
       createdObjectUrlsRef.current.forEach((url) => {
         try {
           URL.revokeObjectURL(url);
@@ -105,6 +125,58 @@ export default function FichaOnline() {
       });
     };
   }, []);
+
+  const runCepLookup = async (rawCep, { force = false } = {}) => {
+    const cleanCep = String(rawCep || '').replace(/\D/g, '');
+    if (cleanCep.length !== 8) return;
+    if (!force && lastFetchedCepRef.current === cleanCep) return;
+
+    cepAbortRef.current?.abort();
+    const controller = new AbortController();
+    cepAbortRef.current = controller;
+
+    setIsFetchingCep(true);
+    setCepError('');
+
+    try {
+      const address = await fetchAddressByCep(cleanCep, controller.signal);
+      lastFetchedCepRef.current = cleanCep;
+      setCountry(address.country);
+      setStateName(address.state);
+      setCity(address.city);
+      setNeighborhood(address.neighborhood);
+      setStreet(address.street);
+      setTimeout(() => {
+        streetNumberRef.current?.focus();
+      }, 0);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      setCepError(err?.message || 'CEP não encontrado. Preencha manualmente.');
+    } finally {
+      if (cepAbortRef.current === controller) {
+        setIsFetchingCep(false);
+      }
+    }
+  };
+
+  const handleCepChange = (e) => {
+    const masked = formatCepMask(e.target.value);
+    const digits = masked.replace(/\D/g, '');
+    setZipCode(masked);
+    if (cepError) setCepError('');
+    if (digits.length < 8) {
+      lastFetchedCepRef.current = '';
+      return;
+    }
+    runCepLookup(digits);
+  };
+
+  const handleCountryChange = (nextCountry) => {
+    setCountry(nextCountry);
+    if (nextCountry !== 'Brasil' && country === 'Brasil') {
+      setStateName('');
+    }
+  };
 
   const toggleCategory = (val) => {
     setCategories((prev) =>
@@ -183,8 +255,17 @@ export default function FichaOnline() {
     setGender('woman');
     setEthnicity('');
     setNationality('BR');
+    setZipCode('');
+    setCountry('Brasil');
+    setStateName('');
     setCity('');
-    setStateUf('SP');
+    setStreet('');
+    setStreetNumber('');
+    setNeighborhood('');
+    setComplement('');
+    setIsFetchingCep(false);
+    setCepError('');
+    lastFetchedCepRef.current = '';
     setLanguages(['PT']);
     setEmail('');
     setPhone('');
@@ -268,14 +349,14 @@ export default function FichaOnline() {
           language: code,
           level: code === 'PT' ? 'native' : 'intermediary',
         })),
-        country: 'BR',
-        state: stateUf,
+        country,
+        state: stateName.trim(),
         city: city.trim(),
-        currentAddress: '',
-        street: '',
-        streetNumber: '',
-        neighborhood: '',
-        zipCode: '',
+        currentAddress: complement.trim(),
+        street: street.trim(),
+        streetNumber: streetNumber.trim(),
+        neighborhood: neighborhood.trim(),
+        zipCode: zipCode.trim(),
         email: email.trim(),
         altEmails: [],
         phones: [
@@ -602,41 +683,6 @@ export default function FichaOnline() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="sm:col-span-2">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Cidade Atual
-                  </label>
-                  <input
-                    type="text"
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Ex: São Paulo"
-                    className={INPUT_CLASS}
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Estado (UF)
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={stateUf}
-                      onChange={(e) => setStateUf(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      {STATE_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-              </div>
-
               <div>
                 <label className="block text-xs font-medium text-zinc-400 mb-1.5">
                   Idiomas
@@ -659,6 +705,176 @@ export default function FichaOnline() {
                       </button>
                     );
                   })}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Card: Residência e Endereço */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-center gap-2">
+              <MapPin className="w-4 h-4 text-[#F4F4F5] shrink-0" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  Residência e Endereço
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Informe o CEP para preenchimento automático do endereço no Brasil
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-4">
+              {/* Linha 1: CEP + País */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    CEP
+                  </label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={9}
+                      value={zipCode}
+                      onChange={handleCepChange}
+                      onBlur={() => runCepLookup(zipCode)}
+                      placeholder="00000-000"
+                      className={`${INPUT_CLASS} pr-9 tabular-nums`}
+                    />
+                    {isFetchingCep && (
+                      <Loader2 className="w-4 h-4 text-[#A1A1AA] animate-spin absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    )}
+                  </div>
+                  {cepError && (
+                    <p className="text-xs text-red-400 mt-1.5">{cepError}</p>
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    País
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={country}
+                      onChange={(e) => handleCountryChange(e.target.value)}
+                      className={SELECT_CLASS}
+                    >
+                      {COUNTRIES.map((countryName) => (
+                        <option key={countryName} value={countryName}>
+                          {countryName}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                </div>
+              </div>
+
+              {/* Linha 2: Estado + Cidade */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Estado
+                  </label>
+                  {country === 'Brasil' ? (
+                    <div className="relative">
+                      <select
+                        value={stateName}
+                        onChange={(e) => setStateName(e.target.value)}
+                        className={SELECT_CLASS}
+                      >
+                        <option value="">Selecione o estado</option>
+                        {BRAZILIAN_STATES.map((st) => (
+                          <option key={st.uf} value={st.name}>
+                            {st.name} ({st.uf})
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    </div>
+                  ) : (
+                    <input
+                      type="text"
+                      value={stateName}
+                      onChange={(e) => setStateName(e.target.value)}
+                      placeholder="Estado / Província / Região"
+                      className={INPUT_CLASS}
+                    />
+                  )}
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Cidade
+                  </label>
+                  <input
+                    type="text"
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    placeholder="Ex: São Paulo"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Linha 3: Rua / Logradouro + Número */}
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
+                <div className="sm:col-span-9">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Rua / Logradouro
+                  </label>
+                  <input
+                    type="text"
+                    value={street}
+                    onChange={(e) => setStreet(e.target.value)}
+                    placeholder="Rua, Avenida, Praça..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div className="sm:col-span-3">
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Número
+                  </label>
+                  <input
+                    ref={streetNumberRef}
+                    type="text"
+                    value={streetNumber}
+                    onChange={(e) => setStreetNumber(e.target.value)}
+                    placeholder="Ex: 120"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+
+              {/* Linha 4: Bairro + Complemento */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Bairro
+                  </label>
+                  <input
+                    type="text"
+                    value={neighborhood}
+                    onChange={(e) => setNeighborhood(e.target.value)}
+                    placeholder="Ex: Jardins"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Complemento / Referência
+                  </label>
+                  <input
+                    type="text"
+                    value={complement}
+                    onChange={(e) => setComplement(e.target.value)}
+                    placeholder="Apto, bloco, ponto de referência..."
+                    className={INPUT_CLASS}
+                  />
                 </div>
               </div>
             </div>

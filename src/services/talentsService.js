@@ -408,7 +408,10 @@ function buildTalentDocumentFields({
       age,
       city: cityLocation || '—',
       state: personal.state || '',
-      country: personal.country === 'BR' ? '30' : personal.country || '',
+      country:
+        personal.country === 'BR' || personal.country === 'Brasil'
+          ? '30'
+          : personal.country || '',
       drt: hasDrt ? drtParts.join(' • ') : 'Não informado',
       licensing: hasDrt ? '1' : '0',
       infosheet: '1',

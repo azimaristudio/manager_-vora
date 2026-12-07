@@ -30,6 +30,7 @@ import {
   updateTalentWithMedia,
 } from '../services/talentsService';
 import { CATEGORY_OPTIONS, STATUS_OPTIONS } from '../data/talentFormOptions';
+import { normalizeCountryName, normalizeStateName } from '../constants/locations';
 
 const TABS = [
   { id: 'geral', label: 'Geral', icon: User },
@@ -58,8 +59,8 @@ const INITIAL_FORM_STATE = {
     nationality: 'BR',
     birthCity: '',
     languages: [{ id: 1, language: 'PT', level: 'native' }],
-    country: 'BR',
-    state: 'SP',
+    country: 'Brasil',
+    state: '',
     city: '',
     currentAddress: '',
     street: '',
@@ -177,10 +178,15 @@ function hydrateFormFromTalent(talent) {
     resolvedCategories = mapped.length > 0 ? mapped : null;
   }
 
+  const normalizedCountry = normalizeCountryName(p.country);
+  const normalizedState = normalizeStateName(p.state, normalizedCountry);
+
   return {
     personal: {
       ...INITIAL_FORM_STATE.personal,
       ...p,
+      country: normalizedCountry,
+      state: normalizedState,
       office: String(p.office || talent.officeId || INITIAL_FORM_STATE.personal.office),
       status: String(resolvedStatus || INITIAL_FORM_STATE.personal.status),
       categories: resolvedCategories || INITIAL_FORM_STATE.personal.categories,
@@ -489,8 +495,8 @@ export default function AddTalent({
           { id: 1, language: 'PT', level: 'native' },
           { id: 2, language: 'EN', level: 'fluent' },
         ],
-        country: 'BR',
-        state: 'SP',
+        country: 'Brasil',
+        state: 'São Paulo',
         city: 'São Paulo',
         currentAddress: 'Apto 142 - Próximo à Av. Paulista',
         street: 'Rua Oscar Freire',

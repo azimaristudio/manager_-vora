@@ -14,6 +14,7 @@ import {
   MapPin,
   Users,
   Contact,
+  Loader2,
 } from 'lucide-react';
 import {
   OFFICE_OPTIONS,
@@ -24,7 +25,6 @@ import {
   GENDER_IDENTITY_OPTIONS,
   PRONOUN_OPTIONS,
   NATIONALITY_OPTIONS,
-  STATE_OPTIONS,
   ETHNICITY_OPTIONS,
   LANGUAGE_OPTIONS,
   LANGUAGE_LEVEL_OPTIONS,
@@ -33,6 +33,14 @@ import {
   getCountryByDdi,
   formatPhoneForCountry,
 } from '../../data/talentFormOptions';
+import {
+  BRAZILIAN_STATES,
+  COUNTRIES,
+  formatCepMask,
+  fetchAddressByCep,
+  normalizeCountryName,
+  normalizeStateName,
+} from '../../constants/locations';
 
 const INPUT_CLASS =
   'w-full px-3 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
@@ -139,9 +147,77 @@ function CountryCodeSelector({ value = '+55', onChange, className = '' }) {
 
 export default function PersonalInfoForm({ formData, onNestedChange }) {
   const { personal } = formData;
+  const [isFetchingCep, setIsFetchingCep] = useState(false);
+  const [cepError, setCepError] = useState('');
+  const streetNumberRef = useRef(null);
+  const lastFetchedCepRef = useRef('');
+  const cepAbortRef = useRef(null);
+
+  useEffect(() => {
+    return () => {
+      cepAbortRef.current?.abort();
+    };
+  }, []);
 
   const handleField = (field, value) => {
     onNestedChange('personal', field, value);
+  };
+
+  const resolvedCountry = normalizeCountryName(personal.country);
+  const resolvedState = normalizeStateName(personal.state, resolvedCountry);
+
+  const runCepLookup = async (rawCep, { force = false } = {}) => {
+    const cleanCep = String(rawCep || '').replace(/\D/g, '');
+    if (cleanCep.length !== 8) return;
+    if (!force && lastFetchedCepRef.current === cleanCep) return;
+
+    cepAbortRef.current?.abort();
+    const controller = new AbortController();
+    cepAbortRef.current = controller;
+
+    setIsFetchingCep(true);
+    setCepError('');
+
+    try {
+      const address = await fetchAddressByCep(cleanCep, controller.signal);
+      lastFetchedCepRef.current = cleanCep;
+      handleField('country', address.country);
+      handleField('state', address.state);
+      handleField('city', address.city);
+      handleField('neighborhood', address.neighborhood);
+      handleField('street', address.street);
+      setTimeout(() => {
+        streetNumberRef.current?.focus();
+      }, 0);
+    } catch (err) {
+      if (err?.name === 'AbortError') return;
+      setCepError(err?.message || 'CEP não encontrado. Preencha manualmente.');
+    } finally {
+      if (cepAbortRef.current === controller) {
+        setIsFetchingCep(false);
+      }
+    }
+  };
+
+  const handleCepChange = (e) => {
+    const masked = formatCepMask(e.target.value);
+    const digits = masked.replace(/\D/g, '');
+    handleField('zipCode', masked);
+    if (cepError) setCepError('');
+    if (digits.length < 8) {
+      lastFetchedCepRef.current = '';
+      return;
+    }
+    runCepLookup(digits);
+  };
+
+  const handleCountryChange = (nextCountry) => {
+    handleField('country', nextCountry);
+    if (nextCountry !== 'Brasil' && resolvedCountry === 'Brasil') {
+      handleField('state', '');
+    } else if (nextCountry === 'Brasil') {
+      handleField('state', normalizeStateName(personal.state, 'Brasil'));
+    }
   };
 
   const toggleCategory = (catValue) => {
@@ -652,40 +728,78 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           </h3>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        {/* Linha 1: CEP (com auto-complete ViaCEP) + País */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
+              CEP
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={9}
+                value={personal.zipCode}
+                onChange={handleCepChange}
+                onBlur={() => runCepLookup(personal.zipCode)}
+                placeholder="00000-000"
+                className={`${INPUT_CLASS} pr-8 tabular-nums`}
+              />
+              {isFetchingCep && (
+                <Loader2 className="w-3.5 h-3.5 text-[#A1A1AA] animate-spin absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              )}
+            </div>
+            {cepError && (
+              <p className="text-xs text-red-400 mt-1">{cepError}</p>
+            )}
+          </div>
+
           <div className="space-y-1">
             <label className="block text-[11px] font-medium text-[#A1A1AA]">
               País
             </label>
             <select
-              value={personal.country}
-              onChange={(e) => handleField('country', e.target.value)}
+              value={resolvedCountry}
+              onChange={(e) => handleCountryChange(e.target.value)}
               className={INPUT_CLASS}
             >
-              {NATIONALITY_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
+              {COUNTRIES.map((countryName) => (
+                <option key={countryName} value={countryName}>
+                  {countryName}
                 </option>
               ))}
             </select>
           </div>
+        </div>
 
+        {/* Linha 2: Estado (27 UFs para Brasil ou texto livre internacional) + Cidade */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1">
             <label className="block text-[11px] font-medium text-[#A1A1AA]">
               Estado
             </label>
-            <select
-              value={personal.state}
-              onChange={(e) => handleField('state', e.target.value)}
-              className={INPUT_CLASS}
-            >
-              <option value="">Estado</option>
-              {STATE_OPTIONS.map((opt) => (
-                <option key={opt.value} value={opt.value}>
-                  {opt.label}
-                </option>
-              ))}
-            </select>
+            {resolvedCountry === 'Brasil' ? (
+              <select
+                value={resolvedState}
+                onChange={(e) => handleField('state', e.target.value)}
+                className={INPUT_CLASS}
+              >
+                <option value="">Selecione o estado</option>
+                {BRAZILIAN_STATES.map((st) => (
+                  <option key={st.uf} value={st.name}>
+                    {st.name} ({st.uf})
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <input
+                type="text"
+                value={personal.state}
+                onChange={(e) => handleField('state', e.target.value)}
+                placeholder="Estado / Província / Região"
+                className={INPUT_CLASS}
+              />
+            )}
           </div>
 
           <div className="space-y-1">
@@ -702,31 +816,26 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
           </div>
         </div>
 
-        <div className="space-y-1">
-          <label className="block text-[11px] font-medium text-[#A1A1AA]">
-            Endereço Atual (Complemento / Referência)
-          </label>
-          <input
-            type="text"
-            value={personal.currentAddress}
-            onChange={(e) => handleField('currentAddress', e.target.value)}
-            placeholder="Endereço Atual"
-            className={INPUT_CLASS}
-          />
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
-          <div className="sm:col-span-5">
+        {/* Linha 3: Rua / Logradouro + Número + Bairro */}
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <div className="sm:col-span-6 space-y-1">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
+              Rua / Logradouro
+            </label>
             <input
               type="text"
               value={personal.street}
               onChange={(e) => handleField('street', e.target.value)}
-              placeholder="Rua / Logradouro"
+              placeholder="Rua, Avenida, Praça..."
               className={INPUT_CLASS}
             />
           </div>
-          <div className="sm:col-span-2">
+          <div className="sm:col-span-2 space-y-1">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
+              Número
+            </label>
             <input
+              ref={streetNumberRef}
               type="text"
               value={personal.streetNumber}
               onChange={(e) => handleField('streetNumber', e.target.value)}
@@ -734,7 +843,10 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
               className={INPUT_CLASS}
             />
           </div>
-          <div className="sm:col-span-3">
+          <div className="sm:col-span-4 space-y-1">
+            <label className="block text-[11px] font-medium text-[#A1A1AA]">
+              Bairro
+            </label>
             <input
               type="text"
               value={personal.neighborhood}
@@ -743,15 +855,20 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
               className={INPUT_CLASS}
             />
           </div>
-          <div className="sm:col-span-2">
-            <input
-              type="text"
-              value={personal.zipCode}
-              onChange={(e) => handleField('zipCode', e.target.value)}
-              placeholder="CEP (00000-000)"
-              className={INPUT_CLASS}
-            />
-          </div>
+        </div>
+
+        {/* Linha 4: Complemento / Referência */}
+        <div className="space-y-1">
+          <label className="block text-[11px] font-medium text-[#A1A1AA]">
+            Complemento / Referência
+          </label>
+          <input
+            type="text"
+            value={personal.currentAddress}
+            onChange={(e) => handleField('currentAddress', e.target.value)}
+            placeholder="Apartamento, bloco, ponto de referência..."
+            className={INPUT_CLASS}
+          />
         </div>
       </div>
 
