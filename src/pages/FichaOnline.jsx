@@ -11,9 +11,13 @@ import {
   AlertCircle,
   Sparkles,
   MapPin,
+  FileSpreadsheet,
+  FileText,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   BUST_WAIST_HIPS_OPTIONS,
+  CHILDREN_OPTIONS,
   ETHNICITY_OPTIONS,
   EYES_OPTIONS,
   GENDER_OPTIONS,
@@ -21,6 +25,7 @@ import {
   HEIGHT_OPTIONS,
   LANGUAGE_LEVEL_OPTIONS,
   LANGUAGE_OPTIONS,
+  MARITAL_STATUS_OPTIONS,
   NATIONALITY_OPTIONS,
   SHOES_OPTIONS,
   WEIGHT_OPTIONS,
@@ -65,6 +70,19 @@ const MANNEQUIN_NUMBER_OPTIONS = [
   '50',
   '52',
 ];
+
+function formatCpfMask(raw) {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 3) return digits;
+  if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+  if (digits.length <= 9) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(
+    6,
+    9
+  )}-${digits.slice(9, 11)}`;
+}
 
 export default function FichaOnline() {
   const [searchParams] = useSearchParams();
@@ -127,6 +145,18 @@ export default function FichaOnline() {
   const [toplessRestriction, setToplessRestriction] = useState('no');
   const [fullNudityRestriction, setFullNudityRestriction] = useState('no');
   const [bodyRestrictions, setBodyRestrictions] = useState('');
+
+  // Informações Administrativas, Termos & DRT (opcionais)
+  const [maritalStatus, setMaritalStatus] = useState('');
+  const [children, setChildren] = useState('');
+  const [rg, setRg] = useState('');
+  const [cpf, setCpf] = useState('');
+  const [invoicesAsCompany, setInvoicesAsCompany] = useState('');
+  const [municipalRegistration, setMunicipalRegistration] = useState('');
+  const [imageRightsAuthorized, setImageRightsAuthorized] = useState('unknown');
+  const [drtActor, setDrtActor] = useState('');
+  const [drtModel, setDrtModel] = useState('');
+  const [drtPresenter, setDrtPresenter] = useState('');
 
   // Mídia
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
@@ -301,6 +331,16 @@ export default function FichaOnline() {
     setToplessRestriction('no');
     setFullNudityRestriction('no');
     setBodyRestrictions('');
+    setMaritalStatus('');
+    setChildren('');
+    setRg('');
+    setCpf('');
+    setInvoicesAsCompany('');
+    setMunicipalRegistration('');
+    setImageRightsAuthorized('unknown');
+    setDrtActor('');
+    setDrtModel('');
+    setDrtPresenter('');
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
     setSubmitError('');
@@ -432,16 +472,16 @@ export default function FichaOnline() {
         startYear: '',
       },
       admin: {
-        maritalStatus: '',
-        children: '',
-        rg: '',
-        cpf: '',
-        invoicesAsCompany: '',
-        municipalRegistration: '',
-        imageRightsAuthorized: 'no',
-        drtActor: '',
-        drtModel: '',
-        drtPresenter: '',
+        maritalStatus,
+        children,
+        rg: rg.trim(),
+        cpf: cpf.trim(),
+        invoicesAsCompany,
+        municipalRegistration: municipalRegistration.trim(),
+        imageRightsAuthorized,
+        drtActor: drtActor.trim(),
+        drtModel: drtModel.trim(),
+        drtPresenter: drtPresenter.trim(),
       },
       bankAccounts: [],
     };
@@ -1420,6 +1460,232 @@ export default function FichaOnline() {
                 placeholder="Outras restrições (ex: lingerie, biquíni, marcas específicas)..."
                 className={INPUT_CLASS}
               />
+            </div>
+          </section>
+
+          {/* Card: Informações Administrativas */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
+              <FileSpreadsheet className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  Informações Administrativas
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Dados pessoais e fiscais utilizados em contratos, pagamentos e
+                  obrigações legais.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Estado Civil
+                </label>
+                <div className="relative">
+                  <select
+                    value={maritalStatus}
+                    onChange={(e) => setMaritalStatus(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {MARITAL_STATUS_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Filhos — Possui filhos?
+                </label>
+                <div className="relative">
+                  <select
+                    value={children}
+                    onChange={(e) => setChildren(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {CHILDREN_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  RG
+                </label>
+                <input
+                  type="text"
+                  value={rg}
+                  onChange={(e) => setRg(e.target.value)}
+                  placeholder="Número do RG"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  CPF
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={14}
+                  value={cpf}
+                  onChange={(e) => setCpf(formatCpfMask(e.target.value))}
+                  placeholder="000.000.000-00"
+                  className={`${INPUT_CLASS} tabular-nums`}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Fatura Como Empresa
+                </label>
+                <div className="relative">
+                  <select
+                    value={invoicesAsCompany}
+                    onChange={(e) => setInvoicesAsCompany(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    <option value="yes">Sim (Possui CNPJ)</option>
+                    <option value="no">Não (Pessoa Física)</option>
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                <p className="text-[11px] text-[#A1A1AA] mt-1">
+                  Emite nota fiscal como pessoa jurídica?
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Inscrição Municipal
+                </label>
+                <input
+                  type="text"
+                  value={municipalRegistration}
+                  onChange={(e) => setMunicipalRegistration(e.target.value)}
+                  placeholder="Número da inscrição municipal (se houver)"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </section>
+
+          {/* Card: Termos */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
+              <FileText className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  Termos
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Autorizações e consentimentos do talento.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-[#F4F4F5]">
+                  Autorização de Uso de Imagem
+                </label>
+                <p className="text-xs text-[#A1A1AA] mt-0.5 leading-relaxed">
+                  Autoriza o uso de sua imagem em materiais da agência
+                  (divulgação, portfólio, campanhas etc.)?
+                </p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2">
+                {[
+                  { value: 'yes', label: 'Sim' },
+                  { value: 'no', label: 'Não' },
+                  { value: 'unknown', label: 'Sem informação' },
+                ].map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setImageRightsAuthorized(opt.value)}
+                    className={`h-10 px-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                      imageRightsAuthorized === opt.value
+                        ? 'bg-[#27272A] text-white border-zinc-500'
+                        : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Card: DRT (Opcional) */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
+              <BadgeCheck className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  DRT (Opcional)
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Registros profissionais do talento (SATED / DRT), se possuir.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Ator
+                </label>
+                <input
+                  type="text"
+                  value={drtActor}
+                  onChange={(e) => setDrtActor(e.target.value)}
+                  placeholder="Nº Registro DRT de ator"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Modelo
+                </label>
+                <input
+                  type="text"
+                  value={drtModel}
+                  onChange={(e) => setDrtModel(e.target.value)}
+                  placeholder="Nº Registro SATED / DRT de modelo"
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Apresentador
+                </label>
+                <input
+                  type="text"
+                  value={drtPresenter}
+                  onChange={(e) => setDrtPresenter(e.target.value)}
+                  placeholder="Nº Registro DRT de apresentador"
+                  className={INPUT_CLASS}
+                />
+              </div>
             </div>
           </section>
 
