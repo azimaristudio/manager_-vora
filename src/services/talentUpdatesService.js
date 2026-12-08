@@ -165,7 +165,7 @@ export async function submitTalentPolasUpdate({
     let completed = 0;
     for (const entry of slotEntriesToUpload) {
       if (!entry.file) continue;
-      const url = await uploadImageToCloudinary(entry.file);
+      const url = await uploadImageToCloudinary(entry.file, 'polas');
       uploadedBySlot[entry.key] = url;
       uploadedUrls.push(url);
       completed += 1;
@@ -191,7 +191,7 @@ export async function submitTalentPolasUpdate({
     });
 
     for (let i = 0; i < filesToUpload.length; i++) {
-      const url = await uploadImageToCloudinary(filesToUpload[i].file);
+      const url = await uploadImageToCloudinary(filesToUpload[i].file, 'polas');
       uploadedUrls.push(url);
       onProgress?.({
         stage: 'uploading',

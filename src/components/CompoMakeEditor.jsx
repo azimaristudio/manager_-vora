@@ -681,7 +681,7 @@ export default function CompoMakeEditor({ talents = [] }) {
       slots.map(async (slot) => {
         let finalUrl = slot.imageUrl;
         if (slot.localFile instanceof File) {
-          finalUrl = await uploadImageToCloudinary(slot.localFile);
+          finalUrl = await uploadImageToCloudinary(slot.localFile, 'talents');
         }
         return {
           id: slot.id,
@@ -717,7 +717,10 @@ export default function CompoMakeEditor({ talents = [] }) {
       'image/png',
       0.96
     );
-    const compositeImageUrl = await uploadImageToCloudinary(compositePngFile);
+    const compositeImageUrl = await uploadImageToCloudinary(
+      compositePngFile,
+      'composites'
+    );
 
     const nowIso = new Date().toISOString();
     const filledCount = persistedSlots.filter((s) => Boolean(s.imageUrl)).length;
