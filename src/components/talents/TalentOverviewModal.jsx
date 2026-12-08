@@ -29,6 +29,7 @@ import {
 import TalentPhotosManager, {
   collectTalentPhotos,
 } from './TalentPhotosManager';
+import TalentPolasTab from './TalentPolasTab';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
 
 export const OVERVIEW_SECTIONS = [
@@ -85,7 +86,7 @@ function formatDatePtBr(isoString) {
   return date.toLocaleDateString('pt-BR');
 }
 
-function buildTalentPolaGroups(talent) {
+function buildTalentPolaGroups(talent, excludedUrls = new Set()) {
   if (!talent) return { groups: [], flatItems: [] };
 
   const usedInHistory = new Set();
@@ -104,10 +105,12 @@ function buildTalentPolaGroups(talent) {
         POLA_SLOT_DEFS.forEach((def) => {
           const url = entry.slots[def.key];
           if (url && typeof url === 'string') {
-            usedInHistory.add(url.trim());
+            const clean = url.trim();
+            if (!clean || excludedUrls.has(clean)) return;
+            usedInHistory.add(clean);
             items.push({
               id: `${entry.id || idx}-${def.key}`,
-              url: url.trim(),
+              url: clean,
               label: def.label,
               tag: def.label,
             });
@@ -119,6 +122,7 @@ function buildTalentPolaGroups(talent) {
         entry.urls.forEach((u, uIdx) => {
           if (!u || typeof u !== 'string') return;
           const clean = u.trim();
+          if (!clean || excludedUrls.has(clean)) return;
           if (items.some((i) => i.url === clean)) return;
           usedInHistory.add(clean);
           items.push({
@@ -148,7 +152,7 @@ function buildTalentPolaGroups(talent) {
   const pushFallback = (url, label) => {
     if (!url || typeof url !== 'string') return;
     const clean = url.trim();
-    if (!clean || seenFallback.has(clean)) return;
+    if (!clean || seenFallback.has(clean) || excludedUrls.has(clean)) return;
     seenFallback.add(clean);
     fallbackItems.push({
       id: `fallback-${fallbackItems.length}`,
@@ -207,10 +211,14 @@ export default function TalentOverviewModal({
   const [activeTab, setActiveTab] = useState(initialTab || 'Info');
   const [lightboxState, setLightboxState] = useState(null);
   const [isDownloadingLightbox, setIsDownloadingLightbox] = useState(false);
+  const [locallyDeletedPolaUrls, setLocallyDeletedPolaUrls] = useState(
+    () => new Set()
+  );
 
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
     setLightboxState(null);
+    setLocallyDeletedPolaUrls(new Set());
   }, [talent?.id, initialTab]);
 
   useEffect(() => {
@@ -252,8 +260,8 @@ export default function TalentOverviewModal({
 
   const allTalentPhotos = useMemo(() => collectTalentPhotos(talent), [talent]);
   const { groups: polaGroups, flatItems: allPolasFlat } = useMemo(
-    () => buildTalentPolaGroups(talent),
-    [talent]
+    () => buildTalentPolaGroups(talent, locallyDeletedPolaUrls),
+    [talent, locallyDeletedPolaUrls]
   );
 
   if (!talent) return null;
@@ -502,121 +510,27 @@ export default function TalentOverviewModal({
               onOpenLightbox={openLightbox}
             />
           ) : activeTab === 'Polas' ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
-                    Polas da Semana &amp; Histórico
-                  </h3>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
-                    {allPolasFlat.length > 0
-                      ? `${allPolasFlat.length} ${
-                          allPolasFlat.length === 1
-                            ? 'pola arquivada'
-                            : 'polas arquivadas'
-                        } em ordem cronológica`
-                      : 'Nenhuma atualização semanal recebida até o momento'}
-                  </p>
-                </div>
-
-                {onSharePolas && (
-                  <button
-                    type="button"
-                    onClick={() => onSharePolas(talent)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                    <span>Pedir novas Polas</span>
-                  </button>
-                )}
-              </div>
-
-              {polaGroups.length > 0 ? (
-                <div className="space-y-5">
-                  {polaGroups.map((group) => (
-                    <div
-                      key={group.id}
-                      className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#27272A]">
-                        <span className="text-xs font-semibold text-[#F4F4F5]">
-                          {group.dateLabel}
-                        </span>
-                        <span className="text-[11px] text-[#A1A1AA] tabular-nums">
-                          {group.items.length}{' '}
-                          {group.items.length === 1 ? 'foto' : 'fotos'}
-                        </span>
-                      </div>
-
-                      {group.notes && (
-                        <p className="text-xs text-[#A1A1AA] bg-[#09090B] border border-[#27272A] rounded-lg px-3 py-2">
-                          <span className="font-medium text-[#F4F4F5]">
-                            Obs:
-                          </span>{' '}
-                          {group.notes}
-                        </p>
-                      )}
-
-                      <div className="grid grid-cols-2 gap-3">
-                        {group.items.map((item) => {
-                          const flatIdx = allPolasFlat.findIndex(
-                            (p) => p.url === item.url && p.id === item.id
-                          );
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() =>
-                                openLightbox(
-                                  allPolasFlat,
-                                  flatIdx >= 0 ? flatIdx : 0
-                                )
-                              }
-                              className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden text-left transition-colors cursor-pointer"
-                            >
-                              <img
-                                src={item.url}
-                                alt={item.label}
-                                className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                                loading="lazy"
-                              />
-                              <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
-                                {item.label}
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
-                  <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
-                    <Camera className="w-5 h-5" />
-                  </div>
-                  <div className="space-y-1 max-w-sm mx-auto">
-                    <h3 className="text-sm font-semibold text-[#F4F4F5]">
-                      Polas — Sem registros
-                    </h3>
-                    <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                      Envie o link semanal para o talento mandar as 4 fotos
-                      guiadas (Frente, Costas, Lado Esquerdo e Lado Direito).
-                    </p>
-                  </div>
-                  {onSharePolas && (
-                    <button
-                      type="button"
-                      onClick={() => onSharePolas(talent)}
-                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
-                    >
-                      <Camera className="w-3.5 h-3.5" />
-                      <span>Pedir novas Polas</span>
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
+            <TalentPolasTab
+              talent={talent}
+              polaGroups={polaGroups}
+              allPolasFlat={allPolasFlat}
+              onOpenLightbox={openLightbox}
+              onSharePolas={onSharePolas}
+              onPolaDeleted={(url) =>
+                setLocallyDeletedPolaUrls((prev) => {
+                  const next = new Set(prev);
+                  next.add(url);
+                  return next;
+                })
+              }
+              onPolaDeleteRevert={(url) =>
+                setLocallyDeletedPolaUrls((prev) => {
+                  const next = new Set(prev);
+                  next.delete(url);
+                  return next;
+                })
+              }
+            />
           ) : sectionItems.length > 0 ? (
             isMediaSection && sectionItems.some((item) => item.url) ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
