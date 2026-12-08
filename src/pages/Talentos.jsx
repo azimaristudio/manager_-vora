@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Users,
   UserCheck,
@@ -58,6 +58,41 @@ const STATUS_MAP_BY_OPTION = {
   '-1': 'Stand by',
   '0': 'Inativo',
 };
+
+const STATUS_OPTION_BY_LABEL = {
+  ativo: '1',
+  'stand by': '-1',
+  standby: '-1',
+  inativo: '0',
+};
+
+function toDateSafe(value) {
+  if (!value) return null;
+  if (typeof value?.toDate === 'function') {
+    const d = value.toDate();
+    return Number.isNaN(d?.getTime?.()) ? null : d;
+  }
+  if (typeof value === 'object' && typeof value.seconds === 'number') {
+    const d = new Date(value.seconds * 1000);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function isTalentCreatedThisMonth(talent, referenceNow = new Date()) {
+  if (!talent) return false;
+  if (talent.isNewThisMonth) return true;
+  const createdDate =
+    toDateSafe(talent.createdAt) ||
+    toDateSafe(talent.createdAtIso) ||
+    toDateSafe(talent.updatedAt);
+  if (!createdDate) return false;
+  return (
+    createdDate.getMonth() === referenceNow.getMonth() &&
+    createdDate.getFullYear() === referenceNow.getFullYear()
+  );
+}
 
 const CATEGORY_MAP_BY_OPTION = {
   '1': 'Modelo',
@@ -273,8 +308,12 @@ export default function Talentos({
 }) {
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user, authLoading } = useAuth();
   const [filters, setFilters] = useState(createDefaultTalentosFilters);
+  const [onlyNewThisMonth, setOnlyNewThisMonth] = useState(
+    () => searchParams.get('filter') === 'novos-mes'
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('CARDS');
   const [activeLetter, setActiveLetter] = useState('ALL');
@@ -327,8 +366,36 @@ export default function Talentos({
   }, [isActionsOpen]);
 
   useEffect(() => {
+    const filterParam = searchParams.get('filter');
+    const statusParam = searchParams.get('status');
+
+    setOnlyNewThisMonth(filterParam === 'novos-mes');
+
+    if (statusParam) {
+      const targetValue = STATUS_OPTION_BY_LABEL[normalizeText(statusParam)];
+      if (targetValue) {
+        setFilters((prev) =>
+          prev.map((cat) => {
+            if (cat.id !== 'status') return cat;
+            return {
+              ...cat,
+              components: cat.components.map((comp) => ({
+                ...comp,
+                options: comp.options.map((opt) => ({
+                  ...opt,
+                  selected: String(opt.value) === String(targetValue),
+                })),
+              })),
+            };
+          })
+        );
+      }
+    }
+  }, [searchParams]);
+
+  useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, activeLetter, filters, sortBy]);
+  }, [searchQuery, activeLetter, filters, sortBy, onlyNewThisMonth]);
 
   useEffect(() => {
     setOverviewState((prev) => {
@@ -375,17 +442,8 @@ export default function Talentos({
       if (t.status === 'Ativo') ativos += 1;
       else if (t.status === 'Stand by') standby += 1;
 
-      if (t.isNewThisMonth) {
+      if (isTalentCreatedThisMonth(t, now)) {
         novosMes += 1;
-      } else if (t.createdAt) {
-        const d = new Date(t.createdAt);
-        if (
-          !Number.isNaN(d.getTime()) &&
-          d.getMonth() === currentMonth &&
-          d.getFullYear() === currentYear
-        ) {
-          novosMes += 1;
-        }
       }
     });
 
@@ -400,8 +458,13 @@ export default function Talentos({
 
   const filteredTalents = useMemo(() => {
     const query = normalizeText(searchQuery);
+    const now = new Date();
 
     const list = talents.filter((talent) => {
+      if (onlyNewThisMonth && !isTalentCreatedThisMonth(talent, now)) {
+        return false;
+      }
+
       if (!filters.every((cat) => matchesFilterCategory(talent, cat))) {
         return false;
       }
@@ -457,7 +520,7 @@ export default function Talentos({
     });
 
     return sorted;
-  }, [talents, filters, activeLetter, searchQuery, sortBy]);
+  }, [talents, filters, activeLetter, searchQuery, sortBy, onlyNewThisMonth]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTalents.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -494,9 +557,36 @@ export default function Talentos({
     setFilters(cloneFilters(INITIAL_NORMALIZED_FILTERS, true));
     setSearchQuery('');
     setActiveLetter('ALL');
+    setOnlyNewThisMonth(false);
+    setSearchParams({}, { replace: true });
+  };
+
+  const handleToggleNewThisMonth = () => {
+    const nextActive = !onlyNewThisMonth;
+    setOnlyNewThisMonth(nextActive);
+    const nextParams = new URLSearchParams(searchParams);
+    if (nextActive) {
+      nextParams.set('filter', 'novos-mes');
+    } else {
+      nextParams.delete('filter');
+    }
+    setSearchParams(nextParams, { replace: true });
   };
 
   const handleQuickStatusFilter = (statusValue) => {
+    if (!statusValue) {
+      setOnlyNewThisMonth(false);
+    }
+
+    const nextParams = new URLSearchParams(searchParams);
+    if (statusValue && STATUS_MAP_BY_OPTION[statusValue]) {
+      nextParams.set('status', STATUS_MAP_BY_OPTION[statusValue]);
+    } else {
+      nextParams.delete('status');
+      nextParams.delete('filter');
+    }
+    setSearchParams(nextParams, { replace: true });
+
     setFilters((prev) =>
       prev.map((cat) => {
         if (cat.id !== 'status') return cat;
@@ -798,9 +888,21 @@ export default function Talentos({
               </div>
             </button>
 
-            <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-2.5 flex items-center gap-3">
+            <button
+              type="button"
+              onClick={handleToggleNewThisMonth}
+              className={`border rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer ${
+                onlyNewThisMonth
+                  ? 'bg-[#1C1C21] border-[#FAFAFA]/60'
+                  : 'bg-[#141417] border-[#27272A] hover:border-zinc-500'
+              }`}
+            >
               <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#A1A1AA] shrink-0">
-                <Sparkles className="w-4 h-4" />
+                <Sparkles
+                  className={`w-4 h-4 ${
+                    onlyNewThisMonth ? 'text-[#FAFAFA]' : 'text-[#A1A1AA]'
+                  }`}
+                />
               </div>
               <div className="min-w-0">
                 <div className="text-lg font-bold text-[#F4F4F5] leading-none tabular-nums">
@@ -810,7 +912,7 @@ export default function Talentos({
                   Novos no mês
                 </div>
               </div>
-            </div>
+            </button>
 
             <div className="col-span-2 sm:col-span-1 bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-2.5 flex items-center gap-3">
               <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5] shrink-0">
@@ -960,6 +1062,33 @@ export default function Talentos({
         </div>
 
         {/* 4. Barra de Seleção em Massa & Ordenação */}
+        {onlyNewThisMonth && (
+          <div className="flex flex-wrap items-center gap-2 px-1">
+            <span className="text-[11px] text-[#71717A] uppercase tracking-wider font-medium">
+              Filtro ativo:
+            </span>
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1C1C21] border border-[#FAFAFA]/30 text-xs font-medium text-[#FAFAFA]">
+              <Sparkles className="w-3 h-3" />
+              <span>Novos no mês</span>
+              <button
+                type="button"
+                onClick={handleToggleNewThisMonth}
+                aria-label="Remover filtro Novos no mês"
+                className="ml-0.5 p-0.5 rounded-full hover:bg-[#27272A] text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+              >
+                <X className="w-3 h-3" />
+              </button>
+            </span>
+            <button
+              type="button"
+              onClick={handleResetAllFilters}
+              className="text-xs text-[#A1A1AA] hover:text-[#FAFAFA] underline underline-offset-2 transition-colors cursor-pointer"
+            >
+              Limpar filtros
+            </button>
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-3 px-1">
           <div className="flex flex-wrap items-center gap-3">
             <label className="inline-flex items-center gap-2 text-xs text-[#F4F4F5] cursor-pointer select-none">

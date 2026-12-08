@@ -1,1071 +1,1227 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { useCountUp } from '../hooks/useCountUp';
-import { useAuth } from '../context/AuthContext';
-import { KpiCardSkeleton, AgendaItemSkeleton } from '../components/ui/Skeleton';
+import { collection, onSnapshot } from 'firebase/firestore';
 import {
-  Plus,
-  Calendar,
-  Users,
-  FileSignature,
-  Mail,
-  Clock,
-  TrendingUp,
+  AlertCircle,
+  ArrowRight,
   Cake,
-  AlertTriangle,
-  ArrowUpRight,
-  ChevronLeft,
-  ChevronRight,
+  Camera,
+  Check,
   CheckCircle2,
+  Clock,
+  Copy,
+  Layers,
+  MessageCircle,
+  Plus,
   Sparkles,
-  Send,
-  Eye,
-  EyeOff,
+  UserCheck,
+  Users,
 } from 'lucide-react';
+import { auth, db } from '../firebase';
+import { useAuth } from '../context/AuthContext';
+import { KpiCardSkeleton, Skeleton } from '../components/ui/Skeleton';
+import {
+  STATUS_BADGE_MAP,
+  formatTitleCase,
+  getTalentInitials,
+} from '../components/talents/TalentCard';
+import { CATEGORY_OPTIONS } from '../data/talentFormOptions';
 
-const UPCOMING_EVENTS_48H = [
-  {
-    id: 'evt-1',
-    dayLabel: 'Hoje',
-    time: '09:30',
-    type: 'Casting',
-    badgeBg: 'bg-amber-500/15 text-amber-400 border border-amber-500/20',
-    talent: 'Sophia Évora',
-    client: 'Vogue Brasil • Editorial Resort',
-    location: 'Estúdio Bob Wolfenson (SP)',
-  },
-  {
-    id: 'evt-2',
-    dayLabel: 'Hoje',
-    time: '11:00',
-    type: 'P. Roupa',
-    badgeBg: 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/20',
-    talent: 'Helena Valente',
-    client: 'Animale • Coleção Inverno',
-    location: 'Showroom Jardins',
-  },
-  {
-    id: 'evt-3',
-    dayLabel: 'Hoje',
-    time: '14:30',
-    type: 'Trabalho',
-    badgeBg: 'bg-blue-500/15 text-blue-400 border border-blue-500/20',
-    talent: 'Lucas Montenegro',
-    client: 'Natura Homem • Campanha TV',
-    location: 'O2 Filmes • Cotia',
-  },
-  {
-    id: 'evt-4',
-    dayLabel: 'Hoje',
-    time: '17:00',
-    type: 'Callback',
-    badgeBg: 'bg-violet-500/15 text-violet-400 border border-violet-500/20',
-    talent: 'Valentina Costa',
-    client: 'Arezzo • Campanha Digital',
-    location: 'Online / Zoom Casting',
-  },
-  {
-    id: 'evt-5',
-    dayLabel: 'Amanhã',
-    time: '08:15',
-    type: 'Vôo',
-    badgeBg: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/25',
-    talent: 'Gabriel Albuquerque',
-    client: 'LATAM LA3412 (REC → GRU)',
-    location: 'Aeroporto Internacional do Recife',
-  },
-  {
-    id: 'evt-6',
-    dayLabel: 'Amanhã',
-    time: '13:00',
-    type: 'Ensaio fotográfico',
-    badgeBg: 'bg-zinc-500/15 text-zinc-300 border border-zinc-500/25',
-    talent: 'Amber Rodrigues',
-    client: 'Atualização de Book & Polaroids',
-    location: 'Azimari Studio • Recife',
-  },
+const CANONICAL_CATEGORIES = [
+  'Modelo',
+  'Ator',
+  'Celebridade',
+  'Influenciador / Digital',
+  'Figurante',
 ];
 
-const SIX_MONTH_PERFORMANCE = [
-  { month: 'Jun', revenue: 94, jobs: 11, label: 'R$ 94k' },
-  { month: 'Jul', revenue: 112, jobs: 14, label: 'R$ 112k' },
-  { month: 'Ago', revenue: 105, jobs: 12, label: 'R$ 105k' },
-  { month: 'Set', revenue: 138, jobs: 16, label: 'R$ 138k' },
-  { month: 'Out', revenue: 156, jobs: 19, label: 'R$ 156k' },
-  { month: 'Nov', revenue: 148.5, jobs: 18, label: 'R$ 148,5k', isCurrent: true },
-];
+const CATEGORY_VALUE_TO_LABEL = new Map(
+  CATEGORY_OPTIONS.map((opt) => [String(opt.value), opt.label])
+);
 
-const BIRTHDAYS_TODAY = [
-  {
-    id: 'bday-1',
-    name: 'Helena Valente',
-    role: 'Talento • Modelo Fashion',
-    ageOrNote: 'Completa 24 anos hoje',
-    email: 'helena.valente@evoramodels.com.br',
-    category: 'Talento',
-  },
-  {
-    id: 'bday-2',
-    name: 'Ricardo Vasconcelos',
-    role: 'Cliente • Diretor de Casting (O2 Filmes)',
-    ageOrNote: 'Contato VIP • São Paulo',
-    email: 'ricardo.casting@o2filmes.com.br',
-    category: 'Cliente',
-  },
-  {
-    id: 'bday-3',
-    name: 'Camila Queiroz',
-    role: 'Cliente • Produtora Executiva (Conspiração)',
-    ageOrNote: 'Parceira Comercial • Rio de Janeiro',
-    email: 'camila@conspiracao.com.br',
-    category: 'Cliente',
-  },
-];
+function toDateSafe(value) {
+  if (!value) return null;
+  if (typeof value?.toDate === 'function') {
+    const d = value.toDate();
+    return Number.isNaN(d?.getTime?.()) ? null : d;
+  }
+  if (typeof value === 'object' && typeof value.seconds === 'number') {
+    const d = new Date(value.seconds * 1000);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? null : value;
+  }
+  if (typeof value === 'number') {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  if (typeof value === 'string') {
+    const d = new Date(value);
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  return null;
+}
 
-const INCOMPLETE_PROFILES = [
-  {
-    id: 'inc-1',
-    talentName: 'Sophia Évora',
-    status: 'Ativo',
-    missing: ['Snaps', 'Docs'],
-    note: 'Aguardando upload de Polaroids atuais e RG/CPF digitalizado',
-  },
-  {
-    id: 'inc-2',
-    talentName: 'Gabriel Albuquerque',
-    status: 'Ativo',
-    missing: ['Book'],
-    note: 'CompoMake possui apenas 2 de 5 fotos obrigatórias',
-  },
-  {
-    id: 'inc-3',
-    talentName: 'Amber Rodrigues',
-    status: 'Ativo',
-    missing: ['Docs'],
-    note: 'Autorização de Direito de Imagem (Kids & Teens) pendente',
-  },
-  {
-    id: 'inc-4',
-    talentName: 'Lucas Montenegro',
-    status: 'Ativo',
-    missing: ['Snaps', 'Book'],
-    note: 'Atualizar medidas de manequim e vídeo de apresentação',
-  },
-];
+function getDocTimestampMs(docObj, fields = []) {
+  for (let i = 0; i < fields.length; i += 1) {
+    const d = toDateSafe(docObj?.[fields[i]]);
+    if (d) return d.getTime();
+  }
+  return 0;
+}
 
-const MINI_CALENDAR_WEEKDAYS = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
-const EVENT_DAYS_NOV = new Set([2, 4, 6, 9, 11, 14, 17, 18, 20, 23, 24, 26, 28, 30]);
+function formatDatePtBr(value) {
+  const d = toDateSafe(value);
+  if (!d) return '—';
+  return d.toLocaleDateString('pt-BR');
+}
 
-function FinancialBarColumn({ item, index, maxRevenue, showFinancials }) {
-  const heightPercent = Math.round((item.revenue / maxRevenue) * 100);
-  const animatedRevenue = useCountUp(item.revenue, showFinancials, 850, index * 50);
-  const animatedJobs = useCountUp(item.jobs, showFinancials, 850, index * 50);
-
-  const hasDecimal = item.revenue % 1 !== 0;
-  const formattedLabel = showFinancials
-    ? `R$ ${
-        hasDecimal
-          ? animatedRevenue.toFixed(1).replace('.', ',')
-          : Math.round(animatedRevenue)
-      }k`
-    : 'R$ 0';
-
+function isSameCalendarMonth(date, referenceNow) {
+  if (!date) return false;
   return (
-    <div className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-      <span
-        className={`text-[10px] font-semibold tabular-nums transition-opacity duration-300 ${
-          showFinancials
-            ? item.isCurrent
-              ? 'text-emerald-400 opacity-95'
-              : 'text-[#A1A1AA] opacity-85 group-hover:opacity-100'
-            : 'text-[#A1A1AA] opacity-60'
-        }`}
-      >
-        {formattedLabel}
-      </span>
-      <div className="w-full max-w-[38px] bg-white/5 rounded-t-md h-24 flex items-end overflow-hidden p-0.5 border border-[#27272A]">
-        <div
-          style={{
-            height: showFinancials ? `${heightPercent}%` : '0%',
-            transitionDelay: showFinancials ? `${index * 50}ms` : '0ms',
-          }}
-          className={`w-full rounded-t-sm ${
-            showFinancials ? 'transition-all duration-700 ease-out' : 'transition-none'
-          } ${
-            item.isCurrent
-              ? 'bg-gradient-to-t from-emerald-600 to-emerald-400'
-              : 'bg-indigo-500/40 group-hover:bg-indigo-500/60'
-          }`}
-        />
-      </div>
-      <div className="text-center">
-        <span
-          className={`block text-[11px] font-semibold ${
-            item.isCurrent ? 'text-[#F4F4F5]' : 'text-[#A1A1AA]'
-          }`}
-        >
-          {item.month}
-        </span>
-        <span className="block text-[9px] text-[#A1A1AA] tabular-nums">
-          {Math.round(animatedJobs)} jobs
-        </span>
-      </div>
-    </div>
+    date.getFullYear() === referenceNow.getFullYear() &&
+    date.getMonth() === referenceNow.getMonth()
   );
 }
 
-export default function Dashboard({
-  talents = [],
-  projectsMap = {},
-  workspaceName = 'Évora Models',
-  isLoading: externalLoading,
-}) {
+function parseBirthDateStringOrTimestamp(raw) {
+  if (!raw) return null;
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return null;
+
+    // ISO YYYY-MM-DD (regex avoids UTC midnight timezone shift)
+    const isoMatch = trimmed.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T\s].*)?$/);
+    if (isoMatch) {
+      const year = parseInt(isoMatch[1], 10);
+      const month = parseInt(isoMatch[2], 10);
+      const day = parseInt(isoMatch[3], 10);
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return {
+          day,
+          month,
+          year: year >= 1900 && year <= 2100 ? year : null,
+        };
+      }
+    }
+
+    // Brazilian DD/MM/YYYY, DD-MM-YYYY, or DD/MM
+    const brMatch = trimmed.match(
+      /^(\d{1,2})[/\-](\d{1,2})(?:[/\-](\d{2,4}))?$/
+    );
+    if (brMatch) {
+      const day = parseInt(brMatch[1], 10);
+      const month = parseInt(brMatch[2], 10);
+      let year = brMatch[3] ? parseInt(brMatch[3], 10) : null;
+      if (year !== null && year < 100) {
+        year += year >= 30 ? 1900 : 2000;
+      }
+      if (month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+        return {
+          day,
+          month,
+          year: year !== null && year >= 1900 && year <= 2100 ? year : null,
+        };
+      }
+    }
+  }
+
+  const parsedDate = toDateSafe(raw);
+  if (parsedDate) {
+    const year = parsedDate.getFullYear();
+    return {
+      day: parsedDate.getDate(),
+      month: parsedDate.getMonth() + 1,
+      year: year >= 1900 && year <= 2100 ? year : null,
+    };
+  }
+  return null;
+}
+
+function parseTalentBirthDate(data) {
+  if (!data || typeof data !== 'object') return null;
+
+  const rawDay = data.personal?.birthDay ?? data.birthDay;
+  const rawMonth = data.personal?.birthMonth ?? data.birthMonth;
+  const rawYear = data.personal?.birthYear ?? data.birthYear;
+
+  const dayNum = parseInt(String(rawDay || ''), 10);
+  const monthNum = parseInt(String(rawMonth || ''), 10);
+  const yearNum = parseInt(String(rawYear || ''), 10);
+
+  if (
+    Number.isFinite(dayNum) &&
+    Number.isFinite(monthNum) &&
+    monthNum >= 1 &&
+    monthNum <= 12 &&
+    dayNum >= 1 &&
+    dayNum <= 31
+  ) {
+    return {
+      day: dayNum,
+      month: monthNum,
+      year:
+        Number.isFinite(yearNum) && yearNum >= 1900 && yearNum <= 2100
+          ? yearNum
+          : null,
+    };
+  }
+
+  const candidates = [
+    data.personal?.birthDate,
+    data.birthDate,
+    data.dataNascimento,
+    data.nascimento,
+    data.birthday,
+    data.overview?.info?.dataNascimento,
+    data.overview?.info?.nascimento,
+  ];
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const parsed = parseBirthDateStringOrTimestamp(candidates[i]);
+    if (parsed) return parsed;
+  }
+
+  return null;
+}
+
+function extractTalentPhoneDigits(data) {
+  if (!data || typeof data !== 'object') return '';
+
+  const phoneEntries = Array.isArray(data.personal?.phones)
+    ? data.personal.phones
+    : [];
+  const firstPersonalPhone = phoneEntries.find((p) => p?.number?.trim());
+  const personalCombined = firstPersonalPhone
+    ? `${firstPersonalPhone.ddi || '55'}${firstPersonalPhone.number}`
+    : '';
+
+  const candidates = [
+    personalCombined,
+    data.attributes?.phone,
+    data.overview?.info?.telefone,
+    data.phone,
+    data.whatsapp,
+    data.telefone,
+  ];
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const raw = String(candidates[i] || '').trim();
+    if (!raw || raw === '—') continue;
+    const digits = raw.replace(/\D/g, '');
+    if (digits.length < 8) continue;
+    return digits.startsWith('55') && digits.length >= 12
+      ? digits
+      : `55${digits}`;
+  }
+
+  return '';
+}
+
+function buildBirthdayWhatsappUrl(talent) {
+  if (!talent?.whatsappPhone) return '';
+  const fullDisplay = formatTitleCase(talent.stageName || talent.fullName || '');
+  const firstName = fullDisplay.split(/\s+/)[0] || '';
+  const greeting = firstName ? `Olá, ${firstName}!` : 'Olá!';
+  const message = `${greeting} A equipe da Évora Models deseja a você um Feliz Aniversário, com muita saúde, sucesso e grandes realizações! ✨`;
+  return `https://wa.me/${talent.whatsappPhone}?text=${encodeURIComponent(
+    message
+  )}`;
+}
+
+function resolveCategoryLabel(raw) {
+  const str = String(raw || '').trim();
+  if (!str) return '';
+  if (CATEGORY_VALUE_TO_LABEL.has(str)) {
+    return CATEGORY_VALUE_TO_LABEL.get(str);
+  }
+  const lower = str.toLowerCase();
+  if (lower.includes('influenciador') || lower.includes('digital')) {
+    return 'Influenciador / Digital';
+  }
+  if (lower === 'modelo') return 'Modelo';
+  if (lower === 'ator' || lower === 'atriz') return 'Ator';
+  if (lower === 'celebridade') return 'Celebridade';
+  if (lower === 'figurante') return 'Figurante';
+  return str;
+}
+
+function normalizeTalent(snap) {
+  const data = snap.data() || {};
+  const rawCategories =
+    Array.isArray(data.categories) && data.categories.length > 0
+      ? data.categories
+      : Array.isArray(data.personal?.categories) &&
+        data.personal.categories.length > 0
+      ? data.personal.categories
+      : data.category
+      ? [data.category]
+      : [];
+
+  const normalizedCategories = Array.from(
+    new Set(rawCategories.map(resolveCategoryLabel).filter(Boolean))
+  );
+
+  const stageName =
+    data.stageName ||
+    data.artisticName ||
+    data.personal?.stageName ||
+    data.fullName ||
+    data.personal?.fullName ||
+    'Sem Nome';
+
+  const fullName =
+    data.fullName || data.personal?.fullName || stageName || '';
+
+  return {
+    id: snap.id,
+    code: data.code || '',
+    stageName,
+    fullName,
+    status: data.status || 'Ativo',
+    source: data.source || '',
+    photoUrl: data.photoUrl || data.coverUrl || data.avatar || '',
+    categories: normalizedCategories,
+    category: normalizedCategories[0] || '',
+    birthDateParts: parseTalentBirthDate(data),
+    whatsappPhone: extractTalentPhoneDigits(data),
+    createdAt: data.createdAt || null,
+    createdAtIso: data.createdAtIso || '',
+    updatedAt: data.updatedAt || null,
+  };
+}
+
+function normalizeUpdate(snap) {
+  const data = snap.data() || {};
+  const slotsCount =
+    data.polaSlots && typeof data.polaSlots === 'object'
+      ? Object.values(data.polaSlots).filter(
+          (u) => typeof u === 'string' && u.trim()
+        ).length
+      : 0;
+  const arrayCount = Array.isArray(data.polas) ? data.polas.length : 0;
+  const photosCount = Math.max(slotsCount, arrayCount);
+  const measCount =
+    data.measurements && typeof data.measurements === 'object'
+      ? Object.values(data.measurements).filter(
+          (v) => v !== null && v !== undefined && String(v).trim() !== ''
+        ).length
+      : 0;
+
+  return {
+    id: snap.id,
+    talentId: data.talentId || null,
+    talentName: data.talentName || 'Talento',
+    instagram: data.instagram || '',
+    status: data.status || 'pending',
+    photosCount,
+    measCount,
+    createdAt: data.createdAt || null,
+    createdAtIso: data.createdAtIso || '',
+    createdMs: getDocTimestampMs(data, ['createdAt', 'createdAtIso']),
+  };
+}
+
+export default function Dashboard({ workspaceName = 'Évora Models' }) {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const [isMounted, setIsMounted] = useState(false);
-  const [localLoading, setLocalLoading] = useState(true);
-  const [selectedCalDay, setSelectedCalDay] = useState(23);
-  const [eventFilter, setEventFilter] = useState('TODOS');
-  const [showFinancials, setShowFinancials] = useState(false);
 
-  const isLoading = externalLoading ?? localLoading;
+  const [talents, setTalents] = useState([]);
+  const [talentUpdates, setTalentUpdates] = useState([]);
+  const [talentsLoading, setTalentsLoading] = useState(true);
+  const [updatesLoading, setUpdatesLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [copiedFichaLink, setCopiedFichaLink] = useState(false);
+
+  const copyTimerRef = useRef(null);
 
   useEffect(() => {
-    const rafId = requestAnimationFrame(() => {
-      setIsMounted(true);
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!user || !auth.currentUser) {
+      setTalents([]);
+      setTalentUpdates([]);
+      setTalentsLoading(false);
+      setUpdatesLoading(false);
+      return undefined;
+    }
+
+    setTalentsLoading(true);
+    setUpdatesLoading(true);
+    setLoadError('');
+
+    const unsubTalents = onSnapshot(
+      collection(db, 'talents'),
+      (snapshot) => {
+        setTalents(snapshot.docs.map(normalizeTalent));
+        setTalentsLoading(false);
+      },
+      (err) => {
+        console.error('Erro ao assinar talentos no Dashboard:', err);
+        setLoadError('Não foi possível sincronizar todos os dados do Firestore.');
+        setTalentsLoading(false);
+      }
+    );
+
+    const unsubUpdates = onSnapshot(
+      collection(db, 'talent_updates'),
+      (snapshot) => {
+        setTalentUpdates(snapshot.docs.map(normalizeUpdate));
+        setUpdatesLoading(false);
+      },
+      (err) => {
+        console.error('Erro ao assinar talent_updates no Dashboard:', err);
+        setLoadError('Não foi possível sincronizar as atualizações de Polas.');
+        setUpdatesLoading(false);
+      }
+    );
+
+    return () => {
+      unsubTalents();
+      unsubUpdates();
+    };
+  }, [user?.uid]);
+
+  const isLoading = talentsLoading || updatesLoading;
+
+  const {
+    totalTalents,
+    activeTalents,
+    standbyTalents,
+    newThisMonth,
+    pendingUpdates,
+    standbyList,
+    categoryDistribution,
+    recentTalents,
+    birthdaysThisMonth,
+    todayBirthdaysCount,
+  } = useMemo(() => {
+    const now = new Date();
+    const currentMonthNumber = now.getMonth() + 1;
+    const todayDay = now.getDate();
+    const currentYear = now.getFullYear();
+    const total = talents.length;
+    const active = talents.filter((t) => t.status === 'Ativo').length;
+
+    const standby = talents
+      .filter((t) => t.status === 'Stand by')
+      .sort(
+        (a, b) =>
+          getDocTimestampMs(b, ['createdAt', 'createdAtIso', 'updatedAt']) -
+          getDocTimestampMs(a, ['createdAt', 'createdAtIso', 'updatedAt'])
+      );
+
+    const createdThisMonth = talents.filter((t) => {
+      const createdDate =
+        toDateSafe(t.createdAt) ||
+        toDateSafe(t.createdAtIso) ||
+        toDateSafe(t.updatedAt);
+      return isSameCalendarMonth(createdDate, now);
+    }).length;
+
+    const pending = talentUpdates
+      .filter(
+        (u) =>
+          u.status === 'pending' ||
+          (u.status !== 'approved' && u.status !== 'rejected')
+      )
+      .sort((a, b) => b.createdMs - a.createdMs);
+
+    const categoryCounts = new Map(
+      CANONICAL_CATEGORIES.map((cat) => [cat, 0])
+    );
+    talents.forEach((t) => {
+      const cats =
+        t.categories.length > 0
+          ? t.categories
+          : t.category
+          ? [t.category]
+          : [];
+      cats.forEach((cat) => {
+        if (categoryCounts.has(cat)) {
+          categoryCounts.set(cat, (categoryCounts.get(cat) || 0) + 1);
+        }
+      });
     });
-    return () => cancelAnimationFrame(rafId);
+
+    const distribution = CANONICAL_CATEGORIES.map((label) => {
+      const count = categoryCounts.get(label) || 0;
+      const percentage = total > 0 ? Math.round((count / total) * 100) : 0;
+      return { label, count, percentage };
+    });
+
+    const recent = [...talents]
+      .sort(
+        (a, b) =>
+          getDocTimestampMs(b, ['updatedAt', 'createdAt', 'createdAtIso']) -
+          getDocTimestampMs(a, ['updatedAt', 'createdAt', 'createdAtIso'])
+      )
+      .slice(0, 5);
+
+    const birthdays = talents
+      .filter(
+        (t) => t.birthDateParts && t.birthDateParts.month === currentMonthNumber
+      )
+      .map((t) => {
+        const { day, month, year } = t.birthDateParts;
+        const isToday = day === todayDay;
+        const turningAge = year ? currentYear - year : null;
+        const dateLabel = `${String(day).padStart(2, '0')}/${String(
+          month
+        ).padStart(2, '0')}`;
+        return {
+          ...t,
+          birthDay: day,
+          isToday,
+          turningAge,
+          dateLabel,
+          whatsappUrl: buildBirthdayWhatsappUrl(t),
+        };
+      })
+      .sort((a, b) => {
+        if (a.isToday !== b.isToday) return a.isToday ? -1 : 1;
+        if (a.birthDay !== b.birthDay) return a.birthDay - b.birthDay;
+        return String(a.stageName || '').localeCompare(
+          String(b.stageName || '')
+        );
+      });
+
+    return {
+      totalTalents: total,
+      activeTalents: active,
+      standbyTalents: standby.length,
+      newThisMonth: createdThisMonth,
+      pendingUpdates: pending,
+      standbyList: standby,
+      categoryDistribution: distribution,
+      recentTalents: recent,
+      birthdaysThisMonth: birthdays,
+      todayBirthdaysCount: birthdays.filter((b) => b.isToday).length,
+    };
+  }, [talents, talentUpdates]);
+
+  const handleCopyFichaOnline = async () => {
+    if (typeof window === 'undefined') return;
+    const url = `${window.location.origin}/ficha-online`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+      } else {
+        const textarea = document.createElement('textarea');
+        textarea.value = url;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+      }
+      setCopiedFichaLink(true);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopiedFichaLink(false), 2500);
+    } catch (err) {
+      console.error('Erro ao copiar link da Ficha Online:', err);
+    }
+  };
+
+  const greetingName = useMemo(() => {
+    const raw =
+      user?.displayName ||
+      (user?.email ? user.email.split('@')[0] : '') ||
+      'Booker';
+    return formatTitleCase(raw.replace(/[._-]+/g, ' '));
+  }, [user]);
+
+  const todayFormatted = useMemo(() => {
+    return new Date().toLocaleDateString('pt-BR', {
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric',
+    });
   }, []);
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLocalLoading(false);
-    }, 400);
-    return () => clearTimeout(timer);
-  }, []);
+  const kpiCards = [
+    {
+      id: 'total',
+      label: 'Total de Talentos',
+      value: totalTalents,
+      subtitle: 'Base cadastrada no sistema',
+      icon: Users,
+      highlightAmber: false,
+      targetUrl: '/talentos',
+    },
+    {
+      id: 'active',
+      label: 'Ativos',
+      value: activeTalents,
+      subtitle:
+        totalTalents > 0
+          ? `${Math.round((activeTalents / totalTalents) * 100)}% do elenco`
+          : 'Disponíveis para casting',
+      icon: UserCheck,
+      highlightAmber: false,
+      targetUrl: '/talentos?status=Ativo',
+    },
+    {
+      id: 'standby',
+      label: 'Stand by',
+      value: standbyTalents,
+      subtitle: 'Aguardando avaliação',
+      icon: Clock,
+      highlightAmber: false,
+      targetUrl: '/talentos?status=Stand%20by',
+    },
+    {
+      id: 'month',
+      label: 'Novos no Mês',
+      value: newThisMonth,
+      subtitle: 'Entradas neste mês',
+      icon: Sparkles,
+      highlightAmber: false,
+      targetUrl: '/talentos?filter=novos-mes',
+    },
+    {
+      id: 'polas',
+      label: 'Polas Pendentes',
+      value: pendingUpdates.length,
+      subtitle:
+        pendingUpdates.length > 0
+          ? 'Revisão aguardando booker'
+          : 'Nenhuma atualização pendente',
+      icon: Camera,
+      highlightAmber: pendingUpdates.length > 0,
+      targetUrl: '/talentos',
+    },
+  ];
 
-  const activeTalentsCount = talents.filter((t) => t.status === 'Ativo').length;
-  const standbyTalentsCount = talents.filter((t) => t.status === 'Stand by').length;
-  const activeProjectsCount = Math.max(12, Object.keys(projectsMap).length + 11);
-
-  const kpiActive = isMounted && !isLoading;
-  const animatedTodayEvents = useCountUp(6, kpiActive, 800, 60);
-  const animatedActiveTalents = useCountUp(activeTalentsCount, kpiActive, 900, 120);
-  const animatedStandbyTalents = useCountUp(standbyTalentsCount, kpiActive, 900, 120);
-  const animatedPendingCount = useCountUp(4, kpiActive, 800, 180);
-  const animatedActiveProjects = useCountUp(activeProjectsCount, kpiActive, 900, 180);
-  const animatedWebmailPackages = useCountUp(9, kpiActive, 850, 240);
-
-  const animatedSemestralTotal = useCountUp(753500, showFinancials, 950);
-  const animatedSemestralGrowth = useCountUp(18.4, showFinancials, 900);
-  const animatedMonthlyRev = useCountUp(148500, showFinancials, 950);
-  const animatedMonthlyGoal = useCountUp(180000, showFinancials, 950);
-  const animatedMonthlyPct = useCountUp(82.5, showFinancials, 950);
-  const animatedConvPct = useCountUp(34, showFinancials, 950);
-  const animatedClosedJobs = useCountUp(18, showFinancials, 950);
-  const animatedTotalCastings = useCountUp(53, showFinancials, 950);
-  const animatedPkgPct = useCountUp(68, showFinancials, 950);
-  const animatedSelectedPkgs = useCountUp(15, showFinancials, 950);
-  const animatedSentPkgs = useCountUp(22, showFinancials, 950);
-  const animatedCommissions = useCountUp(29700, showFinancials, 950);
-
-  const filteredEvents =
-    eventFilter === 'TODOS'
-      ? UPCOMING_EVENTS_48H
-      : UPCOMING_EVENTS_48H.filter((e) => e.dayLabel === eventFilter);
-
-  const maxRevenue = Math.max(...SIX_MONTH_PERFORMANCE.map((m) => m.revenue));
-
-  const novOffset = 6;
-  const novDays = Array.from({ length: 30 }, (_, i) => i + 1);
-
-  const entranceClass = isMounted
-    ? 'opacity-100 translate-y-0'
-    : 'opacity-0 translate-y-2';
+  const hasAnyPendingInbox =
+    pendingUpdates.length > 0 || standbyList.length > 0;
 
   return (
-    <div className="w-full pb-16 space-y-6 select-none">
-      {/* 1. CABEÇALHO DE BOAS-VINDAS & AÇÕES RÁPIDAS */}
-      <div
-        style={{ transitionDelay: '0ms' }}
-        className={`bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4 shadow-lg transition-all duration-500 ease-out ${entranceClass}`}
-      >
-        <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.2em] text-[#A1A1AA]">
-            <Sparkles className="w-3.5 h-3.5 text-[#F4F4F5]" />
-            <span>Painel Operacional • {workspaceName}</span>
-          </div>
-          <h1 className="font-serif text-2xl md:text-3xl font-semibold text-[#F4F4F5] tracking-tight">
-            Bem-vindo de volta,{' '}
-            {user?.displayName?.trim() ||
-              (user?.email ? user.email.split('@')[0] : 'Usuário')}
-          </h1>
-          <p className="text-xs text-[#A1A1AA]">
-            Resumo executivo de castings, talentos, pacotes e faturamento da agência em tempo real.
-          </p>
-        </div>
-
-        {/* 1 Primário (#FAFAFA) + 3 Secundários (Outline #27272A) */}
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => navigate('/talentos/novo')}
-            className="px-3.5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium rounded-lg flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 stroke-[2.25]" />
-            <span>Novo Talento</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/projetos')}
-            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            <span>Novo Projeto</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/pacotes/novo')}
-            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            <span>Criar Pacote</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => navigate('/calendario')}
-            className="px-3.5 py-2 bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            <span>Agendar Casting</span>
-          </button>
-        </div>
-      </div>
-
-      {/* 2. TOP KPI ROW */}
-      {isLoading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {[0, 1, 2, 3].map((i) => (
-            <KpiCardSkeleton key={i} />
-          ))}
-        </div>
-      ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-content-fade transition-opacity duration-300">
-          {/* KPI 1 */}
-          <button
-            type="button"
-            onClick={() => navigate('/calendario')}
-            style={{ transitionDelay: '60ms' }}
-            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                <Calendar className="w-5 h-5" />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] group-hover:text-[#F4F4F5] group-hover:translate-x-0.5 transition-all">
-                <span>Ver agenda</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </span>
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] pb-12">
+      <div className="max-w-[1600px] mx-auto px-4 md:px-6 lg:px-8 py-6 space-y-6">
+        {/* Header & Quick Actions Bar */}
+        <header className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-2">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2 text-[11px] uppercase tracking-widest text-[#71717A] font-medium">
+              <span>{workspaceName}</span>
+              <span>•</span>
+              <span className="capitalize">{todayFormatted}</span>
             </div>
-            <p className="text-xs font-medium text-[#A1A1AA]">
-              Trabalhos &amp; Castings Hoje
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
-                {Math.round(animatedTodayEvents)}
-              </span>
-              <span className="text-[11px] text-[#10B981] font-medium tabular-nums">
-                +2 vs. ontem
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] text-[#A1A1AA]">
-              2 Trabalhos • 2 Castings • 1 Callback • 1 P. Roupa
-            </p>
-          </button>
-
-          {/* KPI 2 */}
-          <button
-            type="button"
-            onClick={() => navigate('/talentos')}
-            style={{ transitionDelay: '120ms' }}
-            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                <Users className="w-5 h-5" />
-              </span>
-              <span className="inline-flex items-center gap-1 text-[11px] font-medium text-[#A1A1AA] group-hover:text-[#F4F4F5] group-hover:translate-x-0.5 transition-all">
-                <span>Casting completo</span>
-                <ArrowUpRight className="w-3.5 h-3.5" />
-              </span>
-            </div>
-            <p className="text-xs font-medium text-[#A1A1AA]">Talentos Ativos</p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
-                {Math.round(animatedActiveTalents)}
-              </span>
-              <span className="text-[11px] text-[#A1A1AA] tabular-nums">
-                / {Math.round(animatedStandbyTalents)} em Stand-by
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] text-[#A1A1AA]">
-              Base sincronizada em tempo real via Firestore
-            </p>
-          </button>
-
-          {/* KPI 3 */}
-          <button
-            type="button"
-            onClick={() => navigate('/projetos')}
-            style={{ transitionDelay: '180ms' }}
-            className={`group text-left bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out cursor-pointer shadow-md ${entranceClass}`}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                <FileSignature className="w-5 h-5" />
-              </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-[10px] font-semibold">
-                1 Urgente
-              </span>
-            </div>
-            <p className="text-xs font-medium text-[#A1A1AA]">
-              Pendências &amp; Contratos
-            </p>
-            <div className="mt-1 flex items-baseline gap-2">
-              <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
-                {Math.round(animatedPendingCount)}
-              </span>
-              <span className="text-[11px] text-[#A1A1AA] font-medium tabular-nums">
-                {Math.round(animatedActiveProjects)} projetos ativos
-              </span>
-            </div>
-            <p className="mt-2 text-[11px] text-[#A1A1AA]">
-              1 contrato (Sophia Évora) vence em 30/Nov • 3 opções
-            </p>
-          </button>
-
-          {/* KPI 4 */}
-          <div
-            style={{ transitionDelay: '240ms' }}
-            className={`bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl p-5 transition-all duration-500 ease-out shadow-md flex flex-col justify-between ${entranceClass}`}
-          >
-            <div>
-              <div className="flex items-center justify-between mb-3">
-                <span className="w-10 h-10 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                  <Mail className="w-5 h-5" />
-                </span>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => navigate('/webmail/inbox')}
-                    className="px-2 py-1 rounded-md bg-transparent hover:bg-[#27272A]/60 text-[10px] font-medium text-[#F4F4F5] border border-[#27272A] transition-colors cursor-pointer"
-                  >
-                    Webmail
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/pacotes')}
-                    className="px-2 py-1 rounded-md bg-transparent hover:bg-[#27272A]/60 text-[10px] font-medium text-[#F4F4F5] border border-[#27272A] transition-colors cursor-pointer"
-                  >
-                    Pacotes
-                  </button>
-                </div>
-              </div>
-              <p className="text-xs font-medium text-[#A1A1AA]">
-                Webmail &amp; Pacotes
-              </p>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-bold text-[#F4F4F5] tabular-nums">
-                  {Math.round(animatedWebmailPackages)}
-                </span>
-                <span className="text-[11px] text-[#A1A1AA] font-medium">
-                  5 pacotes abertos
-                </span>
-              </div>
-            </div>
-            <p className="mt-2 text-[11px] text-[#A1A1AA]">
-              4 e-mails não lidos • 5 pacotes visualizados por clientes
+            <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#FAFAFA]">
+              Olá, {greetingName}
+            </h1>
+            <p className="text-xs sm:text-sm text-[#A1A1AA]">
+              Visão em tempo real do elenco, fichas recebidas e atualizações de
+              Polas.
             </p>
           </div>
-        </div>
-      )}
 
-      {/* 3. MIDDLE GRID */}
-      <div
-        style={{ transitionDelay: '300ms' }}
-        className={`grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch transition-all duration-500 ease-out ${entranceClass}`}
-      >
-        {/* COLUNA ESQUERDA: Agenda + Mini-Calendário */}
-        <div className="lg:col-span-7 bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col justify-between shadow-md">
-          <div>
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-5 border-b border-[#27272A]">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                  <Clock className="w-4 h-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
-                    Agenda do Dia (Próximas 48h)
-                  </h2>
-                  <p className="text-[11px] text-[#A1A1AA]">
-                    Cronograma de castings, provas de roupa, vôos e trabalhos confirmados
-                  </p>
-                </div>
-              </div>
+          {/* Quick Actions Bar (Booker Shortcuts) */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/talentos/novo')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Adicionar Talento</span>
+            </button>
 
-              <div className="flex items-center gap-1 bg-[#09090B] p-1 rounded-lg border border-[#27272A] self-start sm:self-auto">
-                {['TODOS', 'Hoje', 'Amanhã'].map((tab) => (
+            <button
+              type="button"
+              onClick={handleCopyFichaOnline}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              {copiedFichaLink ? (
+                <>
+                  <Check className="w-3.5 h-3.5 text-emerald-400" />
+                  <span className="text-emerald-400">Link copiado!</span>
+                </>
+              ) : (
+                <>
+                  <Copy className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <span>Copiar Ficha Online</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => navigate('/talentos')}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              <span>Ir para Talentos</span>
+              <ArrowRight className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            </button>
+          </div>
+        </header>
+
+        {loadError && (
+          <div className="bg-[#141417] border border-red-500/30 rounded-xl px-4 py-3 flex items-center gap-2.5 text-xs text-red-400">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+        )}
+
+        {/* Top KPI Row */}
+        <section
+          aria-label="Indicadores do Elenco"
+          className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5"
+        >
+          {isLoading
+            ? Array.from({ length: 5 }).map((_, idx) => (
+                <KpiCardSkeleton key={idx} />
+              ))
+            : kpiCards.map((card) => {
+                const Icon = card.icon;
+                return (
                   <button
-                    key={tab}
+                    key={card.id}
                     type="button"
-                    onClick={() => setEventFilter(tab)}
-                    className={`px-2.5 py-1 rounded-md text-[11px] font-medium transition-colors cursor-pointer ${
-                      eventFilter === tab
-                        ? 'bg-[#27272A] text-white'
-                        : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+                    onClick={() => navigate(card.targetUrl)}
+                    className={`group text-left rounded-xl p-5 border transition-colors cursor-pointer ${
+                      card.highlightAmber
+                        ? 'bg-[#141417] border-amber-500/40 hover:border-amber-400/70'
+                        : 'bg-[#141417] border-[#27272A] hover:border-zinc-500'
                     }`}
                   >
-                    {tab}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
-              <div className="md:col-span-7">
-                {isLoading ? (
-                  <div className="space-y-2.5">
-                    {[0, 1, 2, 3].map((i) => (
-                      <AgendaItemSkeleton key={i} />
-                    ))}
-                  </div>
-                ) : (
-                  <div className="space-y-2.5 animate-content-fade transition-opacity duration-300">
-                    {filteredEvents.map((ev) => (
+                    <div className="flex items-center justify-between gap-2">
                       <div
-                        key={ev.id}
-                        onClick={() => navigate('/calendario')}
-                        className="p-3 rounded-lg bg-[#09090B] hover:bg-[#09090B]/80 border border-[#27272A] hover:border-zinc-500 transition-all cursor-pointer flex items-start justify-between gap-3"
+                        className={`w-9 h-9 rounded-lg border flex items-center justify-center ${
+                          card.highlightAmber
+                            ? 'bg-amber-500/10 border-amber-500/30 text-amber-400'
+                            : 'bg-[#09090B] border-[#27272A] text-[#F4F4F5]'
+                        }`}
                       >
-                        <div className="flex items-start gap-3 min-w-0">
-                          <div className="text-center shrink-0 pt-0.5">
-                            <span className="block text-xs font-semibold text-[#F4F4F5] tabular-nums">
-                              {ev.time}
-                            </span>
-                            <span className="block text-[9px] uppercase tracking-wider text-[#A1A1AA]">
-                              {ev.dayLabel}
-                            </span>
-                          </div>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      {card.highlightAmber ? (
+                        <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-400">
+                          Ação necessária
+                        </span>
+                      ) : (
+                        <ArrowRight className="w-3.5 h-3.5 text-[#52525B] group-hover:text-[#F4F4F5] transition-colors" />
+                      )}
+                    </div>
 
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                className={`px-2 py-0.5 rounded text-[10px] font-semibold uppercase tracking-wide ${ev.badgeBg}`}
-                              >
-                                {ev.type}
-                              </span>
-                              <span className="text-xs font-semibold text-[#F4F4F5] truncate">
-                                {ev.talent}
-                              </span>
-                            </div>
-                            <p className="text-[11px] text-zinc-300 mt-1 truncate">
-                              {ev.client}
-                            </p>
-                            <p className="text-[10px] text-[#A1A1AA] truncate">
-                              {ev.location}
-                            </p>
-                          </div>
+                    <p className="text-xs font-medium text-[#A1A1AA] mt-4">
+                      {card.label}
+                    </p>
+                    <p
+                      className={`text-2xl sm:text-3xl font-semibold tabular-nums mt-1 ${
+                        card.highlightAmber ? 'text-amber-400' : 'text-[#FAFAFA]'
+                      }`}
+                    >
+                      {card.value}
+                    </p>
+                    <p className="text-[11px] text-[#71717A] mt-1 truncate">
+                      {card.subtitle}
+                    </p>
+                  </button>
+                );
+              })}
+        </section>
+
+        {/* Main Content Grid (2 Columns on Desktop) */}
+        <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Left Column — Pendências & Avaliações + Aniversariantes do Mês */}
+          <div className="lg:col-span-7 space-y-5">
+            <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+              <div className="flex items-center justify-between gap-3 pb-3 border-b border-[#27272A]">
+                <div>
+                  <h2 className="font-serif text-lg font-medium text-[#FAFAFA]">
+                    Pendências &amp; Avaliações
+                  </h2>
+                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                    Atualizações semanais e novos cadastros aguardando revisão
+                  </p>
+                </div>
+                {!isLoading && hasAnyPendingInbox && (
+                  <span className="px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-[11px] font-medium text-[#F4F4F5] tabular-nums">
+                    {pendingUpdates.length + standbyList.length} pendente
+                    {pendingUpdates.length + standbyList.length === 1 ? '' : 's'}
+                  </span>
+                )}
+              </div>
+
+              {isLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 4 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="bg-[#09090B] border border-[#27272A] rounded-xl p-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-3.5 w-36" />
+                          <Skeleton className="h-3 w-24" />
                         </div>
                       </div>
-                    ))}
+                      <Skeleton className="h-8 w-20 rounded-lg" />
+                    </div>
+                  ))}
+                </div>
+              ) : !hasAnyPendingInbox ? (
+                <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-8 text-center space-y-2.5">
+                  <div className="w-11 h-11 rounded-xl bg-[#141417] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
+                    <CheckCircle2 className="w-5 h-5" />
+                  </div>
+                  <p className="text-sm font-medium text-[#F4F4F5]">
+                    Tudo em dia — nenhuma pendência no momento
+                  </p>
+                  <p className="text-xs text-[#71717A]">
+                    Novas fichas online e envios de Polas aparecerão aqui em tempo
+                    real.
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-6">
+                  {/* Atualizações de Polas & Medidas Pendentes */}
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] flex items-center gap-2">
+                        <Camera className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Atualizações de Polas &amp; Medidas Pendentes</span>
+                      </h3>
+                      <span className="text-[11px] text-[#71717A] tabular-nums">
+                        {pendingUpdates.length}
+                      </span>
+                    </div>
+
+                    {pendingUpdates.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {pendingUpdates.slice(0, 6).map((item) => (
+                          <div
+                            key={item.id}
+                            className="bg-[#09090B] border border-[#27272A] hover:border-zinc-600 rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-medium text-[#F4F4F5] truncate">
+                                  {formatTitleCase(item.talentName)}
+                                </span>
+                                <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-400">
+                                  Pendente
+                                </span>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#71717A]">
+                                <span>
+                                  Enviado em{' '}
+                                  {formatDatePtBr(
+                                    item.createdAt || item.createdAtIso
+                                  )}
+                                </span>
+                                {item.photosCount > 0 && (
+                                  <span>
+                                    • {item.photosCount}{' '}
+                                    {item.photosCount === 1 ? 'foto' : 'fotos'}
+                                  </span>
+                                )}
+                                {item.measCount > 0 && (
+                                  <span>
+                                    • {item.measCount}{' '}
+                                    {item.measCount === 1 ? 'medida' : 'medidas'}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() => navigate('/talentos')}
+                              className="px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                            >
+                              Revisar
+                            </button>
+                          </div>
+                        ))}
+                        {pendingUpdates.length > 6 && (
+                          <button
+                            type="button"
+                            onClick={() => navigate('/talentos')}
+                            className="text-xs text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+                          >
+                            Ver todas as {pendingUpdates.length} atualizações em
+                            Talentos →
+                          </button>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="bg-[#09090B] border border-[#27272A] rounded-xl px-4 py-3 text-xs text-[#71717A]">
+                        Nenhuma atualização de Polas pendente no momento.
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Novos Cadastros (Stand by / Ficha Online) */}
+                  <div className="space-y-3 pt-2 border-t border-[#27272A]">
+                    <div className="flex items-center justify-between">
+                      <h3 className="text-xs font-semibold uppercase tracking-wider text-[#A1A1AA] flex items-center gap-2">
+                        <Clock className="w-3.5 h-3.5 text-[#F4F4F5]" />
+                        <span>Novos Cadastros (Stand by / Ficha Online)</span>
+                      </h3>
+                      <span className="text-[11px] text-[#71717A] tabular-nums">
+                        {standbyList.length}
+                      </span>
+                    </div>
+
+                    {standbyList.length > 0 ? (
+                      <div className="space-y-2.5">
+                        {standbyList.slice(0, 5).map((talent) => (
+                          <div
+                            key={talent.id}
+                            className="bg-[#09090B] border border-[#27272A] hover:border-zinc-600 rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors"
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              {talent.photoUrl ? (
+                                <img
+                                  src={talent.photoUrl}
+                                  alt={talent.stageName}
+                                  className="w-10 h-10 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                                />
+                              ) : (
+                                <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-[#F4F4F5] shrink-0">
+                                  {getTalentInitials(talent)}
+                                </div>
+                              )}
+
+                              <div className="min-w-0 space-y-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-sm font-medium text-[#F4F4F5] truncate">
+                                    {formatTitleCase(talent.stageName)}
+                                  </span>
+                                  {talent.source === 'ficha_online' && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[#141417] border border-[#27272A] text-[10px] text-[#A1A1AA]">
+                                      Ficha Online
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-[11px] text-[#71717A] truncate">
+                                  {talent.code ? `${talent.code} • ` : ''}
+                                  Recebido em{' '}
+                                  {formatDatePtBr(
+                                    talent.createdAt || talent.createdAtIso
+                                  )}
+                                </p>
+                              </div>
+                            </div>
+
+                            <button
+                              type="button"
+                              onClick={() =>
+                                navigate('/talentos?status=Stand%20by')
+                              }
+                              className="px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#141417] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer shrink-0"
+                            >
+                              Avaliar
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="bg-[#09090B] border border-[#27272A] rounded-xl px-4 py-3 text-xs text-[#71717A]">
+                        Nenhum talento em Stand by aguardando avaliação.
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Aniversariantes do Mês */}
+            <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#27272A]">
+                <div className="flex items-start gap-2.5">
+                  <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5] shrink-0 mt-0.5">
+                    <Cake className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <h2 className="font-serif text-lg font-medium text-[#FAFAFA]">
+                      Aniversariantes do Mês
+                    </h2>
+                    <p className="text-xs text-[#A1A1AA] mt-0.5">
+                      Talentos celebrando aniversário neste mês
+                    </p>
+                  </div>
+                </div>
+
+                {!isLoading && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {todayBirthdaysCount > 0 && (
+                      <span className="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-400">
+                        {todayBirthdaysCount}{' '}
+                        {todayBirthdaysCount === 1 ? 'hoje' : 'hoje'}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 rounded-full bg-[#09090B] border border-[#27272A] text-[11px] font-medium text-[#F4F4F5] tabular-nums">
+                      {birthdaysThisMonth.length} este mês
+                    </span>
                   </div>
                 )}
               </div>
 
-              {/* Mini-Calendário */}
-              <div className="md:col-span-5 bg-[#09090B] border border-[#27272A] rounded-xl p-4">
-                <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#27272A]">
-                  <span className="text-xs font-semibold text-[#F4F4F5]">
-                    Novembro 2026
-                  </span>
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      onClick={() => navigate('/calendario')}
-                      className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] rounded cursor-pointer"
-                      title="Abrir Calendário Completo"
-                    >
-                      <ChevronLeft className="w-3.5 h-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => navigate('/calendario')}
-                      className="p-1 text-[#A1A1AA] hover:text-[#F4F4F5] rounded cursor-pointer"
-                      title="Abrir Calendário Completo"
-                    >
-                      <ChevronRight className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-7 gap-1 text-center mb-1.5">
-                  {MINI_CALENDAR_WEEKDAYS.map((wd, idx) => (
-                    <span
+              {isLoading ? (
+                <div className="space-y-3">
+                  {Array.from({ length: 3 }).map((_, idx) => (
+                    <div
                       key={idx}
-                      className="text-[10px] font-semibold text-[#A1A1AA]"
+                      className="bg-[#09090B] border border-[#27272A] rounded-xl p-3.5 flex items-center justify-between gap-3"
                     >
-                      {wd}
-                    </span>
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-10 h-10 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-3.5 w-32" />
+                          <Skeleton className="h-3 w-24" />
+                        </div>
+                      </div>
+                      <Skeleton className="h-8 w-24 rounded-lg" />
+                    </div>
                   ))}
                 </div>
+              ) : birthdaysThisMonth.length === 0 ? (
+                <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-6 text-center space-y-1.5">
+                  <p className="text-xs font-medium text-[#A1A1AA]">
+                    Nenhum aniversariante cadastrado neste mês
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {birthdaysThisMonth.map((talent) => (
+                    <div
+                      key={talent.id}
+                      className={`bg-[#09090B] border rounded-xl px-4 py-3 flex items-center justify-between gap-3 transition-colors ${
+                        talent.isToday
+                          ? 'border-amber-500/40'
+                          : 'border-[#27272A] hover:border-zinc-600'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        {talent.photoUrl ? (
+                          <img
+                            src={talent.photoUrl}
+                            alt={talent.stageName}
+                            className="w-10 h-10 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                          />
+                        ) : (
+                          <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-[#F4F4F5] shrink-0">
+                            {getTalentInitials(talent)}
+                          </div>
+                        )}
 
-                <div className="grid grid-cols-7 gap-1 text-center">
-                  {Array.from({ length: novOffset }).map((_, idx) => (
-                    <div key={`empty-${idx}`} className="h-7" />
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="text-sm font-medium text-[#F4F4F5] truncate">
+                              {formatTitleCase(talent.stageName)}
+                            </span>
+                            <span className="px-2 py-0.5 rounded-full bg-[#141417] border border-[#27272A] text-[9px] font-semibold uppercase tracking-wider text-[#A1A1AA]">
+                              TALENTO
+                            </span>
+                            {talent.isToday && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-medium text-amber-400">
+                                Hoje
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-[11px] text-[#71717A] tabular-nums">
+                            {talent.dateLabel}
+                            {talent.turningAge !== null && talent.turningAge >= 0
+                              ? ` • Completa ${talent.turningAge} ${
+                                  talent.turningAge === 1 ? 'ano' : 'anos'
+                                }`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      {talent.whatsappUrl ? (
+                        <a
+                          href={talent.whatsappUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-semibold transition-colors shrink-0"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Parabenizar</span>
+                        </a>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => navigate('/talentos')}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#141417] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer shrink-0"
+                        >
+                          <span>Parabenizar</span>
+                        </button>
+                      )}
+                    </div>
                   ))}
-                  {novDays.map((day) => {
-                    const hasEvent = EVENT_DAYS_NOV.has(day);
-                    const isSelected = selectedCalDay === day;
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Right Column — Elenco & Distribuição */}
+          <div className="lg:col-span-5 space-y-5">
+            {/* Distribuição por Categoria */}
+            <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#27272A]">
+                <div>
+                  <h2 className="font-serif text-lg font-medium text-[#FAFAFA]">
+                    Distribuição por Categoria
+                  </h2>
+                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                    Composição atual do casting ({totalTalents}{' '}
+                    {totalTalents === 1 ? 'talento' : 'talentos'})
+                  </p>
+                </div>
+                <Layers className="w-4 h-4 text-[#A1A1AA] shrink-0" />
+              </div>
+
+              {isLoading ? (
+                <div className="space-y-3.5">
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <div key={idx} className="space-y-1.5">
+                      <div className="flex justify-between">
+                        <Skeleton className="h-3 w-28" />
+                        <Skeleton className="h-3 w-12" />
+                      </div>
+                      <Skeleton className="h-2 w-full rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="space-y-3.5">
+                  {categoryDistribution.map((cat) => (
+                    <div key={cat.label} className="space-y-1.5">
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="font-medium text-[#F4F4F5]">
+                          {cat.label}
+                        </span>
+                        <span className="text-[#A1A1AA] tabular-nums">
+                          {cat.count}{' '}
+                          <span className="text-[#71717A]">
+                            ({cat.percentage}%)
+                          </span>
+                        </span>
+                      </div>
+                      <div className="w-full h-2 rounded-full bg-[#09090B] border border-[#27272A] overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-[#FAFAFA] transition-all duration-500"
+                          style={{ width: `${cat.percentage}%` }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Últimas Atualizações do Elenco */}
+            <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-4">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#27272A]">
+                <div>
+                  <h2 className="font-serif text-lg font-medium text-[#FAFAFA]">
+                    Últimas Atualizações do Elenco
+                  </h2>
+                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                    Perfis criados ou atualizados mais recentemente
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/talentos')}
+                  className="text-xs font-medium text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+                >
+                  Ver todos
+                </button>
+              </div>
+
+              {isLoading ? (
+                <div className="space-y-2.5">
+                  {Array.from({ length: 5 }).map((_, idx) => (
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between gap-3 py-2"
+                    >
+                      <div className="flex items-center gap-3">
+                        <Skeleton className="w-9 h-9 rounded-full shrink-0" />
+                        <div className="space-y-1.5">
+                          <Skeleton className="h-3.5 w-32" />
+                          <Skeleton className="h-2.5 w-20" />
+                        </div>
+                      </div>
+                      <Skeleton className="h-5 w-16 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              ) : recentTalents.length === 0 ? (
+                <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-6 text-center text-xs text-[#71717A]">
+                  Nenhum talento cadastrado no Firestore ainda.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#27272A]">
+                  {recentTalents.map((talent) => {
+                    const statusBadge =
+                      STATUS_BADGE_MAP[talent.status] || STATUS_BADGE_MAP.Ativo;
+                    const formattedDate = formatDatePtBr(
+                      talent.updatedAt ||
+                        talent.createdAt ||
+                        talent.createdAtIso
+                    );
+
                     return (
                       <button
-                        key={day}
+                        key={talent.id}
                         type="button"
-                        onClick={() => setSelectedCalDay(day)}
-                        className={`h-7 rounded-md text-[11px] tabular-nums flex flex-col items-center justify-center relative transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#FAFAFA] text-[#09090B] font-semibold'
-                            : 'text-zinc-300 hover:bg-[#141417]'
-                        }`}
+                        onClick={() => navigate('/talentos')}
+                        className="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-left hover:opacity-90 transition-opacity cursor-pointer"
                       >
-                        <span className="leading-none">{day}</span>
-                        {hasEvent && (
+                        <div className="flex items-center gap-3 min-w-0">
+                          {talent.photoUrl ? (
+                            <img
+                              src={talent.photoUrl}
+                              alt={talent.stageName}
+                              className="w-9 h-9 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[11px] font-semibold text-[#F4F4F5] shrink-0">
+                              {getTalentInitials(talent)}
+                            </div>
+                          )}
+
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[#F4F4F5] truncate">
+                              {formatTitleCase(talent.stageName)}
+                            </p>
+                            <p className="text-[11px] text-[#71717A] truncate">
+                              Atualizado em {formattedDate}
+                            </p>
+                          </div>
+                        </div>
+
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border text-[10px] font-medium shrink-0 ${statusBadge.wrapper}`}
+                        >
                           <span
-                            className={`w-1 h-1 rounded-full mt-0.5 ${
-                              isSelected ? 'bg-amber-500' : 'bg-amber-400'
-                            }`}
+                            className={`w-1.5 h-1.5 rounded-full ${statusBadge.dot}`}
                           />
-                        )}
+                          <span>{talent.status}</span>
+                        </span>
                       </button>
                     );
                   })}
                 </div>
-
-                <div className="mt-3 pt-3 border-t border-[#27272A] flex items-center justify-between text-[10px] text-[#A1A1AA]">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-amber-400" />
-                    <span>Dias com atividades</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => navigate('/calendario')}
-                    className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
-                  >
-                    Ver mês →
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-5 pt-3.5 border-t border-[#27272A] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A1A1AA]">
-            <div className="flex flex-wrap items-center gap-3">
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400" />
-                <span>Casting</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>P. Roupa</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-blue-400" />
-                <span>Trabalho</span>
-              </span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-violet-400" />
-                <span>Callback</span>
-              </span>
-            </div>
-
-            <button
-              type="button"
-              onClick={() => navigate('/calendario')}
-              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
-            >
-              Abrir Calendário Completo →
-            </button>
-          </div>
-        </div>
-
-        {/* COLUNA DIREITA: Desempenho & Financeiro */}
-        <div className="lg:col-span-5 bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 flex flex-col shadow-md">
-          <div className="flex items-center justify-between gap-3 pb-4 mb-5 border-b border-[#27272A]">
-            <div className="flex items-center gap-2.5">
-              <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                <TrendingUp className="w-4 h-4" />
-              </span>
-              <div>
-                <h2 className="text-sm font-semibold text-[#F4F4F5]">
-                  Desempenho &amp; Financeiro
-                </h2>
-                <p className="text-[11px] text-[#A1A1AA]">
-                  Faturamento e trabalhos fechados (últimos 6 meses)
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 shrink-0">
-              {showFinancials && (
-                <button
-                  type="button"
-                  onClick={() => setShowFinancials(false)}
-                  title="Ocultar valores financeiros"
-                  aria-label="Ocultar valores financeiros"
-                  className="p-1.5 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 transition-colors cursor-pointer"
-                >
-                  <EyeOff className="w-3.5 h-3.5" />
-                </button>
               )}
-              <button
-                type="button"
-                onClick={() => navigate('/contabilidade')}
-                className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] hover:underline cursor-pointer"
-              >
-                Contabilidade →
-              </button>
             </div>
           </div>
-
-          <div className="relative flex-1 flex flex-col justify-between">
-            <div
-              role="button"
-              tabIndex={showFinancials ? -1 : 0}
-              aria-hidden={showFinancials}
-              onClick={() => {
-                if (!showFinancials) setShowFinancials(true);
-              }}
-              onKeyDown={(e) => {
-                if (!showFinancials && (e.key === 'Enter' || e.key === ' ')) {
-                  e.preventDefault();
-                  setShowFinancials(true);
-                }
-              }}
-              className={`absolute inset-0 flex flex-col items-center justify-center bg-[#09090B]/60 backdrop-blur-sm rounded-xl z-10 transition-all duration-500 ease-out ${
-                showFinancials
-                  ? 'opacity-0 scale-105 pointer-events-none'
-                  : 'opacity-100 scale-100 cursor-pointer'
-              }`}
-            >
-              <div className="px-4 py-2.5 rounded-xl bg-[#141417]/95 border border-[#27272A] shadow-lg flex items-center gap-2.5 hover:border-zinc-500 hover:scale-[1.02] transition-all">
-                <Eye className="w-4 h-4 text-[#F4F4F5]" />
-                <span className="text-xs font-medium text-[#F4F4F5]">
-                  Clique para visualizar
-                </span>
-              </div>
-            </div>
-
-            <div
-              className={`flex-1 flex flex-col justify-between transition-all duration-500 ${
-                !showFinancials
-                  ? 'blur-md select-none pointer-events-none'
-                  : 'blur-0'
-              }`}
-            >
-              <div>
-                {/* Gráfico de Barras Monocromático */}
-                <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 mb-5">
-                  <div className="flex items-center justify-between text-xs mb-4">
-                    <div>
-                      <span className="text-[#A1A1AA]">Acumulado Semestral: </span>
-                      <strong className="text-[#F4F4F5] font-bold tabular-nums">
-                        {showFinancials
-                          ? `R$ ${Math.round(animatedSemestralTotal).toLocaleString('pt-BR')}`
-                          : 'R$ 0'}
-                      </strong>
-                    </div>
-                    <span className="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 text-[10px] font-semibold tabular-nums">
-                      {showFinancials
-                        ? `+${animatedSemestralGrowth.toFixed(1).replace('.', ',')}% vs. semestre ant.`
-                        : '0% vs. semestre ant.'}
-                    </span>
-                  </div>
-
-                  <div className="h-40 flex items-end justify-between gap-2.5 pt-4 px-1">
-                    {SIX_MONTH_PERFORMANCE.map((item, idx) => (
-                      <FinancialBarColumn
-                        key={item.month}
-                        item={item}
-                        index={idx}
-                        maxRevenue={maxRevenue}
-                        showFinancials={showFinancials}
-                      />
-                    ))}
-                  </div>
-                </div>
-
-                {/* Barras de Progresso Horizontais */}
-                <div className="space-y-4">
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-300 font-medium">
-                        Meta de Faturamento Mensal (Nov)
-                      </span>
-                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
-                        {showFinancials
-                          ? `R$ ${Math.round(animatedMonthlyRev).toLocaleString('pt-BR')}`
-                          : 'R$ 0'}{' '}
-                        <span className="text-[#A1A1AA] font-normal">
-                          / {showFinancials
-                            ? `R$ ${Math.round(animatedMonthlyGoal).toLocaleString('pt-BR')}`
-                            : 'R$ 0'}{' '}
-                          ({showFinancials
-                            ? `${animatedMonthlyPct.toFixed(1).replace('.', ',')}%`
-                            : '0%'})
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
-                      <div
-                        className={`h-full bg-emerald-500 rounded-full ${
-                          showFinancials
-                            ? 'transition-all duration-1000 ease-out'
-                            : 'transition-none'
-                        }`}
-                        style={{ width: showFinancials ? '82.5%' : '0%' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-300 font-medium">
-                        Taxa de Conversão (Castings → Trabalhos)
-                      </span>
-                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
-                        {showFinancials ? `${Math.round(animatedConvPct)}%` : '0%'}{' '}
-                        <span className="text-[#A1A1AA] font-normal">
-                          ({Math.round(animatedClosedJobs)} fechados de{' '}
-                          {Math.round(animatedTotalCastings)} castings)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
-                      <div
-                        className={`h-full bg-amber-500 rounded-full ${
-                          showFinancials
-                            ? 'transition-all duration-1000 ease-out'
-                            : 'transition-none'
-                        }`}
-                        style={{ width: showFinancials ? '34%' : '0%' }}
-                      />
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between text-xs">
-                      <span className="text-zinc-300 font-medium">
-                        Pacotes com Seleção de Clientes
-                      </span>
-                      <span className="font-semibold text-[#F4F4F5] tabular-nums">
-                        {showFinancials ? `${Math.round(animatedPkgPct)}%` : '0%'}{' '}
-                        <span className="text-[#A1A1AA] font-normal">
-                          ({Math.round(animatedSelectedPkgs)} de{' '}
-                          {Math.round(animatedSentPkgs)} pacotes enviados)
-                        </span>
-                      </span>
-                    </div>
-                    <div className="w-full h-2.5 bg-white/5 rounded-full overflow-hidden border border-[#27272A]">
-                      <div
-                        className={`h-full bg-blue-500 rounded-full ${
-                          showFinancials
-                            ? 'transition-all duration-1000 ease-out'
-                            : 'transition-none'
-                        }`}
-                        style={{ width: showFinancials ? '68%' : '0%' }}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="mt-5 pt-3.5 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
-                <span className="tabular-nums">
-                  Comissões líquidas do mês:{' '}
-                  {showFinancials
-                    ? `R$ ${Math.round(animatedCommissions).toLocaleString('pt-BR')}`
-                    : 'R$ 0'}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => navigate('/estatisticas')}
-                  className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
-                >
-                  Ver Ranking &amp; Estatísticas →
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 4. BOTTOM ROW — CENTRAL DE ALERTAS */}
-      <div
-        style={{ transitionDelay: '380ms' }}
-        className={`grid grid-cols-1 lg:grid-cols-2 gap-6 transition-all duration-500 ease-out ${entranceClass}`}
-      >
-        {/* Card Esquerdo: Aniversariantes */}
-        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-[#27272A]">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F4F4F5]">
-                  <Cake className="w-4 h-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
-                    Aniversariantes do Dia
-                  </h2>
-                  <p className="text-[11px] text-[#A1A1AA]">
-                    Talentos e contatos de clientes celebrando aniversário hoje
-                  </p>
-                </div>
-              </div>
-
-              <span className="px-2.5 py-0.5 rounded-full bg-[#27272A] text-[#F4F4F5] text-[11px] font-medium tabular-nums">
-                {BIRTHDAYS_TODAY.length} hoje
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {BIRTHDAYS_TODAY.map((person) => (
-                <div
-                  key={person.id}
-                  className="p-3.5 rounded-lg bg-[#09090B] border border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <div className="w-9 h-9 rounded-full bg-[#141417] text-[#F4F4F5] font-serif font-semibold text-xs flex items-center justify-center shrink-0 border border-[#27272A]">
-                      {person.name.charAt(0)}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <p className="text-xs font-semibold text-[#F4F4F5] truncate">
-                          {person.name}
-                        </p>
-                        <span className="px-1.5 py-0.5 rounded bg-[#141417] border border-[#27272A] text-[9px] font-medium text-[#A1A1AA] uppercase">
-                          {person.category}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-zinc-300 truncate">
-                        {person.role}
-                      </p>
-                      <p className="text-[10px] text-[#A1A1AA]">
-                        {person.ageOrNote}
-                      </p>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate('/webmail/new')}
-                    className="px-3 py-1.5 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-[11px] font-medium rounded-lg inline-flex items-center gap-1.5 shrink-0 self-start sm:self-center transition-colors cursor-pointer"
-                  >
-                    <Send className="w-3 h-3 text-[#A1A1AA]" />
-                    <span>Parabenizar</span>
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
-            <span>Próximos 7 dias: 5 aniversários programados</span>
-            <button
-              type="button"
-              onClick={() => navigate('/contatos')}
-              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
-            >
-              Ver todos os contatos →
-            </button>
-          </div>
-        </div>
-
-        {/* Card Direito: Perfis Incompletos */}
-        <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 md:p-6 shadow-md flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between gap-3 pb-4 mb-4 border-b border-[#27272A]">
-              <div className="flex items-center gap-2.5">
-                <span className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F59E0B]">
-                  <AlertTriangle className="w-4 h-4" />
-                </span>
-                <div>
-                  <h2 className="text-sm font-semibold text-[#F4F4F5]">
-                    Perfis Incompletos — Central de Alertas
-                  </h2>
-                  <p className="text-[11px] text-[#A1A1AA]">
-                    Talentos ativos com pendências de Book, Snaps ou Documentação
-                  </p>
-                </div>
-              </div>
-
-              <span className="px-2.5 py-0.5 rounded-full bg-[#EF4444]/15 text-[#EF4444] border border-[#EF4444]/30 text-[11px] font-semibold tabular-nums">
-                {INCOMPLETE_PROFILES.length} alertas
-              </span>
-            </div>
-
-            <div className="space-y-3">
-              {INCOMPLETE_PROFILES.map((item) => (
-                <div
-                  key={item.id}
-                  className="p-3.5 rounded-lg bg-[#09090B] border border-[#27272A] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="text-xs font-semibold text-[#F4F4F5]">
-                        {item.talentName}
-                      </span>
-                      {item.missing.map((badge) => (
-                        <span
-                          key={badge}
-                          className="px-2 py-0.5 rounded bg-[#F59E0B]/10 border border-[#F59E0B]/30 text-[#F59E0B] text-[10px] font-semibold uppercase"
-                        >
-                          Falta: {badge}
-                        </span>
-                      ))}
-                    </div>
-                    <p className="text-[11px] text-[#A1A1AA] leading-snug">
-                      {item.note}
-                    </p>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => navigate('/talentos/novo')}
-                    className="px-3 py-1.5 bg-transparent hover:bg-[#27272A]/60 border border-[#27272A] text-[#F4F4F5] text-[11px] font-medium rounded-lg shrink-0 self-start sm:self-center transition-colors cursor-pointer"
-                  >
-                    Completar Perfil
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-4 pt-3 border-t border-[#27272A] flex items-center justify-between text-[11px] text-[#A1A1AA]">
-            <span className="inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#10B981]" />
-              <span>86% do casting ativo está com book e documentos 100% em dia</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => navigate('/talentos')}
-              className="text-[#F4F4F5] hover:underline font-medium cursor-pointer"
-            >
-              Auditar Talentos →
-            </button>
-          </div>
-        </div>
+        </section>
       </div>
     </div>
   );
