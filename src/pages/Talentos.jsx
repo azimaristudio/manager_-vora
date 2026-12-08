@@ -350,7 +350,10 @@ export default function Talentos({
 
   useEffect(() => {
     if (!toastMessage) return;
-    const timer = setTimeout(() => setToastMessage(null), 6000);
+    const timer = setTimeout(
+      () => setToastMessage(null),
+      toastMessage.duration || 6000
+    );
     return () => clearTimeout(timer);
   }, [toastMessage]);
 
@@ -764,6 +767,26 @@ export default function Talentos({
     setIsActionsOpen(false);
   };
 
+  const handleOpenSelectedInCompoMake = () => {
+    setIsActionsOpen(false);
+    const selectedTalents = talents.filter((t) => selectedIds.includes(t.id));
+    if (selectedTalents.length === 0) {
+      setToastMessage({
+        type: 'error',
+        title: 'Selecione pelo menos um talento para abrir no CompoMake.',
+        duration: 3500,
+      });
+      return;
+    }
+
+    navigate('/compomake', {
+      state: {
+        talent: selectedTalents[0],
+        selectedTalents,
+      },
+    });
+  };
+
   const startCount =
     filteredTalents.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1;
   const endCount = Math.min(safePage * PAGE_SIZE, filteredTalents.length);
@@ -772,21 +795,39 @@ export default function Talentos({
     <div className="min-h-screen bg-[#09090B] text-[#F4F4F5]">
       {toastMessage && (
         <div
-          className={`fixed top-20 right-6 z-50 max-w-md bg-[#141417] text-[#F4F4F5] px-4 py-3.5 rounded-xl shadow-2xl border border-[#27272A] border-l-4 ${
+          className={`fixed top-20 right-6 z-50 max-w-md px-4 py-3.5 rounded-xl shadow-2xl border border-l-4 ${
             toastMessage.type === 'error'
-              ? 'border-l-[#EF4444]'
-              : 'border-l-[#10B981]'
+              ? 'bg-[#1A0D0E] border-red-500/40 border-l-red-500 text-red-100'
+              : toastMessage.type === 'info'
+              ? 'bg-[#141417] border-[#27272A] border-l-[#FAFAFA] text-[#F4F4F5]'
+              : 'bg-[#141417] border-[#27272A] border-l-[#10B981] text-[#F4F4F5]'
           } flex items-start gap-3 animate-content-fade`}
         >
           {toastMessage.type === 'error' ? (
-            <AlertCircle className="w-5 h-5 text-[#EF4444] shrink-0 mt-0.5" />
+            <AlertCircle className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          ) : toastMessage.type === 'info' ? (
+            <AlertCircle className="w-5 h-5 text-[#FAFAFA] shrink-0 mt-0.5" />
           ) : (
             <CheckCircle2 className="w-5 h-5 text-[#10B981] shrink-0 mt-0.5" />
           )}
           <div className="flex-1 text-xs">
-            <p className="font-semibold text-[#F4F4F5]">{toastMessage.title}</p>
+            <p
+              className={`font-semibold ${
+                toastMessage.type === 'error'
+                  ? 'text-red-100'
+                  : 'text-[#F4F4F5]'
+              }`}
+            >
+              {toastMessage.title}
+            </p>
             {toastMessage.subtitle && (
-              <p className="text-[#A1A1AA] mt-0.5 leading-relaxed">
+              <p
+                className={`mt-0.5 leading-relaxed ${
+                  toastMessage.type === 'error'
+                    ? 'text-red-200/80'
+                    : 'text-[#A1A1AA]'
+                }`}
+              >
                 {toastMessage.subtitle}
               </p>
             )}
@@ -794,7 +835,11 @@ export default function Talentos({
           <button
             type="button"
             onClick={() => setToastMessage(null)}
-            className="text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
+            className={`cursor-pointer ${
+              toastMessage.type === 'error'
+                ? 'text-red-300/70 hover:text-red-100'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5]'
+            }`}
           >
             <X className="w-4 h-4" />
           </button>
@@ -1133,10 +1178,7 @@ export default function Talentos({
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsActionsOpen(false);
-                      navigate('/compomake');
-                    }}
+                    onClick={handleOpenSelectedInCompoMake}
                     className="w-full px-3.5 py-2 text-left text-[#F4F4F5] hover:bg-[#27272A]/60 flex items-center gap-2 cursor-pointer"
                   >
                     <LayoutGrid className="w-3.5 h-3.5 text-[#A1A1AA]" />
