@@ -15,8 +15,11 @@ import {
   FileSpreadsheet,
   FileText,
   BadgeCheck,
+  CreditCard,
+  ShieldAlert,
 } from 'lucide-react';
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
+import { formatPhoneBR } from '../utils/masks';
 import {
   BUST_WAIST_HIPS_OPTIONS,
   CHILDREN_OPTIONS,
@@ -64,6 +67,45 @@ const MANNEQUIN_NUMBER_OPTIONS = [
   '50',
   '52',
 ];
+
+const EMERGENCY_RELATION_OPTIONS = [
+  'Mãe',
+  'Pai',
+  'Cônjuge / Parceiro(a)',
+  'Irmão / Irmã',
+  'Responsável Legal',
+  'Amigo(a)',
+  'Outro',
+];
+
+const PIX_KEY_TYPE_OPTIONS = [
+  'CPF / CNPJ',
+  'E-mail',
+  'Telefone',
+  'Chave Aleatória',
+];
+
+const BANK_ACCOUNT_TYPE_OPTIONS = ['Conta Corrente', 'Conta Poupança'];
+
+const createEmptyEmergencyContact = (id = 1) => ({
+  id,
+  relation: '',
+  name: '',
+  phone: '',
+});
+
+const INITIAL_PAYMENT_INFO = {
+  method: 'pix',
+  keyType: 'CPF / CNPJ',
+  pixKey: '',
+  pixHolderName: '',
+  bankName: '',
+  accountType: 'Conta Corrente',
+  agency: '',
+  accountNumber: '',
+  holderName: '',
+  holderDocument: '',
+};
 
 function formatCpfMask(raw) {
   const digits = String(raw || '').replace(/\D/g, '').slice(0, 11);
@@ -151,6 +193,14 @@ export default function FichaOnline() {
   const [drtModel, setDrtModel] = useState('');
   const [drtPresenter, setDrtPresenter] = useState('');
 
+  // Contatos de Emergência
+  const [emergencyContacts, setEmergencyContacts] = useState(() => [
+    createEmptyEmergencyContact(1),
+  ]);
+
+  // Dados para Recebimento (Bancário / PIX)
+  const [paymentInfo, setPaymentInfo] = useState(INITIAL_PAYMENT_INFO);
+
   // Mídia
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
@@ -216,6 +266,8 @@ export default function FichaOnline() {
       drtActor,
       drtModel,
       drtPresenter,
+      emergencyContacts,
+      paymentInfo,
     }),
     [
       stageName,
@@ -267,6 +319,8 @@ export default function FichaOnline() {
       drtActor,
       drtModel,
       drtPresenter,
+      emergencyContacts,
+      paymentInfo,
     ]
   );
 
@@ -294,7 +348,7 @@ export default function FichaOnline() {
     setNeighborhood(restored.neighborhood ?? '');
     setComplement(restored.complement ?? '');
     setEmail(restored.email ?? '');
-    setPhone(restored.phone ?? '');
+    setPhone(formatPhoneBR(restored.phone ?? ''));
     setInstagram(restored.instagram ?? '');
     setTiktok(restored.tiktok ?? '');
     setPortfolioLink(restored.portfolioLink ?? '');
@@ -327,6 +381,25 @@ export default function FichaOnline() {
     setDrtActor(restored.drtActor ?? '');
     setDrtModel(restored.drtModel ?? '');
     setDrtPresenter(restored.drtPresenter ?? '');
+    setEmergencyContacts(
+      Array.isArray(restored.emergencyContacts) &&
+        restored.emergencyContacts.length > 0
+        ? restored.emergencyContacts.map((item, idx) => ({
+            id: item?.id ?? idx + 1,
+            relation: item?.relation ?? '',
+            name: item?.name ?? '',
+            phone: formatPhoneBR(item?.phone ?? ''),
+          }))
+        : [createEmptyEmergencyContact(1)]
+    );
+    setPaymentInfo(
+      restored.paymentInfo && typeof restored.paymentInfo === 'object'
+        ? {
+            ...INITIAL_PAYMENT_INFO,
+            ...restored.paymentInfo,
+          }
+        : INITIAL_PAYMENT_INFO
+    );
   }, []);
 
   const { hasRestoredDraft, lastSavedAt, clearDraft } = useFormDraft(
@@ -426,6 +499,35 @@ export default function FichaOnline() {
     setMannequin('');
   };
 
+  const handleAddEmergencyContact = () => {
+    setEmergencyContacts((prev) => [
+      ...prev,
+      createEmptyEmergencyContact(Date.now() + Math.random()),
+    ]);
+  };
+
+  const handleUpdateEmergencyContact = (id, field, value) => {
+    const nextValue = field === 'phone' ? formatPhoneBR(value) : value;
+    setEmergencyContacts((prev) =>
+      prev.map((item) =>
+        item.id === id ? { ...item, [field]: nextValue } : item
+      )
+    );
+  };
+
+  const handleRemoveEmergencyContact = (id) => {
+    setEmergencyContacts((prev) =>
+      prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
+    );
+  };
+
+  const updatePaymentField = (field, value) => {
+    setPaymentInfo((prev) => ({
+      ...prev,
+      [field]: value,
+    }));
+  };
+
   const handleSelectProfilePhoto = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -494,6 +596,8 @@ export default function FichaOnline() {
     setDrtActor('');
     setDrtModel('');
     setDrtPresenter('');
+    setEmergencyContacts([createEmptyEmergencyContact(1)]);
+    setPaymentInfo(INITIAL_PAYMENT_INFO);
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
     setSubmitError('');
@@ -537,6 +641,67 @@ export default function FichaOnline() {
 
     const genderIdentity =
       gender === 'man' ? 'Male' : gender === 'woman' ? 'Female' : 'NonBinary';
+
+    const cleanedEmergencyContacts = emergencyContacts
+      .map((item) => ({
+        relation: String(item.relation || '').trim(),
+        name: String(item.name || '').trim(),
+        phone: formatPhoneBR(item.phone || '').trim(),
+      }))
+      .filter((item) => item.relation || item.name || item.phone);
+
+    let cleanedPaymentInfo = null;
+    if (paymentInfo.method === 'pix') {
+      const pixKey = String(paymentInfo.pixKey || '').trim();
+      const holderName = String(paymentInfo.pixHolderName || '').trim();
+      if (pixKey || holderName) {
+        cleanedPaymentInfo = {
+          method: 'pix',
+          keyType: paymentInfo.keyType || 'CPF / CNPJ',
+          pixKey,
+          holderName,
+        };
+      }
+    } else if (paymentInfo.method === 'bank') {
+      const bankName = String(paymentInfo.bankName || '').trim();
+      const agency = String(paymentInfo.agency || '').trim();
+      const accountNumber = String(paymentInfo.accountNumber || '').trim();
+      const holderName = String(paymentInfo.holderName || '').trim();
+      const holderDocument = String(paymentInfo.holderDocument || '').trim();
+      if (bankName || agency || accountNumber || holderName || holderDocument) {
+        cleanedPaymentInfo = {
+          method: 'bank',
+          bankName,
+          accountType: paymentInfo.accountType || 'Conta Corrente',
+          agency,
+          accountNumber,
+          holderName,
+          holderDocument,
+        };
+      }
+    }
+
+    const legacyBankAccounts =
+      cleanedPaymentInfo?.method === 'bank'
+        ? [
+            {
+              id: 1,
+              bankName: cleanedPaymentInfo.bankName,
+              branch: cleanedPaymentInfo.agency,
+              accountNumber: cleanedPaymentInfo.accountNumber,
+              beneficiary: cleanedPaymentInfo.holderName,
+              personType:
+                cleanedPaymentInfo.holderDocument.replace(/\D/g, '').length > 11
+                  ? 'PJ'
+                  : 'PF',
+              address: '',
+              accountType: cleanedPaymentInfo.accountType,
+              notes: cleanedPaymentInfo.holderDocument
+                ? `CPF/CNPJ: ${cleanedPaymentInfo.holderDocument}`
+                : '',
+            },
+          ]
+        : [];
 
     const formData = {
       personal: {
@@ -587,7 +752,13 @@ export default function FichaOnline() {
           modelsDotCom: portfolioLink.trim(),
         },
         packageNotes: '',
-        relatedContacts: [],
+        relatedContacts: cleanedEmergencyContacts.map((item, idx) => ({
+          id: idx + 1,
+          relation: item.relation,
+          name: item.name,
+          ddi: '+55',
+          phone: item.phone,
+        })),
       },
       measurements: {
         height,
@@ -642,7 +813,9 @@ export default function FichaOnline() {
         drtModel: drtModel.trim(),
         drtPresenter: drtPresenter.trim(),
       },
-      bankAccounts: [],
+      bankAccounts: legacyBankAccounts,
+      emergencyContacts: cleanedEmergencyContacts,
+      paymentInfo: cleanedPaymentInfo,
     };
 
     setIsSubmitting(true);
@@ -1176,9 +1349,11 @@ export default function FichaOnline() {
                   </label>
                   <input
                     type="tel"
+                    inputMode="numeric"
+                    maxLength={15}
                     required
                     value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
+                    onChange={(e) => setPhone(formatPhoneBR(e.target.value))}
                     placeholder="(11) 99999-9999"
                     className={INPUT_CLASS}
                   />
@@ -1226,6 +1401,127 @@ export default function FichaOnline() {
                   className={INPUT_CLASS}
                 />
               </div>
+            </div>
+          </section>
+
+          {/* Card: Contatos de Emergência */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5">
+                <ShieldAlert className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+                <div>
+                  <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                    Contatos de Emergência
+                  </h2>
+                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                    Pessoas próximas ou responsáveis caso a agência precise falar
+                    com urgência
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={handleAddEmergencyContact}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer shrink-0"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Adicionar contato</span>
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {emergencyContacts.map((contact, idx) => (
+                <div
+                  key={contact.id}
+                  className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 space-y-3"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
+                      Contato #{idx + 1}
+                    </span>
+                    {emergencyContacts.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveEmergencyContact(contact.id)}
+                        className="inline-flex items-center gap-1 text-[11px] text-[#A1A1AA] hover:text-red-400 transition-colors cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" />
+                        <span>Remover</span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                        Relação
+                      </label>
+                      <div className="relative">
+                        <select
+                          value={contact.relation}
+                          onChange={(e) =>
+                            handleUpdateEmergencyContact(
+                              contact.id,
+                              'relation',
+                              e.target.value
+                            )
+                          }
+                          className={SELECT_CLASS}
+                        >
+                          <option value="">Selecione</option>
+                          {EMERGENCY_RELATION_OPTIONS.map((rel) => (
+                            <option key={rel} value={rel}>
+                              {rel}
+                            </option>
+                          ))}
+                        </select>
+                        <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                        Nome
+                      </label>
+                      <input
+                        type="text"
+                        value={contact.name}
+                        onChange={(e) =>
+                          handleUpdateEmergencyContact(
+                            contact.id,
+                            'name',
+                            e.target.value
+                          )
+                        }
+                        placeholder="Nome completo do contato"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                        Telefone
+                      </label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        maxLength={15}
+                        value={contact.phone}
+                        onChange={(e) =>
+                          handleUpdateEmergencyContact(
+                            contact.id,
+                            'phone',
+                            e.target.value
+                          )
+                        }
+                        placeholder="(11) 99999-9999"
+                        className={INPUT_CLASS}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
             </div>
           </section>
 
@@ -1744,6 +2040,199 @@ export default function FichaOnline() {
                 />
               </div>
             </div>
+          </section>
+
+          {/* Card: Dados para Recebimento (Bancário / PIX) */}
+          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
+              <CreditCard className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  Dados para Recebimento (Bancário / PIX)
+                </h2>
+                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                  Informe sua chave PIX ou conta bancária para repasses de
+                  cachês e trabalhos.
+                </p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { value: 'pix', label: 'PIX' },
+                { value: 'bank', label: 'Dados Bancários' },
+              ].map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => updatePaymentField('method', opt.value)}
+                  className={`h-10 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
+                    paymentInfo.method === opt.value
+                      ? 'bg-[#27272A] text-white border-zinc-500'
+                      : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+
+            {paymentInfo.method === 'pix' ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                      Tipo de Chave
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={paymentInfo.keyType}
+                        onChange={(e) =>
+                          updatePaymentField('keyType', e.target.value)
+                        }
+                        className={SELECT_CLASS}
+                      >
+                        {PIX_KEY_TYPE_OPTIONS.map((type) => (
+                          <option key={type} value={type}>
+                            {type}
+                          </option>
+                        ))}
+                      </select>
+                      <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                      Chave PIX
+                    </label>
+                    <input
+                      type="text"
+                      value={paymentInfo.pixKey}
+                      onChange={(e) =>
+                        updatePaymentField('pixKey', e.target.value)
+                      }
+                      placeholder="Informe sua chave PIX"
+                      className={INPUT_CLASS}
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nome do Recebedor (Titular do PIX)
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.pixHolderName}
+                    onChange={(e) =>
+                      updatePaymentField('pixHolderName', e.target.value)
+                    }
+                    placeholder="Nome completo do titular que receberá o PIX"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Banco
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.bankName}
+                    onChange={(e) =>
+                      updatePaymentField('bankName', e.target.value)
+                    }
+                    placeholder="Ex: Nubank, Itaú, Bradesco..."
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Tipo de Conta
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={paymentInfo.accountType}
+                      onChange={(e) =>
+                        updatePaymentField('accountType', e.target.value)
+                      }
+                      className={SELECT_CLASS}
+                    >
+                      {BANK_ACCOUNT_TYPE_OPTIONS.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Agência
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.agency}
+                    onChange={(e) =>
+                      updatePaymentField('agency', e.target.value)
+                    }
+                    placeholder="Ex: 0001"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Conta (com dígito)
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.accountNumber}
+                    onChange={(e) =>
+                      updatePaymentField('accountNumber', e.target.value)
+                    }
+                    placeholder="Ex: 123456-7"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Nome do Titular
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.holderName}
+                    onChange={(e) =>
+                      updatePaymentField('holderName', e.target.value)
+                    }
+                    placeholder="Nome completo do titular da conta"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    CPF / CNPJ do Titular
+                  </label>
+                  <input
+                    type="text"
+                    value={paymentInfo.holderDocument}
+                    onChange={(e) =>
+                      updatePaymentField('holderDocument', e.target.value)
+                    }
+                    placeholder="000.000.000-00 ou CNPJ"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              </div>
+            )}
           </section>
 
           {/* Card: Termos */}

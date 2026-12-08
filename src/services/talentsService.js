@@ -363,6 +363,15 @@ function buildTalentDocumentFields({
   const code =
     existingTalent?.code || `EV-${String(talentId).slice(0, 4).toUpperCase()}`;
   const existingOverview = existingTalent?.overview || {};
+  const emergencyContacts = Array.isArray(formData?.emergencyContacts)
+    ? formData.emergencyContacts
+    : Array.isArray(existingTalent?.emergencyContacts)
+    ? existingTalent.emergencyContacts
+    : [];
+  const paymentInfo =
+    formData?.paymentInfo !== undefined
+      ? formData.paymentInfo
+      : existingTalent?.paymentInfo ?? null;
 
   return {
     id: talentId,
@@ -388,6 +397,8 @@ function buildTalentDocumentFields({
     career,
     admin,
     bankAccounts,
+    emergencyContacts,
+    paymentInfo,
     attributes: {
       gender: personal.gender || '',
       genderIdentity: personal.genderIdentity || '',
