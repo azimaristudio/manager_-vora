@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
@@ -6,11 +6,13 @@ import {
   CheckCircle2,
   ChevronDown,
   Loader2,
+  RotateCcw,
   Ruler,
   Sparkles,
   Upload,
   X,
 } from 'lucide-react';
+import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import {
   BUST_WAIST_HIPS_OPTIONS,
   WEIGHT_OPTIONS,
@@ -78,6 +80,81 @@ export default function AtualizarPolas() {
   const [submitError, setSubmitError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
 
+  const draftStorageKey = `pose_draft_polas_${talentId || 'default'}`;
+
+  const draftData = useMemo(() => {
+    const polaSlotUrls = {};
+    POLA_SLOT_DEFS.forEach((def) => {
+      const slot = polaSlots[def.key];
+      const remoteUrl =
+        typeof slot?.url === 'string' && !slot.url.startsWith('blob:')
+          ? slot.url
+          : typeof slot?.previewUrl === 'string' &&
+            !slot.previewUrl.startsWith('blob:')
+          ? slot.previewUrl
+          : null;
+      polaSlotUrls[def.key] = remoteUrl;
+    });
+
+    return {
+      talentName,
+      instagram,
+      measurements,
+      notes,
+      polaSlotUrls,
+    };
+  }, [talentName, instagram, measurements, notes, polaSlots]);
+
+  const applyDraftData = useCallback(
+    (restored) => {
+      if (!restored || typeof restored !== 'object') return;
+      if (!hasPersonalizedTarget && restored.talentName !== undefined) {
+        setTalentName(restored.talentName);
+      }
+      if (restored.instagram !== undefined) {
+        setInstagram(restored.instagram);
+      }
+      if (restored.measurements && typeof restored.measurements === 'object') {
+        setMeasurements({
+          ...INITIAL_MEASUREMENTS,
+          ...restored.measurements,
+        });
+      }
+      if (restored.notes !== undefined) {
+        setNotes(restored.notes);
+      }
+      if (restored.polaSlotUrls && typeof restored.polaSlotUrls === 'object') {
+        setPolaSlots((prev) => {
+          const next = { ...prev };
+          POLA_SLOT_DEFS.forEach((def) => {
+            const savedUrl = restored.polaSlotUrls[def.key];
+            if (
+              typeof savedUrl === 'string' &&
+              savedUrl.trim() &&
+              !savedUrl.startsWith('blob:')
+            ) {
+              next[def.key] = {
+                file: null,
+                previewUrl: savedUrl,
+                url: savedUrl,
+                name: def.label,
+              };
+            }
+          });
+          return next;
+        });
+      }
+    },
+    [hasPersonalizedTarget]
+  );
+
+  const { hasRestoredDraft, lastSavedAt, clearDraft } = useFormDraft(
+    draftStorageKey,
+    draftData,
+    applyDraftData,
+    { enabled: !isSubmitted, debounceMs: 400 }
+  );
+
   useEffect(() => {
     if (queryName) {
       setTalentName(queryName);
@@ -130,7 +207,7 @@ export default function AtualizarPolas() {
   };
 
   const filledPolasCount = POLA_SLOT_DEFS.filter((def) =>
-    Boolean(polaSlots[def.key]?.file)
+    Boolean(polaSlots[def.key]?.file || polaSlots[def.key]?.url)
   ).length;
 
   const handleReset = () => {
@@ -145,6 +222,11 @@ export default function AtualizarPolas() {
     if (typeof window !== 'undefined') {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+  };
+
+  const handleClearDraft = () => {
+    clearDraft();
+    handleReset();
   };
 
   const handleSubmit = async (e) => {
@@ -187,15 +269,18 @@ export default function AtualizarPolas() {
         unit,
         measurements,
         polaSlots: {
-          frente: polaSlots.frente?.file || null,
-          costas: polaSlots.costas?.file || null,
-          ladoDireito: polaSlots.ladoDireito?.file || null,
-          ladoEsquerdo: polaSlots.ladoEsquerdo?.file || null,
+          frente: polaSlots.frente?.file || polaSlots.frente?.url || null,
+          costas: polaSlots.costas?.file || polaSlots.costas?.url || null,
+          ladoDireito:
+            polaSlots.ladoDireito?.file || polaSlots.ladoDireito?.url || null,
+          ladoEsquerdo:
+            polaSlots.ladoEsquerdo?.file || polaSlots.ladoEsquerdo?.url || null,
         },
         notes,
         onProgress: setUploadProgress,
       });
 
+      clearDraft();
       setIsSubmitted(true);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -288,6 +373,32 @@ export default function AtualizarPolas() {
             acompanhamento da agência.
           </p>
         </header>
+
+        {(hasRestoredDraft || lastSavedAt) && (
+          <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A1A1AA]">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <span className="text-[#F4F4F5] font-medium">
+                {hasRestoredDraft
+                  ? 'Rascunho restaurado automaticamente'
+                  : `Rascunho salvo às ${formatDraftTime(lastSavedAt)}`}
+              </span>
+              {hasRestoredDraft && lastSavedAt && (
+                <span className="text-[#71717A] hidden sm:inline">
+                  • salvo às {formatDraftTime(lastSavedAt)}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleClearDraft}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#27272A] bg-[#09090B] hover:bg-[#1C1C21] text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Limpar</span>
+            </button>
+          </div>
+        )}
 
         {submitError && (
           <div className="bg-[#141417] border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-xs text-red-400 animate-content-fade">

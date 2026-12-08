@@ -16,7 +16,9 @@ import {
   X,
   Loader2,
   IdCard,
+  RotateCcw,
 } from 'lucide-react';
+import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import PersonalInfoForm from './talent-form/PersonalInfoForm';
 import MeasurementsForm from './talent-form/MeasurementsForm';
 import MediaUploadForm from './talent-form/MediaUploadForm';
@@ -304,6 +306,13 @@ export default function AddTalent({
   const createdObjectUrlsRef = useRef([]);
   const hydratedIdRef = useRef(null);
 
+  const { hasRestoredDraft, lastSavedAt, clearDraft } = useFormDraft(
+    'pose_draft_cadastro_novo',
+    formData,
+    setFormData,
+    { enabled: !isEditMode, debounceMs: 400 }
+  );
+
   useEffect(() => {
     if (!isEditMode) {
       if (hydratedIdRef.current !== null) {
@@ -419,6 +428,19 @@ export default function AddTalent({
   const handleClearProfilePhoto = () => {
     setProfilePhotoFile(null);
     setProfilePhotoUrl('');
+  };
+
+  const handleClearDraft = () => {
+    clearDraft();
+    setFormData(INITIAL_FORM_STATE);
+    setMediaItems([]);
+    setProfilePhotoFile(null);
+    setProfilePhotoUrl('');
+    showToast({
+      type: 'info',
+      title: 'Rascunho limpo',
+      subtitle: 'Os campos voltaram ao estado inicial.',
+    });
   };
 
   const handleAddMediaFiles = (
@@ -660,6 +682,8 @@ export default function AddTalent({
           mediaItems,
         });
 
+        clearDraft();
+
         if (onTalentCreated) {
           onTalentCreated(savedTalent);
         }
@@ -820,6 +844,25 @@ export default function AddTalent({
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
+            {!isEditMode && (hasRestoredDraft || lastSavedAt) && (
+              <div className="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[#141417] border border-[#27272A] text-[11px] text-[#A1A1AA]">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+                <span>
+                  {lastSavedAt
+                    ? `Rascunho salvo às ${formatDraftTime(lastSavedAt)}`
+                    : 'Rascunho restaurado'}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleClearDraft}
+                  className="inline-flex items-center gap-1 ml-1 pl-2 border-l border-[#27272A] text-[#F4F4F5] hover:text-white font-medium transition-colors cursor-pointer"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>Limpar rascunho</span>
+                </button>
+              </div>
+            )}
+
             <button
               type="button"
               onClick={() => setIsInfosheetModalOpen(true)}

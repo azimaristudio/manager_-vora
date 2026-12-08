@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
@@ -6,6 +6,7 @@ import {
   ChevronDown,
   Loader2,
   Plus,
+  RotateCcw,
   Trash2,
   X,
   AlertCircle,
@@ -15,6 +16,7 @@ import {
   FileText,
   BadgeCheck,
 } from 'lucide-react';
+import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import {
   BUST_WAIST_HIPS_OPTIONS,
   CHILDREN_OPTIONS,
@@ -162,6 +164,177 @@ export default function FichaOnline() {
   });
   const [submitError, setSubmitError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+
+  const draftData = useMemo(
+    () => ({
+      stageName,
+      fullName,
+      birthDate,
+      gender,
+      ethnicity,
+      nationality,
+      languages,
+      zipCode,
+      country,
+      stateName,
+      city,
+      street,
+      streetNumber,
+      neighborhood,
+      complement,
+      email,
+      phone,
+      instagram,
+      tiktok,
+      portfolioLink,
+      height,
+      weight,
+      bust,
+      waist,
+      hips,
+      mannequinMode,
+      mannequin,
+      shoes,
+      eyes,
+      hairColor,
+      hasTattoo,
+      tattooNotes,
+      hasPiercing,
+      piercingNotes,
+      hasScar,
+      scarNotes,
+      toplessRestriction,
+      fullNudityRestriction,
+      bodyRestrictions,
+      maritalStatus,
+      children,
+      rg,
+      cpf,
+      invoicesAsCompany,
+      municipalRegistration,
+      imageRightsAuthorized,
+      drtActor,
+      drtModel,
+      drtPresenter,
+    }),
+    [
+      stageName,
+      fullName,
+      birthDate,
+      gender,
+      ethnicity,
+      nationality,
+      languages,
+      zipCode,
+      country,
+      stateName,
+      city,
+      street,
+      streetNumber,
+      neighborhood,
+      complement,
+      email,
+      phone,
+      instagram,
+      tiktok,
+      portfolioLink,
+      height,
+      weight,
+      bust,
+      waist,
+      hips,
+      mannequinMode,
+      mannequin,
+      shoes,
+      eyes,
+      hairColor,
+      hasTattoo,
+      tattooNotes,
+      hasPiercing,
+      piercingNotes,
+      hasScar,
+      scarNotes,
+      toplessRestriction,
+      fullNudityRestriction,
+      bodyRestrictions,
+      maritalStatus,
+      children,
+      rg,
+      cpf,
+      invoicesAsCompany,
+      municipalRegistration,
+      imageRightsAuthorized,
+      drtActor,
+      drtModel,
+      drtPresenter,
+    ]
+  );
+
+  const applyDraftData = useCallback((restored) => {
+    if (!restored || typeof restored !== 'object') return;
+    setStageName(restored.stageName ?? '');
+    setFullName(restored.fullName ?? '');
+    setBirthDate(restored.birthDate ?? '');
+    setGender(restored.gender ?? 'woman');
+    setEthnicity(restored.ethnicity ?? '');
+    setNationality(restored.nationality ?? 'BR');
+    setLanguages(
+      Array.isArray(restored.languages) && restored.languages.length > 0
+        ? restored.languages
+        : [{ id: 1, language: 'PT', level: 'native' }]
+    );
+    const restoredZip = restored.zipCode ?? '';
+    setZipCode(restoredZip);
+    lastFetchedCepRef.current = String(restoredZip).replace(/\D/g, '');
+    setCountry(restored.country ?? 'Brasil');
+    setStateName(restored.stateName ?? '');
+    setCity(restored.city ?? '');
+    setStreet(restored.street ?? '');
+    setStreetNumber(restored.streetNumber ?? '');
+    setNeighborhood(restored.neighborhood ?? '');
+    setComplement(restored.complement ?? '');
+    setEmail(restored.email ?? '');
+    setPhone(restored.phone ?? '');
+    setInstagram(restored.instagram ?? '');
+    setTiktok(restored.tiktok ?? '');
+    setPortfolioLink(restored.portfolioLink ?? '');
+    setHeight(restored.height ?? '');
+    setWeight(restored.weight ?? '');
+    setBust(restored.bust ?? '');
+    setWaist(restored.waist ?? '');
+    setHips(restored.hips ?? '');
+    setMannequinMode(restored.mannequinMode ?? 'letters');
+    setMannequin(restored.mannequin ?? '');
+    setShoes(restored.shoes ?? '');
+    setEyes(restored.eyes ?? '');
+    setHairColor(restored.hairColor ?? '');
+    setHasTattoo(restored.hasTattoo ?? 'no');
+    setTattooNotes(restored.tattooNotes ?? '');
+    setHasPiercing(restored.hasPiercing ?? 'no');
+    setPiercingNotes(restored.piercingNotes ?? '');
+    setHasScar(restored.hasScar ?? 'no');
+    setScarNotes(restored.scarNotes ?? '');
+    setToplessRestriction(restored.toplessRestriction ?? 'no');
+    setFullNudityRestriction(restored.fullNudityRestriction ?? 'no');
+    setBodyRestrictions(restored.bodyRestrictions ?? '');
+    setMaritalStatus(restored.maritalStatus ?? '');
+    setChildren(restored.children ?? '');
+    setRg(restored.rg ?? '');
+    setCpf(restored.cpf ?? '');
+    setInvoicesAsCompany(restored.invoicesAsCompany ?? '');
+    setMunicipalRegistration(restored.municipalRegistration ?? '');
+    setImageRightsAuthorized(restored.imageRightsAuthorized ?? 'unknown');
+    setDrtActor(restored.drtActor ?? '');
+    setDrtModel(restored.drtModel ?? '');
+    setDrtPresenter(restored.drtPresenter ?? '');
+  }, []);
+
+  const { hasRestoredDraft, lastSavedAt, clearDraft } = useFormDraft(
+    'pose_draft_ficha_online',
+    draftData,
+    applyDraftData,
+    { enabled: !isSubmitted, debounceMs: 400 }
+  );
 
   useEffect(() => {
     return () => {
@@ -331,6 +504,11 @@ export default function FichaOnline() {
     }
   };
 
+  const handleClearDraft = () => {
+    clearDraft();
+    handleResetForm();
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (isSubmitting) return;
@@ -477,6 +655,7 @@ export default function FichaOnline() {
         onProgress: setUploadProgress,
       });
 
+      clearDraft();
       setIsSubmitted(true);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -560,6 +739,32 @@ export default function FichaOnline() {
             avaliação da agência.
           </p>
         </header>
+
+        {(hasRestoredDraft || lastSavedAt) && (
+          <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A1A1AA]">
+            <div className="flex items-center gap-2">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
+              <span className="text-[#F4F4F5] font-medium">
+                {hasRestoredDraft
+                  ? 'Rascunho restaurado automaticamente'
+                  : `Rascunho salvo às ${formatDraftTime(lastSavedAt)}`}
+              </span>
+              {hasRestoredDraft && lastSavedAt && (
+                <span className="text-[#71717A] hidden sm:inline">
+                  • salvo às {formatDraftTime(lastSavedAt)}
+                </span>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={handleClearDraft}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#27272A] bg-[#09090B] hover:bg-[#1C1C21] text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              <RotateCcw className="w-3 h-3" />
+              <span>Limpar</span>
+            </button>
+          </div>
+        )}
 
         {submitError && (
           <div className="bg-[#141417] border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-xs text-red-400 animate-content-fade">
