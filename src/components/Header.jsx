@@ -129,7 +129,7 @@ export default function Header({ onOpenCompoMake, onToggleMobileFilters }) {
       location.pathname.startsWith('/contabilidade'));
 
   return (
-    <div className="sticky top-0 z-30 w-full bg-[#09090B]">
+    <div className="sticky top-0 z-40 w-full bg-[#09090B]">
       <header className="flex justify-between items-center w-full bg-[#09090B] border-b border-[#27272A] px-4 md:px-8 h-16">
         <div className="flex items-center gap-3 md:gap-6 lg:gap-10 min-w-0">
           <Link

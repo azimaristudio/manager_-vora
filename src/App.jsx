@@ -12,16 +12,9 @@ import AppLayout from './components/AppLayout';
 import AddTalent from './components/AddTalent';
 import CompoMakeEditor from './components/CompoMakeEditor';
 import BackgroundJobs from './components/BackgroundJobs';
-import Contacts from './components/Contacts';
-import AddContact from './components/AddContact';
-import WebmailLayout from './components/webmail/WebmailLayout';
-import PackagesList from './components/packages/PackagesList';
-import CreatePackage from './components/packages/CreatePackage';
+import ComingSoon from './components/ComingSoon';
 import ProjectsList from './components/projects/ProjectsList';
 import ProjectDetails from './components/projects/ProjectDetails';
-import CalendarView from './components/calendar/CalendarView';
-import StatisticsLayout from './components/statistics/StatisticsLayout';
-import AccountingLayout from './components/accounting/AccountingLayout';
 import MyAccount from './components/MyAccount';
 import SettingsLayout from './components/settings/SettingsLayout';
 import Dashboard from './pages/Dashboard';
@@ -342,7 +335,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Rota (/contatos): Listagem de Contatos */}
+        {/* Rota (/contatos): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/contatos"
           element={
@@ -351,18 +344,15 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/contatos/novo')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <Contacts
-                  contactsData={contactsData}
-                  onUpdateContactBooker={handleUpdateContactBooker}
-                />
+                <ComingSoon moduleName="Contatos" />
               </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rota (/contatos/novo): Adicionar / Editar Contato */}
+        {/* Rota (/contatos/novo): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/contatos/novo"
           element={
@@ -371,23 +361,27 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/contatos/novo')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <AddContact
-                  onSaveContact={handleSaveContact}
-                  onDeleteContact={handleDeleteContact}
-                />
+                <ComingSoon moduleName="Contatos" />
               </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rotas (/webmail e /webmail/:section): Módulo de Webmail */}
+        {/* Rotas (/webmail e /webmail/:section): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/webmail"
           element={
             <ProtectedRoute>
-              <Navigate to="/webmail/inbox" replace />
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <ComingSoon moduleName="Webmail" />
+              </AppLayout>
             </ProtectedRoute>
           }
         />
@@ -407,9 +401,9 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/webmail/new')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <WebmailLayout />
+                <ComingSoon moduleName="Webmail" />
               </AppLayout>
             </ProtectedRoute>
           }
@@ -452,7 +446,7 @@ function AppRoutes() {
           }
         />
 
-        {/* Rota (/calendario): Módulo de Calendário e Criação de Eventos */}
+        {/* Rota (/calendario): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/calendario"
           element={
@@ -461,35 +455,49 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/calendario')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <CalendarView />
+                <ComingSoon moduleName="Calendário" />
               </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rota (/pacotes): Listagem de Pacotes Criados e Enviados */}
+        {/* Rota (/pacotes): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/pacotes"
           element={
             <ProtectedRoute>
-              <PackagesList />
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <ComingSoon moduleName="Pacotes" />
+              </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rota (/pacotes/novo): Criar / Editar Pacote */}
+        {/* Rota (/pacotes/novo): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/pacotes/novo"
           element={
             <ProtectedRoute>
-              <CreatePackage />
+              <AppLayout
+                hideSidebar={true}
+                hideSubHeader={true}
+                customTalents={talents}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
+              >
+                <ComingSoon moduleName="Pacotes" />
+              </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rota (/estatisticas): Módulo de Estatísticas */}
+        {/* Rota (/estatisticas): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/estatisticas"
           element={
@@ -498,15 +506,15 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/estatisticas')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <StatisticsLayout />
+                <ComingSoon moduleName="Estatísticas" />
               </AppLayout>
             </ProtectedRoute>
           }
         />
 
-        {/* Rota (/contabilidade): Módulo de Contabilidade */}
+        {/* Rota (/contabilidade): Em desenvolvimento (ComingSoon) */}
         <Route
           path="/contabilidade"
           element={
@@ -515,9 +523,9 @@ function AppRoutes() {
                 hideSidebar={true}
                 hideSubHeader={true}
                 customTalents={talents}
-                onOpenAddTalent={() => navigate('/contabilidade')}
+                onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <AccountingLayout />
+                <ComingSoon moduleName="Contabilidade" />
               </AppLayout>
             </ProtectedRoute>
           }
