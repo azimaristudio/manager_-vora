@@ -432,6 +432,27 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     }
   });
 
+  const existingPolaHistory = Array.isArray(targetTalent.polaHistory)
+    ? targetTalent.polaHistory
+    : [];
+  const hasSlotUrls =
+    updateItem.polaSlots &&
+    typeof updateItem.polaSlots === 'object' &&
+    Object.values(updateItem.polaSlots).some(Boolean);
+  const nextPolaHistory =
+    incomingPolas.length > 0 || hasSlotUrls
+      ? [
+          {
+            id: updateItem.id,
+            date: nowIso,
+            slots: updateItem.polaSlots || null,
+            urls: incomingPolas,
+            notes: updateItem.notes || '',
+          },
+          ...existingPolaHistory.filter((entry) => entry?.id !== updateItem.id),
+        ]
+      : existingPolaHistory;
+
   const talentRef = doc(db, 'talents', String(targetTalent.id));
   await updateDoc(talentRef, {
     measurements: mergedMeasurements,
@@ -439,6 +460,8 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     galleryUrls: nextGalleryUrls,
     galleryMedia: nextGalleryMedia,
     polas: nextPolas,
+    polaHistory: nextPolaHistory,
+    ...(hasSlotUrls ? { polaSlots: updateItem.polaSlots } : {}),
     'overview.info': mergedInfo,
     'overview.snaps': nextSnaps,
     lastPolasUpdateAtIso: nowIso,

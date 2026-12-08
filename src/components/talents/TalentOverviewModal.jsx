@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   X,
   User,
@@ -15,15 +15,23 @@ import {
   ExternalLink,
   Trash2,
   Pencil,
+  Image as ImageIcon,
+  Download,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
 } from 'lucide-react';
 import {
   STATUS_BADGE_MAP,
   formatTitleCase,
   getTalentInitials,
 } from './TalentCard';
+import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
 
 export const OVERVIEW_SECTIONS = [
   { id: 'Info', key: 'info', label: 'Info', icon: User },
+  { id: 'Fotos', key: 'fotos', label: 'Fotos', icon: ImageIcon },
+  { id: 'Polas', key: 'polas', label: 'Polas', icon: Camera },
   { id: 'Agenda', key: 'agenda', label: 'Agenda', icon: Calendar },
   { id: 'Atividades', key: 'atividades', label: 'Atividades', icon: Activity },
   { id: 'Contratos', key: 'contratos', label: 'Contratos', icon: FileSignature },
@@ -67,6 +75,222 @@ const EMPTY_DESCRIPTIONS = {
   docs: 'Nenhum documento anexado ao prontuário do talento.',
 };
 
+function formatDatePtBr(isoString) {
+  if (!isoString) return 'Sem data';
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return 'Sem data';
+  return date.toLocaleDateString('pt-BR');
+}
+
+function collectTalentPhotos(talent) {
+  if (!talent) return [];
+
+  const seen = new Set();
+  const photos = [];
+
+  const addPhoto = (url, tag, title = '') => {
+    if (!url || typeof url !== 'string') return;
+    const clean = url.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    photos.push({
+      id: `${tag}-${photos.length}`,
+      url: clean,
+      tag,
+      label: title || tag,
+    });
+  };
+
+  addPhoto(talent.photoUrl, 'Perfil', 'Foto de Perfil');
+  addPhoto(talent.coverUrl, 'Perfil', 'Foto de Perfil');
+  addPhoto(talent.avatar, 'Perfil', 'Avatar');
+
+  if (Array.isArray(talent.galleryMedia)) {
+    talent.galleryMedia.forEach((m) => {
+      const cat = String(m?.category || '').toLowerCase();
+      const tag = cat.includes('polaroid') || cat.includes('snap')
+        ? 'Pola'
+        : cat.includes('composite')
+        ? 'Composite'
+        : 'Galeria';
+      addPhoto(m?.url, tag, m?.name || tag);
+    });
+  }
+
+  if (Array.isArray(talent.photos)) {
+    talent.photos.forEach((item) => {
+      if (typeof item === 'string') addPhoto(item, 'Galeria', 'Foto da Galeria');
+      else addPhoto(item?.url, 'Galeria', item?.title || item?.name || 'Foto da Galeria');
+    });
+  }
+
+  if (Array.isArray(talent.gallery)) {
+    talent.gallery.forEach((item) => {
+      if (typeof item === 'string') addPhoto(item, 'Galeria', 'Foto da Galeria');
+      else addPhoto(item?.url, 'Galeria', item?.title || item?.name || 'Foto da Galeria');
+    });
+  }
+
+  if (Array.isArray(talent.galleryUrls)) {
+    talent.galleryUrls.forEach((url) => addPhoto(url, 'Galeria', 'Foto da Galeria'));
+  }
+
+  if (Array.isArray(talent.overview?.book)) {
+    talent.overview.book.forEach((b) => addPhoto(b?.url, 'Galeria', b?.title || 'Book'));
+  }
+
+  if (Array.isArray(talent.polaHistory)) {
+    talent.polaHistory.forEach((entry) => {
+      if (entry?.slots && typeof entry.slots === 'object') {
+        POLA_SLOT_DEFS.forEach((def) => {
+          addPhoto(entry.slots[def.key], 'Pola', `Pola — ${def.label}`);
+        });
+      }
+      if (Array.isArray(entry?.urls)) {
+        entry.urls.forEach((u) => addPhoto(u, 'Pola', 'Pola'));
+      }
+    });
+  }
+
+  if (talent.polaSlots && typeof talent.polaSlots === 'object') {
+    POLA_SLOT_DEFS.forEach((def) => {
+      addPhoto(talent.polaSlots[def.key], 'Pola', `Pola — ${def.label}`);
+    });
+  }
+
+  if (Array.isArray(talent.polas)) {
+    talent.polas.forEach((p) => {
+      if (typeof p === 'string') addPhoto(p, 'Pola', 'Pola');
+      else addPhoto(p?.url, 'Pola', p?.angle ? `Pola — ${p.angle}` : 'Pola');
+    });
+  }
+
+  if (Array.isArray(talent.overview?.snaps)) {
+    talent.overview.snaps.forEach((s) =>
+      addPhoto(s?.url, 'Pola', s?.title || 'Pola / Snap')
+    );
+  }
+
+  addPhoto(talent.compositeImageUrl, 'Composite', 'Composite');
+  if (Array.isArray(talent.overview?.compo)) {
+    talent.overview.compo.forEach((c) =>
+      addPhoto(c?.url, 'Composite', c?.title || 'Composite')
+    );
+  }
+
+  return photos;
+}
+
+function buildTalentPolaGroups(talent) {
+  if (!talent) return { groups: [], flatItems: [] };
+
+  const usedInHistory = new Set();
+  const groups = [];
+
+  if (Array.isArray(talent.polaHistory) && talent.polaHistory.length > 0) {
+    const sortedHistory = [...talent.polaHistory].sort((a, b) => {
+      const msA = Date.parse(a?.date || '') || 0;
+      const msB = Date.parse(b?.date || '') || 0;
+      return msB - msA;
+    });
+
+    sortedHistory.forEach((entry, idx) => {
+      const items = [];
+      if (entry?.slots && typeof entry.slots === 'object') {
+        POLA_SLOT_DEFS.forEach((def) => {
+          const url = entry.slots[def.key];
+          if (url && typeof url === 'string') {
+            usedInHistory.add(url.trim());
+            items.push({
+              id: `${entry.id || idx}-${def.key}`,
+              url: url.trim(),
+              label: def.label,
+              tag: def.label,
+            });
+          }
+        });
+      }
+
+      if (Array.isArray(entry?.urls)) {
+        entry.urls.forEach((u, uIdx) => {
+          if (!u || typeof u !== 'string') return;
+          const clean = u.trim();
+          if (items.some((i) => i.url === clean)) return;
+          usedInHistory.add(clean);
+          items.push({
+            id: `${entry.id || idx}-url-${uIdx}`,
+            url: clean,
+            label: `Pola #${items.length + 1}`,
+            tag: `Pola #${items.length + 1}`,
+          });
+        });
+      }
+
+      if (items.length > 0) {
+        groups.push({
+          id: entry.id || `history-${idx}`,
+          dateLabel: formatDatePtBr(entry.date),
+          notes: entry.notes || '',
+          items,
+        });
+      }
+    });
+  }
+
+  // Fallback compatível para array plano `polas`, `polaSlots` ou `overview.snaps`
+  const fallbackItems = [];
+  const seenFallback = new Set(usedInHistory);
+
+  const pushFallback = (url, label) => {
+    if (!url || typeof url !== 'string') return;
+    const clean = url.trim();
+    if (!clean || seenFallback.has(clean)) return;
+    seenFallback.add(clean);
+    fallbackItems.push({
+      id: `fallback-${fallbackItems.length}`,
+      url: clean,
+      label: label || `Pola #${fallbackItems.length + 1}`,
+      tag: label || `Pola #${fallbackItems.length + 1}`,
+    });
+  };
+
+  if (talent.polaSlots && typeof talent.polaSlots === 'object') {
+    POLA_SLOT_DEFS.forEach((def) => {
+      pushFallback(talent.polaSlots[def.key], def.label);
+    });
+  }
+
+  if (Array.isArray(talent.polas)) {
+    talent.polas.forEach((p, idx) => {
+      if (typeof p === 'string') {
+        pushFallback(p, `Pola #${idx + 1}`);
+      } else if (p?.url) {
+        pushFallback(p.url, p.angle || `Pola #${idx + 1}`);
+      }
+    });
+  }
+
+  if (Array.isArray(talent.overview?.snaps)) {
+    talent.overview.snaps.forEach((s, idx) => {
+      pushFallback(s?.url, s?.title || `Pola #${idx + 1}`);
+    });
+  }
+
+  if (fallbackItems.length > 0) {
+    groups.push({
+      id: 'legacy-polas',
+      dateLabel: talent.lastPolasUpdateAtIso
+        ? formatDatePtBr(talent.lastPolasUpdateAtIso)
+        : 'Polas registradas',
+      notes: '',
+      items: fallbackItems,
+    });
+  }
+
+  const flatItems = groups.flatMap((g) => g.items);
+  return { groups, flatItems };
+}
+
 export default function TalentOverviewModal({
   talent,
   initialTab = 'Info',
@@ -77,19 +301,56 @@ export default function TalentOverviewModal({
   onRequestDelete,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'Info');
+  const [lightboxState, setLightboxState] = useState(null);
+  const [isDownloadingLightbox, setIsDownloadingLightbox] = useState(false);
 
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
+    setLightboxState(null);
   }, [talent?.id, initialTab]);
 
   useEffect(() => {
     if (!talent) return;
     const handleKeyDown = (event) => {
+      if (lightboxState) {
+        if (event.key === 'Escape') {
+          event.stopPropagation();
+          setLightboxState(null);
+        } else if (event.key === 'ArrowLeft') {
+          setLightboxState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index:
+                    (prev.index - 1 + prev.items.length) % prev.items.length,
+                }
+              : null
+          );
+        } else if (event.key === 'ArrowRight') {
+          setLightboxState((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  index: (prev.index + 1) % prev.items.length,
+                }
+              : null
+          );
+        }
+        return;
+      }
+
       if (event.key === 'Escape') onClose?.();
     };
+
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [talent, onClose]);
+  }, [talent, onClose, lightboxState]);
+
+  const allTalentPhotos = useMemo(() => collectTalentPhotos(talent), [talent]);
+  const { groups: polaGroups, flatItems: allPolasFlat } = useMemo(
+    () => buildTalentPolaGroups(talent),
+    [talent]
+  );
 
   if (!talent) return null;
 
@@ -153,6 +414,51 @@ export default function TalentOverviewModal({
   const isMediaSection = ['compo', 'book', 'snaps'].includes(
     currentSection.key
   );
+
+  const openLightbox = (items, index = 0) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setLightboxState({ items, index });
+  };
+
+  const activeLightboxItem = lightboxState
+    ? lightboxState.items[lightboxState.index] || null
+    : null;
+
+  const handleDownloadActiveLightbox = async () => {
+    if (!activeLightboxItem?.url || isDownloadingLightbox) return;
+    setIsDownloadingLightbox(true);
+    try {
+      const response = await fetch(activeLightboxItem.url);
+      if (!response.ok) throw new Error('Download fallback');
+      const blob = await response.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      const safeTitle = String(displayName || 'talento')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-');
+      const ext = blob.type.includes('webp')
+        ? 'webp'
+        : blob.type.includes('png')
+        ? 'png'
+        : 'jpg';
+      anchor.href = blobUrl;
+      anchor.download = `${safeTitle}-${activeLightboxItem.tag || 'foto'}.${ext}`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      document.body.removeChild(anchor);
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(blobUrl);
+        } catch {
+          // ignore
+        }
+      }, 1500);
+    } catch {
+      window.open(activeLightboxItem.url, '_blank', 'noopener,noreferrer');
+    } finally {
+      setIsDownloadingLightbox(false);
+    }
+  };
 
   return (
     <div
@@ -232,11 +538,18 @@ export default function TalentOverviewModal({
           </button>
         </div>
 
-        {/* Barra de Navegação das 10 Seções */}
+        {/* Barra de Navegação das Seções */}
         <div className="px-4 py-2.5 bg-[#141417]/70 border-b border-[#27272A] flex items-center gap-1.5 overflow-x-auto shrink-0">
           {OVERVIEW_SECTIONS.map((sec) => {
             const Icon = sec.icon;
             const isActive = sec.id === activeTab;
+            const badgeCount =
+              sec.id === 'Fotos'
+                ? allTalentPhotos.length
+                : sec.id === 'Polas'
+                ? allPolasFlat.length
+                : 0;
+
             return (
               <button
                 key={sec.id}
@@ -250,6 +563,11 @@ export default function TalentOverviewModal({
               >
                 <Icon className="w-3.5 h-3.5" />
                 <span>{sec.label}</span>
+                {badgeCount > 0 && (
+                  <span className="text-[10px] text-[#A1A1AA] tabular-nums">
+                    ({badgeCount})
+                  </span>
+                )}
               </button>
             );
           })}
@@ -272,6 +590,160 @@ export default function TalentOverviewModal({
                   </span>
                 </div>
               ))}
+            </div>
+          ) : activeTab === 'Fotos' ? (
+            allTalentPhotos.length > 0 ? (
+              <div className="grid grid-cols-2 gap-3">
+                {allTalentPhotos.map((photo, idx) => (
+                  <button
+                    key={photo.id}
+                    type="button"
+                    onClick={() => openLightbox(allTalentPhotos, idx)}
+                    className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden text-left transition-colors cursor-pointer"
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.label}
+                      className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
+                      loading="lazy"
+                    />
+                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+                      {photo.tag}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
+                <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
+                  <ImageIcon className="w-5 h-5" />
+                </div>
+                <div className="space-y-1 max-w-sm mx-auto">
+                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                    Fotos — Sem registros
+                  </h3>
+                  <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                    Nenhuma fotografia de perfil, galeria ou pola cadastrada para
+                    este talento ainda.
+                  </p>
+                </div>
+              </div>
+            )
+          ) : activeTab === 'Polas' ? (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                    Polas da Semana &amp; Histórico
+                  </h3>
+                  <p className="text-xs text-[#A1A1AA] mt-0.5">
+                    {allPolasFlat.length > 0
+                      ? `${allPolasFlat.length} ${
+                          allPolasFlat.length === 1
+                            ? 'pola arquivada'
+                            : 'polas arquivadas'
+                        } em ordem cronológica`
+                      : 'Nenhuma atualização semanal recebida até o momento'}
+                  </p>
+                </div>
+
+                {onSharePolas && (
+                  <button
+                    type="button"
+                    onClick={() => onSharePolas(talent)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                    <span>Pedir novas Polas</span>
+                  </button>
+                )}
+              </div>
+
+              {polaGroups.length > 0 ? (
+                <div className="space-y-5">
+                  {polaGroups.map((group) => (
+                    <div
+                      key={group.id}
+                      className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#27272A]">
+                        <span className="text-xs font-semibold text-[#F4F4F5]">
+                          {group.dateLabel}
+                        </span>
+                        <span className="text-[11px] text-[#A1A1AA] tabular-nums">
+                          {group.items.length}{' '}
+                          {group.items.length === 1 ? 'foto' : 'fotos'}
+                        </span>
+                      </div>
+
+                      {group.notes && (
+                        <p className="text-xs text-[#A1A1AA] bg-[#09090B] border border-[#27272A] rounded-lg px-3 py-2">
+                          <span className="font-medium text-[#F4F4F5]">
+                            Obs:
+                          </span>{' '}
+                          {group.notes}
+                        </p>
+                      )}
+
+                      <div className="grid grid-cols-2 gap-3">
+                        {group.items.map((item) => {
+                          const flatIdx = allPolasFlat.findIndex(
+                            (p) => p.url === item.url && p.id === item.id
+                          );
+                          return (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={() =>
+                                openLightbox(
+                                  allPolasFlat,
+                                  flatIdx >= 0 ? flatIdx : 0
+                                )
+                              }
+                              className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden text-left transition-colors cursor-pointer"
+                            >
+                              <img
+                                src={item.url}
+                                alt={item.label}
+                                className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
+                                loading="lazy"
+                              />
+                              <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+                                {item.label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
+                    <Camera className="w-5 h-5" />
+                  </div>
+                  <div className="space-y-1 max-w-sm mx-auto">
+                    <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                      Polas — Sem registros
+                    </h3>
+                    <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                      Envie o link semanal para o talento mandar as 4 fotos
+                      guiadas (Frente, Costas, Lado Esquerdo e Lado Direito).
+                    </p>
+                  </div>
+                  {onSharePolas && (
+                    <button
+                      type="button"
+                      onClick={() => onSharePolas(talent)}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
+                    >
+                      <Camera className="w-3.5 h-3.5" />
+                      <span>Pedir novas Polas</span>
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           ) : sectionItems.length > 0 ? (
             isMediaSection && sectionItems.some((item) => item.url) ? (
@@ -425,6 +897,116 @@ export default function TalentOverviewModal({
           </div>
         </div>
       </div>
+
+      {/* Lightbox Full-Size de Fotos & Polas */}
+      {activeLightboxItem && (
+        <div
+          onClick={(e) => {
+            e.stopPropagation();
+            setLightboxState(null);
+          }}
+          className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-6 animate-content-fade"
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeLightboxItem.label || 'Visualização em tela cheia'}
+        >
+          {/* Barra Superior do Lightbox */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center justify-between gap-3 max-w-5xl w-full mx-auto"
+          >
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="px-2.5 py-1 rounded-lg bg-[#141417] border border-[#27272A] text-xs font-medium text-[#F4F4F5] truncate">
+                {activeLightboxItem.label || activeLightboxItem.tag}
+              </span>
+              <span className="text-xs text-[#A1A1AA] tabular-nums shrink-0">
+                {lightboxState.index + 1} / {lightboxState.items.length}
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={isDownloadingLightbox}
+                onClick={handleDownloadActiveLightbox}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#141417] hover:bg-[#27272A] border border-[#27272A] text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {isDownloadingLightbox ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Download className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                )}
+                <span>Baixar</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setLightboxState(null)}
+                aria-label="Fechar visualização"
+                className="p-2 rounded-lg bg-[#141417] hover:bg-[#27272A] border border-[#27272A] text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* Imagem Centralizada + Controles Anterior/Próxima */}
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative flex-1 flex items-center justify-center max-w-5xl w-full mx-auto my-4 min-h-0"
+          >
+            {lightboxState.items.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index:
+                            (prev.index - 1 + prev.items.length) %
+                            prev.items.length,
+                        }
+                      : null
+                  )
+                }
+                aria-label="Foto anterior"
+                className="absolute left-0 sm:left-2 z-10 p-2.5 rounded-full bg-[#141417]/90 hover:bg-[#27272A] border border-[#27272A] text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                <ChevronLeft className="w-5 h-5" />
+              </button>
+            )}
+
+            <img
+              src={activeLightboxItem.url}
+              alt={activeLightboxItem.label || displayName}
+              className="max-h-[80vh] max-w-full rounded-xl border border-[#27272A] object-contain shadow-2xl"
+            />
+
+            {lightboxState.items.length > 1 && (
+              <button
+                type="button"
+                onClick={() =>
+                  setLightboxState((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          index: (prev.index + 1) % prev.items.length,
+                        }
+                      : null
+                  )
+                }
+                aria-label="Próxima foto"
+                className="absolute right-0 sm:right-2 z-10 p-2.5 rounded-full bg-[#141417]/90 hover:bg-[#27272A] border border-[#27272A] text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                <ChevronRight className="w-5 h-5" />
+              </button>
+            )}
+          </div>
+
+          <div className="h-2" />
+        </div>
+      )}
     </div>
   );
 }
