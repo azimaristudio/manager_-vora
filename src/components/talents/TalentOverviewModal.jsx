@@ -26,6 +26,9 @@ import {
   formatTitleCase,
   getTalentInitials,
 } from './TalentCard';
+import TalentPhotosManager, {
+  collectTalentPhotos,
+} from './TalentPhotosManager';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
 
 export const OVERVIEW_SECTIONS = [
@@ -80,105 +83,6 @@ function formatDatePtBr(isoString) {
   const date = new Date(isoString);
   if (Number.isNaN(date.getTime())) return 'Sem data';
   return date.toLocaleDateString('pt-BR');
-}
-
-function collectTalentPhotos(talent) {
-  if (!talent) return [];
-
-  const seen = new Set();
-  const photos = [];
-
-  const addPhoto = (url, tag, title = '') => {
-    if (!url || typeof url !== 'string') return;
-    const clean = url.trim();
-    if (!clean || seen.has(clean)) return;
-    seen.add(clean);
-    photos.push({
-      id: `${tag}-${photos.length}`,
-      url: clean,
-      tag,
-      label: title || tag,
-    });
-  };
-
-  addPhoto(talent.photoUrl, 'Perfil', 'Foto de Perfil');
-  addPhoto(talent.coverUrl, 'Perfil', 'Foto de Perfil');
-  addPhoto(talent.avatar, 'Perfil', 'Avatar');
-
-  if (Array.isArray(talent.galleryMedia)) {
-    talent.galleryMedia.forEach((m) => {
-      const cat = String(m?.category || '').toLowerCase();
-      const tag = cat.includes('polaroid') || cat.includes('snap')
-        ? 'Pola'
-        : cat.includes('composite')
-        ? 'Composite'
-        : 'Galeria';
-      addPhoto(m?.url, tag, m?.name || tag);
-    });
-  }
-
-  if (Array.isArray(talent.photos)) {
-    talent.photos.forEach((item) => {
-      if (typeof item === 'string') addPhoto(item, 'Galeria', 'Foto da Galeria');
-      else addPhoto(item?.url, 'Galeria', item?.title || item?.name || 'Foto da Galeria');
-    });
-  }
-
-  if (Array.isArray(talent.gallery)) {
-    talent.gallery.forEach((item) => {
-      if (typeof item === 'string') addPhoto(item, 'Galeria', 'Foto da Galeria');
-      else addPhoto(item?.url, 'Galeria', item?.title || item?.name || 'Foto da Galeria');
-    });
-  }
-
-  if (Array.isArray(talent.galleryUrls)) {
-    talent.galleryUrls.forEach((url) => addPhoto(url, 'Galeria', 'Foto da Galeria'));
-  }
-
-  if (Array.isArray(talent.overview?.book)) {
-    talent.overview.book.forEach((b) => addPhoto(b?.url, 'Galeria', b?.title || 'Book'));
-  }
-
-  if (Array.isArray(talent.polaHistory)) {
-    talent.polaHistory.forEach((entry) => {
-      if (entry?.slots && typeof entry.slots === 'object') {
-        POLA_SLOT_DEFS.forEach((def) => {
-          addPhoto(entry.slots[def.key], 'Pola', `Pola — ${def.label}`);
-        });
-      }
-      if (Array.isArray(entry?.urls)) {
-        entry.urls.forEach((u) => addPhoto(u, 'Pola', 'Pola'));
-      }
-    });
-  }
-
-  if (talent.polaSlots && typeof talent.polaSlots === 'object') {
-    POLA_SLOT_DEFS.forEach((def) => {
-      addPhoto(talent.polaSlots[def.key], 'Pola', `Pola — ${def.label}`);
-    });
-  }
-
-  if (Array.isArray(talent.polas)) {
-    talent.polas.forEach((p) => {
-      if (typeof p === 'string') addPhoto(p, 'Pola', 'Pola');
-      else addPhoto(p?.url, 'Pola', p?.angle ? `Pola — ${p.angle}` : 'Pola');
-    });
-  }
-
-  if (Array.isArray(talent.overview?.snaps)) {
-    talent.overview.snaps.forEach((s) =>
-      addPhoto(s?.url, 'Pola', s?.title || 'Pola / Snap')
-    );
-  }
-
-  addPhoto(talent.compositeImageUrl, 'Composite', 'Composite');
-  if (Array.isArray(talent.overview?.compo)) {
-    talent.overview.compo.forEach((c) =>
-      addPhoto(c?.url, 'Composite', c?.title || 'Composite')
-    );
-  }
-
-  return photos;
 }
 
 function buildTalentPolaGroups(talent) {
@@ -592,43 +496,11 @@ export default function TalentOverviewModal({
               ))}
             </div>
           ) : activeTab === 'Fotos' ? (
-            allTalentPhotos.length > 0 ? (
-              <div className="grid grid-cols-2 gap-3">
-                {allTalentPhotos.map((photo, idx) => (
-                  <button
-                    key={photo.id}
-                    type="button"
-                    onClick={() => openLightbox(allTalentPhotos, idx)}
-                    className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden text-left transition-colors cursor-pointer"
-                  >
-                    <img
-                      src={photo.url}
-                      alt={photo.label}
-                      className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                      loading="lazy"
-                    />
-                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
-                      {photo.tag}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
-                <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
-                  <ImageIcon className="w-5 h-5" />
-                </div>
-                <div className="space-y-1 max-w-sm mx-auto">
-                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
-                    Fotos — Sem registros
-                  </h3>
-                  <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                    Nenhuma fotografia de perfil, galeria ou pola cadastrada para
-                    este talento ainda.
-                  </p>
-                </div>
-              </div>
-            )
+            <TalentPhotosManager
+              talent={talent}
+              photos={allTalentPhotos}
+              onOpenLightbox={openLightbox}
+            />
           ) : activeTab === 'Polas' ? (
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
