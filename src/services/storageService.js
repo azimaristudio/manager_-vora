@@ -55,15 +55,10 @@ export async function uploadMediaToR2(file, folder = 'talents') {
   }
 
   let finalFile = file;
-  const rawType = String(file.type || '').toLowerCase();
+  const rawType = String(file.type || '').trim().toLowerCase();
 
   if (rawType.startsWith('image/')) {
     finalFile = await compressEditorialImage(file);
-    if (!ALLOWED_IMAGE_TYPES.has(finalFile.type)) {
-      throw new Error(
-        'Formato de imagem não suportado. Utilize JPG, PNG ou WebP.'
-      );
-    }
   } else if (rawType.startsWith('video/')) {
     if (!ALLOWED_VIDEO_TYPES.has(rawType)) {
       throw new Error(
@@ -81,6 +76,19 @@ export async function uploadMediaToR2(file, folder = 'talents') {
     );
   }
 
+  const finalContentType = String(finalFile.type || rawType)
+    .trim()
+    .toLowerCase();
+
+  if (
+    rawType.startsWith('image/') &&
+    !ALLOWED_IMAGE_TYPES.has(finalContentType)
+  ) {
+    throw new Error(
+      'Formato de imagem não suportado. Utilize JPG, PNG ou WebP.'
+    );
+  }
+
   let presignRes;
   try {
     presignRes = await fetch('/.netlify/functions/r2-upload-url', {
@@ -90,7 +98,7 @@ export async function uploadMediaToR2(file, folder = 'talents') {
       },
       body: JSON.stringify({
         fileName: finalFile.name,
-        contentType: finalFile.type,
+        contentType: finalContentType,
         folder,
       }),
     });
@@ -129,7 +137,7 @@ export async function uploadMediaToR2(file, folder = 'talents') {
   const putRes = await fetch(presignData.uploadUrl, {
     method: 'PUT',
     headers: {
-      'Content-Type': finalFile.type,
+      'Content-Type': finalContentType,
     },
     body: finalFile,
   });

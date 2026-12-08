@@ -132,6 +132,8 @@ export const handler = async (event) => {
         accessKeyId,
         secretAccessKey,
       },
+      requestChecksumCalculation: 'WHEN_REQUIRED',
+      responseChecksumValidation: 'WHEN_REQUIRED',
     });
 
     const command = new PutObjectCommand({
