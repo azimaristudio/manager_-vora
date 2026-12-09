@@ -215,7 +215,7 @@ export default function TalentOverviewModal({
   const [activeTab, setActiveTab] = useState(initialTab || 'Info');
   const [lightboxState, setLightboxState] = useState(null);
   const [isDownloadingLightbox, setIsDownloadingLightbox] = useState(false);
-  const [copiedPayment, setCopiedPayment] = useState(false);
+  const [copiedPaymentTarget, setCopiedPaymentTarget] = useState(null);
   const [locallyDeletedPolaUrls, setLocallyDeletedPolaUrls] = useState(
     () => new Set()
   );
@@ -223,17 +223,17 @@ export default function TalentOverviewModal({
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
     setLightboxState(null);
-    setCopiedPayment(false);
+    setCopiedPaymentTarget(null);
     setLocallyDeletedPolaUrls(new Set());
   }, [talent?.id, initialTab]);
 
   useEffect(() => {
-    if (!copiedPayment) return undefined;
-    const timer = setTimeout(() => setCopiedPayment(false), 2200);
+    if (!copiedPaymentTarget) return undefined;
+    const timer = setTimeout(() => setCopiedPaymentTarget(null), 2200);
     return () => clearTimeout(timer);
-  }, [copiedPayment]);
+  }, [copiedPaymentTarget]);
 
-  const handleCopyPaymentValue = async (text) => {
+  const handleCopyPaymentValue = async (targetKey, text) => {
     if (!text) return;
     try {
       if (navigator.clipboard?.writeText) {
@@ -248,7 +248,7 @@ export default function TalentOverviewModal({
         document.execCommand('copy');
         document.body.removeChild(textarea);
       }
-      setCopiedPayment(true);
+      setCopiedPaymentTarget(targetKey);
     } catch (err) {
       console.error('Erro ao copiar dados de pagamento:', err);
     }
@@ -372,16 +372,77 @@ export default function TalentOverviewModal({
     return [];
   })();
 
-  const resolvedPayment = (() => {
-    if (talent.paymentInfo && typeof talent.paymentInfo === 'object') {
-      return talent.paymentInfo;
+  const resolvedPix = (() => {
+    const p = talent.paymentInfo;
+    if (p?.pix && typeof p.pix === 'object') {
+      const { keyType = '', pixKey = '', holderName = '' } = p.pix;
+      if (pixKey || holderName) {
+        return { keyType, pixKey, holderName };
+      }
+    }
+    if (p && (p.method === 'pix' || p.method === 'both' || p.pixKey)) {
+      const holderName = p.pixHolderName || p.holderName || '';
+      if (p.pixKey || holderName) {
+        return {
+          keyType: p.keyType || '',
+          pixKey: p.pixKey || '',
+          holderName,
+        };
+      }
+    }
+    return null;
+  })();
+
+  const resolvedBank = (() => {
+    const p = talent.paymentInfo;
+    if (p?.bank && typeof p.bank === 'object') {
+      const b = p.bank;
+      if (
+        b.bankName ||
+        b.agency ||
+        b.accountNumber ||
+        b.holderName ||
+        b.holderDocument
+      ) {
+        return {
+          bankName: b.bankName || '',
+          accountType: b.accountType || '',
+          agency: b.agency || '',
+          accountNumber: b.accountNumber || '',
+          holderName: b.holderName || '',
+          holderDocument: b.holderDocument || '',
+        };
+      }
+    }
+    if (
+      p &&
+      (p.method === 'bank' ||
+        p.method === 'both' ||
+        p.bankName ||
+        p.accountNumber)
+    ) {
+      if (
+        p.bankName ||
+        p.agency ||
+        p.accountNumber ||
+        (p.method === 'bank' && p.holderName) ||
+        p.holderDocument
+      ) {
+        return {
+          bankName: p.bankName || '',
+          accountType: p.accountType || '',
+          agency: p.agency || '',
+          accountNumber: p.accountNumber || '',
+          holderName: p.holderName || '',
+          holderDocument: p.holderDocument || '',
+        };
+      }
     }
     const legacyAccount = Array.isArray(talent.bankAccounts)
       ? talent.bankAccounts.find((b) => b && (b.bankName || b.accountNumber))
       : null;
     if (!legacyAccount) return null;
     return {
-      method: 'bank',
       bankName: legacyAccount.bankName || '',
       accountType:
         legacyAccount.accountType === 'checking'
@@ -396,31 +457,24 @@ export default function TalentOverviewModal({
     };
   })();
 
-  const paymentCopyString = (() => {
-    if (!resolvedPayment) return '';
-    if (resolvedPayment.method === 'pix') {
-      return (
-        resolvedPayment.pixKey ||
-        resolvedPayment.holderName ||
-        resolvedPayment.pixHolderName ||
-        ''
-      );
-    }
-    return [
-      resolvedPayment.bankName ? `Banco: ${resolvedPayment.bankName}` : '',
-      resolvedPayment.accountType ? `Tipo: ${resolvedPayment.accountType}` : '',
-      resolvedPayment.agency ? `Agência: ${resolvedPayment.agency}` : '',
-      resolvedPayment.accountNumber
-        ? `Conta: ${resolvedPayment.accountNumber}`
-        : '',
-      resolvedPayment.holderName ? `Titular: ${resolvedPayment.holderName}` : '',
-      resolvedPayment.holderDocument
-        ? `CPF/CNPJ: ${resolvedPayment.holderDocument}`
-        : '',
-    ]
-      .filter(Boolean)
-      .join(' | ');
-  })();
+  const pixCopyString = resolvedPix?.pixKey || resolvedPix?.holderName || '';
+
+  const bankCopyString = resolvedBank
+    ? [
+        resolvedBank.bankName ? `Banco: ${resolvedBank.bankName}` : '',
+        resolvedBank.accountType ? `Tipo: ${resolvedBank.accountType}` : '',
+        resolvedBank.agency ? `Agência: ${resolvedBank.agency}` : '',
+        resolvedBank.accountNumber
+          ? `Conta: ${resolvedBank.accountNumber}`
+          : '',
+        resolvedBank.holderName ? `Titular: ${resolvedBank.holderName}` : '',
+        resolvedBank.holderDocument
+          ? `CPF/CNPJ: ${resolvedBank.holderDocument}`
+          : '',
+      ]
+        .filter(Boolean)
+        .join(' | ')
+    : '';
 
   const sectionItems =
     currentSection.key === 'book' &&
@@ -655,130 +709,162 @@ export default function TalentOverviewModal({
                 )}
               </div>
 
-              {/* Dados para Recebimento (PIX / Dados Bancários) */}
+              {/* Dados para Recebimento (PIX & Dados Bancários) */}
               <div className="pt-4 border-t border-[#27272A] space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <CreditCard className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                    <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#71717A]">
-                      Dados para Recebimento
-                    </h4>
-                  </div>
-
-                  {resolvedPayment && paymentCopyString && (
-                    <button
-                      type="button"
-                      onClick={() => handleCopyPaymentValue(paymentCopyString)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
-                    >
-                      {copiedPayment ? (
-                        <>
-                          <Check className="w-3 h-3 text-emerald-400" />
-                          <span className="text-emerald-400">Copiado!</span>
-                        </>
-                      ) : (
-                        <>
-                          <Copy className="w-3 h-3 text-[#A1A1AA]" />
-                          <span>Copiar</span>
-                        </>
-                      )}
-                    </button>
-                  )}
+                <div className="flex items-center gap-2">
+                  <CreditCard className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#71717A]">
+                    Dados para Recebimento
+                  </h4>
                 </div>
 
-                {resolvedPayment ? (
-                  resolvedPayment.method === 'pix' ? (
-                    <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
-                          PIX
-                        </span>
-                        {resolvedPayment.keyType && (
-                          <span className="text-[11px] text-[#A1A1AA]">
-                            Tipo: {resolvedPayment.keyType}
-                          </span>
-                        )}
-                      </div>
+                {resolvedPix || resolvedBank ? (
+                  <div className="space-y-3">
+                    {resolvedPix && (
+                      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                              PIX
+                            </span>
+                            {resolvedPix.keyType && (
+                              <span className="text-[11px] text-[#A1A1AA]">
+                                Tipo: {resolvedPix.keyType}
+                              </span>
+                            )}
+                          </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Chave PIX
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-all">
-                            {resolvedPayment.pixKey || 'Não informado'}
-                          </span>
+                          {pixCopyString && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyPaymentValue('pix', pixCopyString)
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                            >
+                              {copiedPaymentTarget === 'pix' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                  <span className="text-emerald-400">
+                                    Copiado!
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3 text-[#A1A1AA]" />
+                                  <span>Copiar</span>
+                                </>
+                              )}
+                            </button>
+                          )}
                         </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Recebedor
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
-                            {resolvedPayment.holderName ||
-                              resolvedPayment.pixHolderName ||
-                              'Não informado'}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
-                        Dados Bancários
-                      </span>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Banco
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
-                            {resolvedPayment.bankName || 'Não informado'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Tipo de Conta
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
-                            {resolvedPayment.accountType || 'Não informado'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Agência
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                            {resolvedPayment.agency || 'Não informado'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Conta
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                            {resolvedPayment.accountNumber || 'Não informado'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            Titular
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
-                            {resolvedPayment.holderName || 'Não informado'}
-                          </span>
-                        </div>
-                        <div>
-                          <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                            CPF / CNPJ
-                          </span>
-                          <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                            {resolvedPayment.holderDocument || 'Não informado'}
-                          </span>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Chave PIX
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-all">
+                              {resolvedPix.pixKey || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Recebedor
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
+                              {resolvedPix.holderName || 'Não informado'}
+                            </span>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )
+                    )}
+
+                    {resolvedBank && (
+                      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
+                            Dados Bancários
+                          </span>
+
+                          {bankCopyString && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                handleCopyPaymentValue('bank', bankCopyString)
+                              }
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                            >
+                              {copiedPaymentTarget === 'bank' ? (
+                                <>
+                                  <Check className="w-3 h-3 text-emerald-400" />
+                                  <span className="text-emerald-400">
+                                    Copiado!
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  <Copy className="w-3 h-3 text-[#A1A1AA]" />
+                                  <span>Copiar</span>
+                                </>
+                              )}
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Banco
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
+                              {resolvedBank.bankName || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Tipo de Conta
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
+                              {resolvedBank.accountType || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Agência
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
+                              {resolvedBank.agency || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Conta
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
+                              {resolvedBank.accountNumber || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              Titular
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
+                              {resolvedBank.holderName || 'Não informado'}
+                            </span>
+                          </div>
+                          <div>
+                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
+                              CPF / CNPJ
+                            </span>
+                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
+                              {resolvedBank.holderDocument || 'Não informado'}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-3 text-xs text-[#71717A]">
                     Não informado

@@ -372,6 +372,14 @@ function buildTalentDocumentFields({
     formData?.paymentInfo !== undefined
       ? formData.paymentInfo
       : existingTalent?.paymentInfo ?? null;
+  const bankingDataConsent =
+    formData?.bankingDataConsent !== undefined
+      ? Boolean(formData.bankingDataConsent)
+      : existingTalent?.bankingDataConsent;
+  const bankingDataConsentAt =
+    formData?.bankingDataConsentAt !== undefined
+      ? formData.bankingDataConsentAt
+      : existingTalent?.bankingDataConsentAt;
 
   return {
     id: talentId,
@@ -399,6 +407,8 @@ function buildTalentDocumentFields({
     bankAccounts,
     emergencyContacts,
     paymentInfo,
+    ...(bankingDataConsent !== undefined ? { bankingDataConsent } : {}),
+    ...(bankingDataConsentAt ? { bankingDataConsentAt } : {}),
     attributes: {
       gender: personal.gender || '',
       genderIdentity: personal.genderIdentity || '',

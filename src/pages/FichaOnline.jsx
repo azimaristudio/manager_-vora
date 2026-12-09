@@ -188,7 +188,7 @@ export default function FichaOnline() {
   const [cpf, setCpf] = useState('');
   const [invoicesAsCompany, setInvoicesAsCompany] = useState('');
   const [municipalRegistration, setMunicipalRegistration] = useState('');
-  const [imageRightsAuthorized, setImageRightsAuthorized] = useState('unknown');
+  const [bankingDataConsent, setBankingDataConsent] = useState(false);
   const [drtActor, setDrtActor] = useState('');
   const [drtModel, setDrtModel] = useState('');
   const [drtPresenter, setDrtPresenter] = useState('');
@@ -262,12 +262,10 @@ export default function FichaOnline() {
       cpf,
       invoicesAsCompany,
       municipalRegistration,
-      imageRightsAuthorized,
       drtActor,
       drtModel,
       drtPresenter,
       emergencyContacts,
-      paymentInfo,
     }),
     [
       stageName,
@@ -315,12 +313,10 @@ export default function FichaOnline() {
       cpf,
       invoicesAsCompany,
       municipalRegistration,
-      imageRightsAuthorized,
       drtActor,
       drtModel,
       drtPresenter,
       emergencyContacts,
-      paymentInfo,
     ]
   );
 
@@ -377,7 +373,6 @@ export default function FichaOnline() {
     setCpf(restored.cpf ?? '');
     setInvoicesAsCompany(restored.invoicesAsCompany ?? '');
     setMunicipalRegistration(restored.municipalRegistration ?? '');
-    setImageRightsAuthorized(restored.imageRightsAuthorized ?? 'unknown');
     setDrtActor(restored.drtActor ?? '');
     setDrtModel(restored.drtModel ?? '');
     setDrtPresenter(restored.drtPresenter ?? '');
@@ -391,14 +386,6 @@ export default function FichaOnline() {
             phone: formatPhoneBR(item?.phone ?? ''),
           }))
         : [createEmptyEmergencyContact(1)]
-    );
-    setPaymentInfo(
-      restored.paymentInfo && typeof restored.paymentInfo === 'object'
-        ? {
-            ...INITIAL_PAYMENT_INFO,
-            ...restored.paymentInfo,
-          }
-        : INITIAL_PAYMENT_INFO
     );
   }, []);
 
@@ -592,7 +579,7 @@ export default function FichaOnline() {
     setCpf('');
     setInvoicesAsCompany('');
     setMunicipalRegistration('');
-    setImageRightsAuthorized('unknown');
+    setBankingDataConsent(false);
     setDrtActor('');
     setDrtModel('');
     setDrtPresenter('');
@@ -635,6 +622,46 @@ export default function FichaOnline() {
       return;
     }
 
+    const pixKeyType = String(paymentInfo.keyType || '').trim();
+    const pixKeyVal = String(paymentInfo.pixKey || '').trim();
+    const pixHolderVal = String(paymentInfo.pixHolderName || '').trim();
+    const bankNameVal = String(paymentInfo.bankName || '').trim();
+    const bankAccountType = String(paymentInfo.accountType || '').trim();
+    const bankAgencyVal = String(paymentInfo.agency || '').trim();
+    const bankAccountVal = String(paymentInfo.accountNumber || '').trim();
+    const bankHolderVal = String(paymentInfo.holderName || '').trim();
+    const bankDocVal = String(paymentInfo.holderDocument || '').trim();
+
+    if (
+      !pixKeyType ||
+      !pixKeyVal ||
+      !pixHolderVal ||
+      !bankNameVal ||
+      !bankAccountType ||
+      !bankAgencyVal ||
+      !bankAccountVal ||
+      !bankHolderVal ||
+      !bankDocVal
+    ) {
+      setSubmitError(
+        'Preencha todos os dados de PIX e Dados Bancários obrigatórios antes de enviar.'
+      );
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
+    if (!bankingDataConsent) {
+      setSubmitError(
+        'Você precisa concordar com o termo de consentimento para armazenamento dos dados bancários antes de enviar.'
+      );
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      return;
+    }
+
     const [birthYear = '', birthMonth = '', birthDay = ''] = birthDate
       ? birthDate.split('-')
       : [];
@@ -650,58 +677,45 @@ export default function FichaOnline() {
       }))
       .filter((item) => item.relation || item.name || item.phone);
 
-    let cleanedPaymentInfo = null;
-    if (paymentInfo.method === 'pix') {
-      const pixKey = String(paymentInfo.pixKey || '').trim();
-      const holderName = String(paymentInfo.pixHolderName || '').trim();
-      if (pixKey || holderName) {
-        cleanedPaymentInfo = {
-          method: 'pix',
-          keyType: paymentInfo.keyType || 'CPF / CNPJ',
-          pixKey,
-          holderName,
-        };
-      }
-    } else if (paymentInfo.method === 'bank') {
-      const bankName = String(paymentInfo.bankName || '').trim();
-      const agency = String(paymentInfo.agency || '').trim();
-      const accountNumber = String(paymentInfo.accountNumber || '').trim();
-      const holderName = String(paymentInfo.holderName || '').trim();
-      const holderDocument = String(paymentInfo.holderDocument || '').trim();
-      if (bankName || agency || accountNumber || holderName || holderDocument) {
-        cleanedPaymentInfo = {
-          method: 'bank',
-          bankName,
-          accountType: paymentInfo.accountType || 'Conta Corrente',
-          agency,
-          accountNumber,
-          holderName,
-          holderDocument,
-        };
-      }
-    }
+    const cleanedPaymentInfo = {
+      method: 'both',
+      pix: {
+        keyType: pixKeyType,
+        pixKey: pixKeyVal,
+        holderName: pixHolderVal,
+      },
+      bank: {
+        bankName: bankNameVal,
+        accountType: bankAccountType,
+        agency: bankAgencyVal,
+        accountNumber: bankAccountVal,
+        holderName: bankHolderVal,
+        holderDocument: bankDocVal,
+      },
+      keyType: pixKeyType,
+      pixKey: pixKeyVal,
+      pixHolderName: pixHolderVal,
+      bankName: bankNameVal,
+      accountType: bankAccountType,
+      agency: bankAgencyVal,
+      accountNumber: bankAccountVal,
+      holderName: bankHolderVal,
+      holderDocument: bankDocVal,
+    };
 
-    const legacyBankAccounts =
-      cleanedPaymentInfo?.method === 'bank'
-        ? [
-            {
-              id: 1,
-              bankName: cleanedPaymentInfo.bankName,
-              branch: cleanedPaymentInfo.agency,
-              accountNumber: cleanedPaymentInfo.accountNumber,
-              beneficiary: cleanedPaymentInfo.holderName,
-              personType:
-                cleanedPaymentInfo.holderDocument.replace(/\D/g, '').length > 11
-                  ? 'PJ'
-                  : 'PF',
-              address: '',
-              accountType: cleanedPaymentInfo.accountType,
-              notes: cleanedPaymentInfo.holderDocument
-                ? `CPF/CNPJ: ${cleanedPaymentInfo.holderDocument}`
-                : '',
-            },
-          ]
-        : [];
+    const legacyBankAccounts = [
+      {
+        id: 1,
+        bankName: bankNameVal,
+        branch: bankAgencyVal,
+        accountNumber: bankAccountVal,
+        beneficiary: bankHolderVal,
+        personType: bankDocVal.replace(/\D/g, '').length > 11 ? 'PJ' : 'PF',
+        address: '',
+        accountType: bankAccountType,
+        notes: `CPF/CNPJ: ${bankDocVal}`,
+      },
+    ];
 
     const formData = {
       personal: {
@@ -808,7 +822,7 @@ export default function FichaOnline() {
         cpf: cpf.trim(),
         invoicesAsCompany,
         municipalRegistration: municipalRegistration.trim(),
-        imageRightsAuthorized,
+        imageRightsAuthorized: 'unknown',
         drtActor: drtActor.trim(),
         drtModel: drtModel.trim(),
         drtPresenter: drtPresenter.trim(),
@@ -816,6 +830,8 @@ export default function FichaOnline() {
       bankAccounts: legacyBankAccounts,
       emergencyContacts: cleanedEmergencyContacts,
       paymentInfo: cleanedPaymentInfo,
+      bankingDataConsent: true,
+      bankingDataConsentAt: new Date().toISOString(),
     };
 
     setIsSubmitting(true);
@@ -2042,105 +2058,110 @@ export default function FichaOnline() {
             </div>
           </section>
 
-          {/* Card: Dados para Recebimento (Bancário / PIX) */}
+          {/* Card: Dados para Recebimento (PIX & Dados Bancários) */}
           <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <CreditCard className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                  Dados para Recebimento (Bancário / PIX)
+                  Dados para Recebimento (PIX &amp; Dados Bancários)
                 </h2>
                 <p className="text-xs text-[#A1A1AA] mt-0.5">
-                  Informe sua chave PIX ou conta bancária para repasses de
+                  Preencha sua chave PIX e sua conta bancária para repasses de
                   cachês e trabalhos.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
-              {[
-                { value: 'pix', label: 'PIX' },
-                { value: 'bank', label: 'Dados Bancários' },
-              ].map((opt) => (
-                <button
-                  key={opt.value}
-                  type="button"
-                  onClick={() => updatePaymentField('method', opt.value)}
-                  className={`h-10 px-3 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${
-                    paymentInfo.method === opt.value
-                      ? 'bg-[#27272A] text-white border-zinc-500'
-                      : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              ))}
-            </div>
+            {/* Subseção: Chave PIX */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F4F4F5]">
+                  Chave PIX
+                </h3>
+                <span className="text-[11px] text-[#71717A]">
+                  Obrigatório
+                </span>
+              </div>
 
-            {paymentInfo.method === 'pix' ? (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                      Tipo de Chave
-                    </label>
-                    <div className="relative">
-                      <select
-                        value={paymentInfo.keyType}
-                        onChange={(e) =>
-                          updatePaymentField('keyType', e.target.value)
-                        }
-                        className={SELECT_CLASS}
-                      >
-                        {PIX_KEY_TYPE_OPTIONS.map((type) => (
-                          <option key={type} value={type}>
-                            {type}
-                          </option>
-                        ))}
-                      </select>
-                      <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
-                    </div>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                      Chave PIX
-                    </label>
-                    <input
-                      type="text"
-                      value={paymentInfo.pixKey}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                    Tipo de Chave <span className="text-red-400">*</span>
+                  </label>
+                  <div className="relative">
+                    <select
+                      required
+                      value={paymentInfo.keyType}
                       onChange={(e) =>
-                        updatePaymentField('pixKey', e.target.value)
+                        updatePaymentField('keyType', e.target.value)
                       }
-                      placeholder="Informe sua chave PIX"
-                      className={INPUT_CLASS}
-                    />
+                      className={SELECT_CLASS}
+                    >
+                      {PIX_KEY_TYPE_OPTIONS.map((type) => (
+                        <option key={type} value={type}>
+                          {type}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
                   </div>
                 </div>
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Nome do Recebedor (Titular do PIX)
+                    Chave PIX <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
-                    value={paymentInfo.pixHolderName}
+                    required
+                    value={paymentInfo.pixKey}
                     onChange={(e) =>
-                      updatePaymentField('pixHolderName', e.target.value)
+                      updatePaymentField('pixKey', e.target.value)
                     }
-                    placeholder="Nome completo do titular que receberá o PIX"
+                    placeholder="Informe sua chave PIX"
                     className={INPUT_CLASS}
                   />
                 </div>
               </div>
-            ) : (
+
+              <div>
+                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  Nome do Recebedor (Titular do PIX){' '}
+                  <span className="text-red-400">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={paymentInfo.pixHolderName}
+                  onChange={(e) =>
+                    updatePaymentField('pixHolderName', e.target.value)
+                  }
+                  placeholder="Nome completo do titular que receberá o PIX"
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+
+            {/* Subseção: Dados Bancários */}
+            <div className="border-t border-[#27272A] pt-5 mt-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F4F4F5]">
+                  Dados Bancários
+                </h3>
+                <span className="text-[11px] text-[#71717A]">
+                  Obrigatório
+                </span>
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Banco
+                    Banco <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={paymentInfo.bankName}
                     onChange={(e) =>
                       updatePaymentField('bankName', e.target.value)
@@ -2152,10 +2173,11 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Tipo de Conta
+                    Tipo de Conta <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <select
+                      required
                       value={paymentInfo.accountType}
                       onChange={(e) =>
                         updatePaymentField('accountType', e.target.value)
@@ -2174,10 +2196,11 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Agência
+                    Agência <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={paymentInfo.agency}
                     onChange={(e) =>
                       updatePaymentField('agency', e.target.value)
@@ -2189,10 +2212,11 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Conta (com dígito)
+                    Conta (com dígito) <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={paymentInfo.accountNumber}
                     onChange={(e) =>
                       updatePaymentField('accountNumber', e.target.value)
@@ -2204,10 +2228,11 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Nome do Titular
+                    Nome do Titular <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={paymentInfo.holderName}
                     onChange={(e) =>
                       updatePaymentField('holderName', e.target.value)
@@ -2219,10 +2244,12 @@ export default function FichaOnline() {
 
                 <div>
                   <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    CPF / CNPJ do Titular
+                    CPF / CNPJ do Titular{' '}
+                    <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
                     value={paymentInfo.holderDocument}
                     onChange={(e) =>
                       updatePaymentField('holderDocument', e.target.value)
@@ -2232,7 +2259,7 @@ export default function FichaOnline() {
                   />
                 </div>
               </div>
-            )}
+            </div>
           </section>
 
           {/* Card: Termos */}
@@ -2249,38 +2276,27 @@ export default function FichaOnline() {
               </div>
             </div>
 
-            <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-[#F4F4F5]">
-                  Autorização de Uso de Imagem
-                </label>
-                <p className="text-xs text-[#A1A1AA] mt-0.5 leading-relaxed">
-                  Autoriza o uso de sua imagem em materiais da agência
-                  (divulgação, portfólio, campanhas etc.)?
+            <label className="bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl p-4 flex items-start gap-3 cursor-pointer transition-colors">
+              <input
+                type="checkbox"
+                required
+                checked={bankingDataConsent}
+                onChange={(e) => setBankingDataConsent(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer shrink-0"
+              />
+              <div className="space-y-1">
+                <span className="block text-xs font-medium text-[#F4F4F5]">
+                  Consentimento para Armazenamento de Dados Bancários{' '}
+                  <span className="text-red-400">*</span>
+                </span>
+                <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                  Autorizo a Évora Models a armazenar meus dados cadastrais,
+                  chave PIX e informações bancárias de forma segura,
+                  exclusivamente para fins de agenciamento, faturamento e
+                  repasse de cachês, em conformidade com a LGPD.
                 </p>
               </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                {[
-                  { value: 'yes', label: 'Sim' },
-                  { value: 'no', label: 'Não' },
-                  { value: 'unknown', label: 'Sem informação' },
-                ].map((opt) => (
-                  <button
-                    key={opt.value}
-                    type="button"
-                    onClick={() => setImageRightsAuthorized(opt.value)}
-                    className={`h-10 px-2 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                      imageRightsAuthorized === opt.value
-                        ? 'bg-[#27272A] text-white border-zinc-500'
-                        : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
-                    }`}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            </div>
+            </label>
           </section>
 
           {/* Card: DRT (Opcional) */}
