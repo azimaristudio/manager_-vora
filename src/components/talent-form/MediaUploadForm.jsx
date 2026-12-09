@@ -10,6 +10,7 @@ import {
   X,
   Check,
   CheckCircle2,
+  Crop,
 } from 'lucide-react';
 
 const UPLOAD_DESTINATION_OPTIONS = [
@@ -23,6 +24,7 @@ export default function MediaUploadForm({
   profilePhotoUrl = '',
   onSelectProfileFile,
   onClearProfilePhoto,
+  onEditProfilePhoto,
   onAddMediaFiles,
   onRemoveMediaItem,
   onBulkRemoveMediaItems,
@@ -171,16 +173,30 @@ export default function MediaUploadForm({
                   alt="Preview Foto de Perfil"
                   className="w-full h-full object-cover object-top"
                 />
-                {onClearProfilePhoto && (
-                  <button
-                    type="button"
-                    onClick={onClearProfilePhoto}
-                    title="Remover foto de perfil"
-                    className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#EF4444] text-white transition-colors cursor-pointer"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
-                )}
+                <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+                  {onEditProfilePhoto && (
+                    <button
+                      type="button"
+                      onClick={onEditProfilePhoto}
+                      title="Editar / Cortar / Girar foto"
+                      aria-label="Editar foto de perfil"
+                      className="photo-overlay-badge p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] text-white transition-colors cursor-pointer"
+                    >
+                      <Crop className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  {onClearProfilePhoto && (
+                    <button
+                      type="button"
+                      onClick={onClearProfilePhoto}
+                      title="Remover foto de perfil"
+                      aria-label="Remover foto de perfil"
+                      className="photo-overlay-badge p-1.5 rounded-lg bg-black/75 hover:bg-[#EF4444] text-white transition-colors cursor-pointer"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
                 <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent py-2 px-3 opacity-0 group-hover:opacity-100 transition-opacity text-center">
                   <span className="text-[10px] font-medium text-[#F4F4F5]">
                     Foto de Capa Ativa
@@ -210,18 +226,36 @@ export default function MediaUploadForm({
             className="hidden"
           />
 
-          <button
-            type="button"
-            onClick={() => profileInputRef.current?.click()}
-            className={`${
-              compact
-                ? 'w-full max-w-[240px] justify-center bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A]'
-                : 'px-5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B]'
-            } py-2.5 text-[11px] font-medium uppercase tracking-wider rounded-lg shadow-xs flex items-center gap-2 transition-all cursor-pointer`}
+          <div
+            className={`flex flex-wrap items-center justify-center gap-2 ${
+              compact ? 'w-full max-w-[240px]' : ''
+            }`}
           >
-            <FolderOpen className="w-3.5 h-3.5" />
-            <span>SELECIONAR ARQUIVO</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => profileInputRef.current?.click()}
+              className={`${
+                compact
+                  ? 'flex-1 justify-center bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A]'
+                  : 'px-5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B]'
+              } py-2.5 text-[11px] font-medium uppercase tracking-wider rounded-lg shadow-xs flex items-center gap-2 transition-all cursor-pointer`}
+            >
+              <FolderOpen className="w-3.5 h-3.5" />
+              <span>SELECIONAR ARQUIVO</span>
+            </button>
+
+            {profilePhotoUrl && onEditProfilePhoto && (
+              <button
+                type="button"
+                onClick={onEditProfilePhoto}
+                title="Cortar, dar zoom ou girar foto de perfil"
+                className="px-3.5 py-2.5 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-[11px] font-medium uppercase tracking-wider rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+              >
+                <Crop className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                <span>Editar foto</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

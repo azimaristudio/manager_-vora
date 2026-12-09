@@ -17,9 +17,11 @@ import {
   BadgeCheck,
   CreditCard,
   ShieldAlert,
+  Crop,
 } from 'lucide-react';
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import ThemeToggle from '../components/ThemeToggle';
+import ProfilePhotoEditorModal from '../components/ProfilePhotoEditorModal';
 import { formatPhoneBR } from '../utils/masks';
 import {
   BUST_WAIST_HIPS_OPTIONS,
@@ -205,6 +207,11 @@ export default function FichaOnline() {
   // Mídia
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
+  const [profileEditorState, setProfileEditorState] = useState({
+    isOpen: false,
+    imageSrc: '',
+    fileName: 'foto-perfil.jpg',
+  });
 
   // Submissão
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -521,9 +528,34 @@ export default function FichaOnline() {
     if (!file) return;
     const objectUrl = URL.createObjectURL(file);
     createdObjectUrlsRef.current.push(objectUrl);
-    setProfilePhotoFile(file);
-    setProfilePhotoPreview(objectUrl);
+    setProfileEditorState({
+      isOpen: true,
+      imageSrc: objectUrl,
+      fileName: file.name || 'foto-perfil.jpg',
+    });
     e.target.value = '';
+  };
+
+  const handleOpenProfileEditor = () => {
+    if (!profilePhotoPreview) return;
+    setProfileEditorState({
+      isOpen: true,
+      imageSrc: profilePhotoPreview,
+      fileName: profilePhotoFile?.name || 'foto-perfil.jpg',
+    });
+  };
+
+  const handleApplyProfileCrop = ({ file, previewUrl }) => {
+    if (previewUrl) {
+      createdObjectUrlsRef.current.push(previewUrl);
+    }
+    setProfilePhotoFile(file);
+    setProfilePhotoPreview(previewUrl);
+    setProfileEditorState({
+      isOpen: false,
+      imageSrc: '',
+      fileName: 'foto-perfil.jpg',
+    });
   };
 
   const handleClearProfilePhoto = () => {
@@ -2403,6 +2435,14 @@ export default function FichaOnline() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
+                        onClick={handleOpenProfileEditor}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <Crop className="w-3.5 h-3.5" />
+                        <span>Ajustar foto</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => profileInputRef.current?.click()}
                         className="px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs text-[#F4F4F5] transition-colors cursor-pointer"
                       >
@@ -2478,6 +2518,22 @@ export default function FichaOnline() {
           </div>
         </form>
       </div>
+
+      {/* Editor Interativo de Foto de Perfil (3:4) */}
+      <ProfilePhotoEditorModal
+        isOpen={profileEditorState.isOpen}
+        imageSrc={profileEditorState.imageSrc}
+        fileName={profileEditorState.fileName}
+        onCancel={() =>
+          setProfileEditorState({
+            isOpen: false,
+            imageSrc: '',
+            fileName: 'foto-perfil.jpg',
+          })
+        }
+        onApply={handleApplyProfileCrop}
+        onError={(msg) => setSubmitError(msg)}
+      />
     </div>
   );
 }

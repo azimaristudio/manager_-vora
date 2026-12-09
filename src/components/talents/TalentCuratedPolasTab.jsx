@@ -454,13 +454,7 @@ export default function TalentCuratedPolasTab({
             )}
           </div>
           <p className="text-xs text-[#A1A1AA] mt-0.5">
-            {curatedPolas.length > 0
-              ? `${curatedPolas.length} ${
-                  curatedPolas.length === 1
-                    ? 'pola de estúdio pronta para clientes'
-                    : 'polas de estúdio prontas para clientes'
-                }`
-              : 'Polas oficiais prontas para envio a clientes'}
+            Polas prontas para clientes
           </p>
         </div>
 

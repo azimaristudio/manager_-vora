@@ -26,6 +26,7 @@ import SkillsAndCareerForm from './talent-form/SkillsAndCareerForm';
 import AdminAndBankForm from './talent-form/AdminAndBankForm';
 import { OnlineInfosheetModal } from './talent-form/OnlineInfosheetModal';
 import CompoMakeModal from './CompoMakeModal';
+import ProfilePhotoEditorModal from './ProfilePhotoEditorModal';
 import {
   createTalentWithMedia,
   getTalentById,
@@ -372,6 +373,11 @@ export default function AddTalent({
 
   const [isInfosheetModalOpen, setIsInfosheetModalOpen] = useState(false);
   const [isCompoMakeModalOpen, setIsCompoMakeModalOpen] = useState(false);
+  const [profileEditorState, setProfileEditorState] = useState({
+    isOpen: false,
+    imageSrc: '',
+    fileName: 'foto-perfil.jpg',
+  });
   const [toastMessage, setToastMessage] = useState(null);
 
   const createdObjectUrlsRef = useRef([]);
@@ -492,8 +498,33 @@ export default function AddTalent({
     if (!file) return;
     const objectUrl = URL.createObjectURL(file);
     createdObjectUrlsRef.current.push(objectUrl);
+    setProfileEditorState({
+      isOpen: true,
+      imageSrc: objectUrl,
+      fileName: file.name || 'foto-perfil.jpg',
+    });
+  };
+
+  const handleOpenProfileEditor = () => {
+    if (!profilePhotoUrl) return;
+    setProfileEditorState({
+      isOpen: true,
+      imageSrc: profilePhotoUrl,
+      fileName: profilePhotoFile?.name || 'foto-perfil.jpg',
+    });
+  };
+
+  const handleApplyProfileCrop = ({ file, previewUrl }) => {
+    if (previewUrl) {
+      createdObjectUrlsRef.current.push(previewUrl);
+    }
     setProfilePhotoFile(file);
-    setProfilePhotoUrl(objectUrl);
+    setProfilePhotoUrl(previewUrl);
+    setProfileEditorState({
+      isOpen: false,
+      imageSrc: '',
+      fileName: 'foto-perfil.jpg',
+    });
   };
 
   const handleClearProfilePhoto = () => {
@@ -1032,6 +1063,7 @@ export default function AddTalent({
                     profilePhotoUrl={profilePhotoUrl}
                     onSelectProfileFile={handleSelectProfileFile}
                     onClearProfilePhoto={handleClearProfilePhoto}
+                    onEditProfilePhoto={handleOpenProfileEditor}
                     onAddMediaFiles={handleAddMediaFiles}
                     onRemoveMediaItem={handleRemoveMediaItem}
                     onBulkRemoveMediaItems={handleBulkRemoveMediaItems}
@@ -1065,6 +1097,7 @@ export default function AddTalent({
                 profilePhotoUrl={profilePhotoUrl}
                 onSelectProfileFile={handleSelectProfileFile}
                 onClearProfilePhoto={handleClearProfilePhoto}
+                onEditProfilePhoto={handleOpenProfileEditor}
                 onAddMediaFiles={handleAddMediaFiles}
                 onRemoveMediaItem={handleRemoveMediaItem}
                 onBulkRemoveMediaItems={handleBulkRemoveMediaItems}
@@ -1164,6 +1197,28 @@ export default function AddTalent({
         onClose={() => setIsCompoMakeModalOpen(false)}
         initialTalentName={
           formData.personal.stageName || formData.personal.fullName
+        }
+      />
+
+      {/* Editor Interativo de Foto de Perfil (3:4) */}
+      <ProfilePhotoEditorModal
+        isOpen={profileEditorState.isOpen}
+        imageSrc={profileEditorState.imageSrc}
+        fileName={profileEditorState.fileName}
+        onCancel={() =>
+          setProfileEditorState({
+            isOpen: false,
+            imageSrc: '',
+            fileName: 'foto-perfil.jpg',
+          })
+        }
+        onApply={handleApplyProfileCrop}
+        onError={(msg) =>
+          showToast({
+            type: 'error',
+            title: 'Não foi possível editar a foto',
+            subtitle: msg,
+          })
         }
       />
     </div>
