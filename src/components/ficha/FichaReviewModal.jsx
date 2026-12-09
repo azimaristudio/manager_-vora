@@ -227,6 +227,14 @@ export function FichaReviewModal({
               <ReviewRow label="Telefone / WhatsApp" value={summary.phone} />
               <ReviewRow label="Instagram" value={summary.instagramDisplay} />
               <ReviewRow label="TikTok" value={summary.tiktokDisplay} />
+              {summary.portfolioLinkDisplay && (
+                <div className="sm:col-span-2">
+                  <ReviewRow
+                    label="Portfólio / Links"
+                    value={summary.portfolioLinkDisplay}
+                  />
+                </div>
+              )}
               <div className="sm:col-span-2">
                 <ReviewRow label="Idiomas" value={summary.languagesDisplay} />
               </div>

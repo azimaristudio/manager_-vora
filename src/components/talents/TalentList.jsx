@@ -9,6 +9,7 @@ import {
   UserX,
   Trash2,
   Camera,
+  Clock,
 } from 'lucide-react';
 import {
   STATUS_BADGE_MAP,
@@ -97,22 +98,40 @@ export default function TalentList({
                 const isMenuOpen = openMenuId === talent.id;
                 const openUpward =
                   talents.length > 2 && index >= talents.length - 2;
+                const isStandBy =
+                  String(talent.status || '').trim().toLowerCase() ===
+                  'stand by';
+                const hasPendingPolas =
+                  (pendingUpdatesByTalentId[talent.id] || 0) > 0;
+                const isPending = isStandBy || hasPendingPolas;
 
                 return (
                   <tr
                     key={talent.id}
-                    onClick={() => onOpenOverview?.(talent, 'Info')}
+                    onClick={() =>
+                      onOpenOverview?.(
+                        talent,
+                        hasPendingPolas ? 'Registro' : 'Info'
+                      )
+                    }
                     className={`group border-b border-[#27272A]/70 transition-colors cursor-pointer ${
                       isSelected
                         ? 'bg-white/[0.04] hover:bg-white/[0.06]'
+                        : isPending
+                        ? 'bg-amber-500/[0.04] hover:bg-amber-500/[0.08]'
                         : 'hover:bg-white/[0.03]'
                     }`}
                   >
                     {/* Checkbox */}
                     <td
+                      data-pending-row={
+                        isPending && !isSelected ? 'true' : undefined
+                      }
                       className={`py-3.5 px-4 w-12 border-l-2 ${
                         isSelected
                           ? 'border-l-[#FAFAFA]'
+                          : isPending
+                          ? 'border-l-amber-500'
                           : 'border-l-transparent'
                       }`}
                       onClick={(e) => e.stopPropagation()}
@@ -166,15 +185,22 @@ export default function TalentList({
                           />
                           {talent.status || 'Ativo'}
                         </span>
-                        {talent.source === 'ficha_online' &&
-                          talent.status === 'Stand by' && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
-                              Ficha Online
-                            </span>
-                          )}
-                        {pendingUpdatesByTalentId[talent.id] > 0 && (
-                          <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-medium">
-                            Polas pendentes
+                        {isStandBy && (
+                          <span
+                            data-pending-pill="true"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 text-[10px] font-semibold"
+                          >
+                            <Clock className="w-3 h-3 shrink-0" />
+                            <span>Aguardando aprovação</span>
+                          </span>
+                        )}
+                        {hasPendingPolas && (
+                          <span
+                            data-pending-pill="true"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/40 text-[10px] font-semibold"
+                          >
+                            <Camera className="w-3 h-3 shrink-0" />
+                            <span>Polas pendentes</span>
                           </span>
                         )}
                       </div>

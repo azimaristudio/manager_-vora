@@ -38,6 +38,8 @@ export default function PendingUpdatesModal({
   isOpen,
   onClose,
   updates = [],
+  focusTalentId = null,
+  onClearFocus,
   talents = [],
   onApplied,
   onRejected,
@@ -51,6 +53,19 @@ export default function PendingUpdatesModal({
       getTalentOptionLabel(a).localeCompare(getTalentOptionLabel(b), 'pt-BR')
     );
   }, [talents]);
+
+  const focusedUpdates = useMemo(() => {
+    if (!focusTalentId) return updates;
+    const matched = updates.filter(
+      (item) => String(item?.talentId || '') === String(focusTalentId)
+    );
+    return matched.length > 0 ? matched : updates;
+  }, [updates, focusTalentId]);
+
+  const isFilteredByFocus =
+    Boolean(focusTalentId) &&
+    focusedUpdates.length > 0 &&
+    focusedUpdates.length < updates.length;
 
   if (!isOpen) return null;
 
@@ -149,13 +164,38 @@ export default function PendingUpdatesModal({
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {isFilteredByFocus && (
+            <div
+              data-pending-banner="true"
+              className="bg-amber-500/10 border border-amber-500/35 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+            >
+              <span
+                data-pending-banner-title="true"
+                className="text-amber-300 font-medium"
+              >
+                Exibindo apenas pendências do talento selecionado (
+                {focusedUpdates.length} de {updates.length}).
+              </span>
+              {onClearFocus && (
+                <button
+                  type="button"
+                  data-pending-btn="inactive"
+                  onClick={onClearFocus}
+                  className="px-2.5 py-1 rounded-lg bg-[#141417] border border-amber-500/40 text-amber-200 hover:bg-amber-500/20 text-[11px] font-medium cursor-pointer transition-colors"
+                >
+                  Ver todas ({updates.length})
+                </button>
+              )}
+            </div>
+          )}
+
           {errorMessage && (
             <div className="bg-[#09090B] border border-red-500/30 rounded-xl px-4 py-3 text-xs text-red-400">
               {errorMessage}
             </div>
           )}
 
-          {updates.length === 0 ? (
+          {focusedUpdates.length === 0 ? (
             <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-10 text-center space-y-2">
               <Check className="w-6 h-6 text-emerald-400 mx-auto" />
               <p className="text-sm font-medium text-[#F4F4F5]">
@@ -166,7 +206,7 @@ export default function PendingUpdatesModal({
               </p>
             </div>
           ) : (
-            updates.map((item) => {
+            focusedUpdates.map((item) => {
               const targetTalent = resolveTargetTalent(item);
               const measurementEntries = Object.entries(
                 item.measurements || {}

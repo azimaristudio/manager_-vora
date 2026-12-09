@@ -47,9 +47,9 @@ import {
   softDeleteTalentsBatch,
   updateTalentStatus,
 } from '../services/talentsService';
-import { subscribeToPendingTalentUpdates } from '../services/talentUpdatesService';
 import { logActivity } from '../services/auditLogService';
 import { useAuth } from '../context/AuthContext';
+import { usePendingActions } from '../context/PendingActionsContext';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const PAGE_SIZE = 12;
@@ -98,14 +98,21 @@ export default function Talentos({
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const { user, authLoading } = useAuth();
+  const {
+    activePendingUpdates,
+    pendingUpdatesByTalentId,
+    standByCount,
+    pendingPolasCount,
+  } = usePendingActions();
   const [filters, setFilters] = useState(createDefaultTalentosFilters);
   const [onlyNewThisMonth, setOnlyNewThisMonth] = useState(
     () => searchParams.get('filter') === 'novos-mes'
   );
+  const [pendingFilter, setPendingFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [viewMode, setViewMode] = useState('CARDS');
   const [activeLetter, setActiveLetter] = useState('ALL');
-  const [sortBy, setSortBy] = useState('updated_desc');
+  const [sortBy, setSortBy] = useState('pending_first');
   const [selectedIds, setSelectedIds] = useState([]);
   const [isActionsOpen, setIsActionsOpen] = useState(false);
   const [isMobileFiltersOpen, setIsMobileFiltersOpen] = useState(false);
@@ -118,8 +125,9 @@ export default function Talentos({
   const [deleteError, setDeleteError] = useState('');
   const [isShareFichaOpen, setIsShareFichaOpen] = useState(false);
   const [isImportModalOpen, setIsImportModalOpen] = useState(false);
-  const [pendingUpdates, setPendingUpdates] = useState([]);
   const [isPendingUpdatesOpen, setIsPendingUpdatesOpen] = useState(false);
+  const [pendingUpdatesFocusTalentId, setPendingUpdatesFocusTalentId] =
+    useState(null);
   const [polasShareTalent, setPolasShareTalent] = useState(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [toastMessage, setToastMessage] = useState(
@@ -206,16 +214,27 @@ export default function Talentos({
       (t) => String(t.id) === String(talentParam)
     );
     if (matched) {
-      setOverviewState({ talent: matched, tab: 'Info' });
+      const hasPendingPolas = (pendingUpdatesByTalentId[matched.id] || 0) > 0;
+      setOverviewState({
+        talent: matched,
+        tab: hasPendingPolas ? 'Registro' : 'Info',
+      });
       const nextParams = new URLSearchParams(searchParams);
       nextParams.delete('talent');
       setSearchParams(nextParams, { replace: true });
     }
-  }, [searchParams, setSearchParams, activeTalents]);
+  }, [searchParams, setSearchParams, activeTalents, pendingUpdatesByTalentId]);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, activeLetter, filters, sortBy, onlyNewThisMonth]);
+  }, [
+    searchQuery,
+    activeLetter,
+    filters,
+    sortBy,
+    onlyNewThisMonth,
+    pendingFilter,
+  ]);
 
   useEffect(() => {
     setOverviewState((prev) => {
@@ -227,27 +246,6 @@ export default function Talentos({
       return latest === prev.talent ? prev : { ...prev, talent: latest };
     });
   }, [activeTalents]);
-
-  useEffect(() => {
-    if (authLoading) return undefined;
-    const unsubscribe = subscribeToPendingTalentUpdates(
-      (items) => setPendingUpdates(items),
-      (err) => {
-        console.error('Erro ao buscar atualizações de polas/medidas:', err);
-      }
-    );
-    return () => unsubscribe();
-  }, [authLoading]);
-
-  const pendingUpdatesByTalentId = useMemo(() => {
-    const map = {};
-    pendingUpdates.forEach((item) => {
-      if (item.talentId) {
-        map[item.talentId] = (map[item.talentId] || 0) + 1;
-      }
-    });
-    return map;
-  }, [pendingUpdates]);
 
   const kpiStats = useMemo(() => {
     const now = new Date();
@@ -281,6 +279,16 @@ export default function Talentos({
     const now = new Date();
 
     const list = activeTalents.filter((talent) => {
+      if (pendingFilter === 'standby') {
+        if (String(talent.status || '').trim().toLowerCase() !== 'stand by') {
+          return false;
+        }
+      } else if (pendingFilter === 'polas') {
+        if ((pendingUpdatesByTalentId[talent.id] || 0) <= 0) {
+          return false;
+        }
+      }
+
       if (onlyNewThisMonth && !isTalentCreatedThisMonth(talent, now)) {
         return false;
       }
@@ -318,6 +326,20 @@ export default function Talentos({
       return true;
     });
 
+    const getSortTimestamp = (t) => {
+      const d =
+        toDateSafe(t.updatedAt) ||
+        toDateSafe(t.updatedAtIso) ||
+        toDateSafe(t.createdAt) ||
+        toDateSafe(t.createdAtIso);
+      return d ? d.getTime() : 0;
+    };
+
+    const getCreatedTimestamp = (t) => {
+      const d = toDateSafe(t.createdAt) || toDateSafe(t.createdAtIso);
+      return d ? d.getTime() : 0;
+    };
+
     const sorted = [...list];
     sorted.sort((a, b) => {
       const nameA = normalizeText(a.stageName || a.fullName);
@@ -328,19 +350,35 @@ export default function Talentos({
         return String(a.status || '').localeCompare(String(b.status || ''));
       }
       if (sortBy === 'newest') {
-        return (
-          new Date(b.createdAt || 0).getTime() -
-          new Date(a.createdAt || 0).getTime()
-        );
+        return getCreatedTimestamp(b) - getCreatedTimestamp(a);
       }
-      return (
-        new Date(b.updatedAt || b.createdAt || 0).getTime() -
-        new Date(a.updatedAt || a.createdAt || 0).getTime()
-      );
+      if (sortBy === 'updated_desc') {
+        return getSortTimestamp(b) - getSortTimestamp(a);
+      }
+
+      const isPendingA =
+        String(a.status || '').trim().toLowerCase() === 'stand by' ||
+        (pendingUpdatesByTalentId[a.id] || 0) > 0;
+      const isPendingB =
+        String(b.status || '').trim().toLowerCase() === 'stand by' ||
+        (pendingUpdatesByTalentId[b.id] || 0) > 0;
+      if (isPendingA !== isPendingB) {
+        return isPendingA ? -1 : 1;
+      }
+      return getSortTimestamp(b) - getSortTimestamp(a);
     });
 
     return sorted;
-  }, [activeTalents, filters, activeLetter, searchQuery, sortBy, onlyNewThisMonth]);
+  }, [
+    activeTalents,
+    filters,
+    activeLetter,
+    searchQuery,
+    sortBy,
+    onlyNewThisMonth,
+    pendingFilter,
+    pendingUpdatesByTalentId,
+  ]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTalents.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -378,7 +416,35 @@ export default function Talentos({
     setSearchQuery('');
     setActiveLetter('ALL');
     setOnlyNewThisMonth(false);
+    setPendingFilter('all');
     setSearchParams({}, { replace: true });
+  };
+
+  const handleTogglePendingFilter = (mode) => {
+    const nextMode = pendingFilter === mode ? 'all' : mode;
+    setPendingFilter(nextMode);
+
+    if (nextMode !== 'all') {
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('status');
+      setSearchParams(nextParams, { replace: true });
+
+      setFilters((prev) =>
+        prev.map((cat) => {
+          if (cat.id !== 'status') return cat;
+          return {
+            ...cat,
+            components: cat.components.map((comp) => ({
+              ...comp,
+              options: comp.options.map((opt) => ({
+                ...opt,
+                selected: false,
+              })),
+            })),
+          };
+        })
+      );
+    }
   };
 
   const handleToggleNewThisMonth = () => {
@@ -394,6 +460,7 @@ export default function Talentos({
   };
 
   const handleQuickStatusFilter = (statusValue) => {
+    setPendingFilter('all');
     if (!statusValue) {
       setOnlyNewThisMonth(false);
     }
@@ -756,26 +823,9 @@ export default function Talentos({
           <div className="flex items-center gap-3.5">
             <div className="w-1 self-stretch min-h-[48px] bg-[#FAFAFA] rounded-full shrink-0" />
             <div>
-              <div className="flex flex-wrap items-center gap-3">
-                <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
-                  Talentos
-                </h1>
-                {pendingUpdates.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setIsPendingUpdatesOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 hover:bg-amber-500/15 text-xs font-medium transition-colors cursor-pointer"
-                  >
-                    <Camera className="w-3.5 h-3.5" />
-                    <span>
-                      {pendingUpdates.length}{' '}
-                      {pendingUpdates.length === 1
-                        ? 'atualização de Polas/Medidas'
-                        : 'atualizações de Polas/Medidas'}
-                    </span>
-                  </button>
-                )}
-              </div>
+              <h1 className="font-serif text-3xl sm:text-4xl font-semibold tracking-tight text-[#F4F4F5]">
+                Talentos
+              </h1>
               <p className="text-xs sm:text-sm text-[#A1A1AA] mt-0.5">
                 Gestão de talentos da agência
               </p>
@@ -821,10 +871,29 @@ export default function Talentos({
 
             <button
               type="button"
-              onClick={() => handleQuickStatusFilter('-1')}
-              className="bg-[#141417] border border-[#27272A] hover:border-zinc-500 rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer"
+              onClick={() => handleTogglePendingFilter('standby')}
+              data-standby-kpi={
+                kpiStats.standby > 0
+                  ? pendingFilter === 'standby'
+                    ? 'active'
+                    : 'alert'
+                  : 'neutral'
+              }
+              className={`rounded-xl px-3.5 py-2.5 flex items-center gap-3 text-left transition-colors cursor-pointer border ${
+                pendingFilter === 'standby'
+                  ? 'bg-amber-500/15 border-amber-500 ring-1 ring-amber-500/40'
+                  : kpiStats.standby > 0
+                  ? 'bg-[#141417] border-amber-500/50 hover:border-amber-400'
+                  : 'bg-[#141417] border-[#27272A] hover:border-zinc-500'
+              }`}
             >
-              <div className="w-8 h-8 rounded-lg bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[#F59E0B] shrink-0">
+              <div
+                className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
+                  kpiStats.standby > 0
+                    ? 'bg-amber-500/15 border-amber-500/40 text-amber-400'
+                    : 'bg-[#09090B] border-[#27272A] text-[#A1A1AA]'
+                }`}
+              >
                 <Clock className="w-4 h-4" />
               </div>
               <div className="min-w-0">
@@ -878,6 +947,116 @@ export default function Talentos({
             </div>
           </div>
         </header>
+
+        {/* Banner Dedicado de Pendências */}
+        {(standByCount > 0 || pendingPolasCount > 0) && (
+          <section
+            data-pending-banner="true"
+            aria-label="Ações pendentes do elenco"
+            className="bg-amber-500/10 border border-amber-500/40 rounded-xl px-4 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 animate-content-fade"
+          >
+            <div className="flex items-start sm:items-center gap-3 min-w-0">
+              <span className="relative flex h-2.5 w-2.5 shrink-0 mt-1 sm:mt-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+              </span>
+              <div className="min-w-0">
+                <p
+                  data-pending-banner-title="true"
+                  className="text-xs sm:text-sm font-semibold text-[#F4F4F5]"
+                >
+                  Atenção: existem pendências aguardando revisão do booker
+                </p>
+                <p
+                  data-pending-banner-sub="true"
+                  className="text-[11px] sm:text-xs text-amber-200/90 mt-0.5"
+                >
+                  {[
+                    standByCount > 0
+                      ? `${standByCount} ${
+                          standByCount === 1
+                            ? 'cadastro em Stand by'
+                            : 'cadastros em Stand by'
+                        }`
+                      : null,
+                    pendingPolasCount > 0
+                      ? `${pendingPolasCount} ${
+                          pendingPolasCount === 1
+                            ? 'envio de Polas pendente'
+                            : 'envios de Polas pendentes'
+                        }`
+                      : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' • ')}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {standByCount > 0 && (
+                <button
+                  type="button"
+                  data-pending-btn={
+                    pendingFilter === 'standby' ? 'active' : 'inactive'
+                  }
+                  onClick={() => handleTogglePendingFilter('standby')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    pendingFilter === 'standby'
+                      ? 'bg-amber-500 border-amber-400 text-[#09090B]'
+                      : 'bg-[#141417]/90 border-amber-500/40 text-amber-200 hover:bg-amber-500/20'
+                  }`}
+                >
+                  <Clock className="w-3.5 h-3.5 shrink-0" />
+                  <span>Revisar Stand by ({standByCount})</span>
+                </button>
+              )}
+
+              {pendingPolasCount > 0 && (
+                <>
+                  <button
+                    type="button"
+                    data-pending-btn={
+                      pendingFilter === 'polas' ? 'active' : 'inactive'
+                    }
+                    onClick={() => handleTogglePendingFilter('polas')}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                      pendingFilter === 'polas'
+                        ? 'bg-amber-500 border-amber-400 text-[#09090B]'
+                        : 'bg-[#141417]/90 border-amber-500/40 text-amber-200 hover:bg-amber-500/20'
+                    }`}
+                  >
+                    <Camera className="w-3.5 h-3.5 shrink-0" />
+                    <span>Revisar Polas ({pendingPolasCount})</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    data-pending-btn="inactive"
+                    onClick={() => {
+                      setPendingUpdatesFocusTalentId(null);
+                      setIsPendingUpdatesOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border bg-[#141417]/90 border-amber-500/40 text-amber-200 hover:bg-amber-500/20 text-xs font-medium transition-colors cursor-pointer"
+                  >
+                    <span>Abrir fila ({pendingPolasCount})</span>
+                  </button>
+                </>
+              )}
+
+              {pendingFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setPendingFilter('all')}
+                  className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-[#27272A] bg-[#09090B]/70 text-xs font-medium text-[#F4F4F5] hover:border-zinc-500 transition-colors cursor-pointer"
+                >
+                  <X className="w-3.5 h-3.5 shrink-0" />
+                  <span>Mostrar todos</span>
+                </button>
+              )}
+            </div>
+          </section>
+        )}
 
         {/* 2. Busca + Ação Primária */}
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
@@ -1011,23 +1190,50 @@ export default function Talentos({
         </div>
 
         {/* 4. Barra de Seleção em Massa & Ordenação */}
-        {onlyNewThisMonth && (
+        {(onlyNewThisMonth || pendingFilter !== 'all') && (
           <div className="flex flex-wrap items-center gap-2 px-1">
             <span className="text-[11px] text-[#71717A] uppercase tracking-wider font-medium">
               Filtro ativo:
             </span>
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1C1C21] border border-[#FAFAFA]/30 text-xs font-medium text-[#FAFAFA]">
-              <Sparkles className="w-3 h-3" />
-              <span>Novos no mês</span>
-              <button
-                type="button"
-                onClick={handleToggleNewThisMonth}
-                aria-label="Remover filtro Novos no mês"
-                className="ml-0.5 p-0.5 rounded-full hover:bg-[#27272A] text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+            {pendingFilter !== 'all' && (
+              <span
+                data-pending-pill="true"
+                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-medium text-amber-300"
               >
-                <X className="w-3 h-3" />
-              </button>
-            </span>
+                {pendingFilter === 'standby' ? (
+                  <Clock className="w-3 h-3" />
+                ) : (
+                  <Camera className="w-3 h-3" />
+                )}
+                <span>
+                  {pendingFilter === 'standby'
+                    ? 'Apenas Stand by'
+                    : 'Apenas Polas pendentes'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setPendingFilter('all')}
+                  aria-label="Remover filtro de pendências"
+                  className="ml-0.5 p-0.5 rounded-full hover:bg-amber-500/20 transition-colors cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
+            {onlyNewThisMonth && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1C1C21] border border-[#FAFAFA]/30 text-xs font-medium text-[#FAFAFA]">
+                <Sparkles className="w-3 h-3" />
+                <span>Novos no mês</span>
+                <button
+                  type="button"
+                  onClick={handleToggleNewThisMonth}
+                  aria-label="Remover filtro Novos no mês"
+                  className="ml-0.5 p-0.5 rounded-full hover:bg-[#27272A] text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            )}
             <button
               type="button"
               onClick={handleResetAllFilters}
@@ -1139,6 +1345,7 @@ export default function Talentos({
               onChange={(e) => setSortBy(e.target.value)}
               className="bg-[#141417] border border-[#27272A] rounded-lg px-3 py-1.5 text-xs text-[#F4F4F5] focus:border-[#FAFAFA]/45 outline-none cursor-pointer"
             >
+              <option value="pending_first">Pendências primeiro</option>
               <option value="updated_desc">Última atualização</option>
               <option value="name_asc">Nome (A–Z)</option>
               <option value="name_desc">Nome (Z–A)</option>
@@ -1360,6 +1567,17 @@ export default function Talentos({
       <TalentOverviewModal
         talent={overviewState.talent}
         initialTab={overviewState.tab}
+        pendingUpdatesForTalent={
+          overviewState.talent?.id
+            ? activePendingUpdates.filter(
+                (u) => String(u.talentId || '') === String(overviewState.talent.id)
+              )
+            : []
+        }
+        onReviewPendingPolas={(t) => {
+          setPendingUpdatesFocusTalentId(t?.id || null);
+          setIsPendingUpdatesOpen(true);
+        }}
         onClose={() => setOverviewState({ talent: null, tab: 'Info' })}
         onOpenCompoMake={(t) =>
           navigate('/compomake', {
@@ -1381,8 +1599,13 @@ export default function Talentos({
       {/* Modal Revisar & Aplicar Atualizações Pendentes */}
       <PendingUpdatesModal
         isOpen={isPendingUpdatesOpen}
-        onClose={() => setIsPendingUpdatesOpen(false)}
-        updates={pendingUpdates}
+        onClose={() => {
+          setIsPendingUpdatesOpen(false);
+          setPendingUpdatesFocusTalentId(null);
+        }}
+        updates={activePendingUpdates}
+        focusTalentId={pendingUpdatesFocusTalentId}
+        onClearFocus={() => setPendingUpdatesFocusTalentId(null)}
         talents={activeTalents}
         onApplied={({ targetTalent }) => {
           setToastMessage({

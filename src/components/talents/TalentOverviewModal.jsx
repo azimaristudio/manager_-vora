@@ -209,6 +209,8 @@ function buildTalentPolaGroups(talent, excludedUrls = new Set()) {
 export default function TalentOverviewModal({
   talent,
   initialTab = 'Info',
+  pendingUpdatesForTalent = [],
+  onReviewPendingPolas,
   onClose,
   onOpenCompoMake,
   onSharePolas,
@@ -734,6 +736,41 @@ export default function TalentOverviewModal({
             </div>
           </div>
         )}
+
+        {/* Banner de Polas / Medidas Pendentes */}
+        {!isSoftDeleted &&
+          Array.isArray(pendingUpdatesForTalent) &&
+          pendingUpdatesForTalent.length > 0 &&
+          onReviewPendingPolas && (
+            <div className="px-5 py-2.5 bg-[#141417] border-b border-[#27272A] shrink-0">
+              <div
+                data-pending-banner="true"
+                className="bg-amber-500/10 border border-amber-500/35 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Camera className="w-4 h-4 text-amber-400 shrink-0" />
+                  <span
+                    data-pending-banner-title="true"
+                    className="text-xs font-medium text-amber-300"
+                  >
+                    {pendingUpdatesForTalent.length}{' '}
+                    {pendingUpdatesForTalent.length === 1
+                      ? 'envio de Polas/Medidas pendente de revisão.'
+                      : 'envios de Polas/Medidas pendentes de revisão.'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  data-pending-btn="active"
+                  onClick={() => onReviewPendingPolas(talent)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#09090B] text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  <Camera className="w-3.5 h-3.5 shrink-0" />
+                  <span>Revisar Polas</span>
+                </button>
+              </div>
+            </div>
+          )}
 
         {/* Barra de Navegação das Seções */}
         <div className="px-4 py-2.5 bg-[#141417]/70 border-b border-[#27272A] flex items-center gap-1.5 overflow-x-auto shrink-0">

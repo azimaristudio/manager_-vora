@@ -886,7 +886,7 @@ export default function FichaOnline() {
     if (!String(streetNumber || '').trim()) errs.streetNumber = 'Campo obrigatório.';
     if (!String(neighborhood || '').trim()) errs.neighborhood = 'Campo obrigatório.';
 
-    // 3. Contato & Redes (apenas TikTok é opcional)
+    // 3. Contato & Redes (TikTok e Portfólio / Links são opcionais)
     const emailErr = validateEmailField(email);
     if (emailErr) errs.email = emailErr;
 
@@ -895,9 +895,6 @@ export default function FichaOnline() {
 
     if (!sanitizeSocialHandle(instagram)) {
       errs.instagram = 'Informe seu @ do Instagram.';
-    }
-    if (!String(portfolioLink || '').trim()) {
-      errs.portfolioLink = 'Campo obrigatório.';
     }
 
     // 4. Contatos de Emergência: ao menos 1 completo, sem linhas parciais
@@ -1044,7 +1041,6 @@ export default function FichaOnline() {
     email,
     phone,
     instagram,
-    portfolioLink,
     emergencyContacts,
     height,
     weight,
@@ -1106,8 +1102,7 @@ export default function FichaOnline() {
     const hasContact =
       !validationErrors.email &&
       !validationErrors.phone &&
-      !validationErrors.instagram &&
-      !validationErrors.portfolioLink;
+      !validationErrors.instagram;
     const hasEmergency =
       !validationErrors.emergencyGlobal &&
       !Object.keys(validationErrors).some((k) => k.startsWith('emergency_'));
@@ -1234,6 +1229,7 @@ export default function FichaOnline() {
       phone: phone.trim(),
       instagramDisplay: igHandle ? `@${igHandle}` : 'Não informado',
       tiktokDisplay: ttHandle ? `@${ttHandle}` : 'Não informado',
+      portfolioLinkDisplay: portfolioLink.trim(),
       languagesDisplay: languages
         .map(
           (l) =>
@@ -1288,6 +1284,7 @@ export default function FichaOnline() {
     phone,
     instagram,
     tiktok,
+    portfolioLink,
     languages,
     cleanedEmergencyContacts,
     hasDrt,
@@ -1317,7 +1314,6 @@ export default function FichaOnline() {
       email: true,
       phone: true,
       instagram: true,
-      portfolioLink: true,
       height: true,
       weight: true,
       bust: true,
@@ -2497,27 +2493,15 @@ export default function FichaOnline() {
 
               <div>
                 <label className={LABEL_CLASS}>
-                  Portfólio / Links <span className="text-red-400">*</span>
+                  Portfólio / Links (opcional)
                 </label>
                 <input
                   type="text"
-                  required
-                  data-field-invalid={Boolean(getFieldError('portfolioLink'))}
                   value={portfolioLink}
                   onChange={(e) => setPortfolioLink(e.target.value)}
-                  onBlur={() => markFieldTouched('portfolioLink')}
                   placeholder="https://models.com/... ou link do portfólio"
-                  className={
-                    getFieldError('portfolioLink')
-                      ? INPUT_ERROR_CLASS
-                      : INPUT_CLASS
-                  }
+                  className={INPUT_CLASS}
                 />
-                {getFieldError('portfolioLink') && (
-                  <p className="text-xs text-red-400 mt-1.5">
-                    {getFieldError('portfolioLink')}
-                  </p>
-                )}
               </div>
             </div>
           </section>

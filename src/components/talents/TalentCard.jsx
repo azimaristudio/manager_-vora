@@ -10,6 +10,7 @@ import {
   UserX,
   Trash2,
   Camera,
+  Clock,
 } from 'lucide-react';
 
 export const STATUS_BADGE_MAP = {
@@ -82,15 +83,20 @@ export default function TalentCard({
       ? talent.categories
       : [talent.category || 'Modelo'];
   const initials = getTalentInitials(talent);
-  const isFichaOnlinePending =
-    talent.source === 'ficha_online' && talent.status === 'Stand by';
+  const isStandBy =
+    String(talent.status || '').trim().toLowerCase() === 'stand by';
+  const hasPendingPolas = pendingUpdatesCount > 0;
+  const isPending = isStandBy || hasPendingPolas;
 
   return (
     <article
-      onClick={() => onOpenOverview?.(talent, 'Info')}
+      onClick={() => onOpenOverview?.(talent, hasPendingPolas ? 'Registro' : 'Info')}
+      data-pending-card={isPending && !isSelected ? 'true' : undefined}
       className={`bg-[#141417] rounded-xl border transition-all duration-200 overflow-hidden flex flex-col cursor-pointer group relative ${
         isSelected
           ? 'border-[#FAFAFA] ring-1 ring-[#FAFAFA]/30 shadow-lg'
+          : isPending
+          ? 'border-amber-500/70 ring-1 ring-amber-500/40 hover:border-amber-400 shadow-lg'
           : 'border-[#27272A] hover:border-zinc-500'
       }`}
     >
@@ -229,6 +235,23 @@ export default function TalentCard({
             </span>
           </div>
         )}
+
+        {isPending && (
+          <div className="absolute bottom-2.5 left-2.5 right-2.5 z-10 flex flex-col items-start gap-1.5 pointer-events-none">
+            {isStandBy && (
+              <span className="pending-photo-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shadow-lg">
+                <Clock className="w-3 h-3 shrink-0" />
+                <span>AGUARDANDO APROVAÇÃO</span>
+              </span>
+            )}
+            {hasPendingPolas && (
+              <span className="pending-photo-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[10px] font-bold uppercase tracking-wider shadow-lg">
+                <Camera className="w-3 h-3 shrink-0" />
+                <span>POLAS PENDENTES</span>
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Base: Metadados do Comp Card */}
@@ -243,30 +266,18 @@ export default function TalentCard({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1.5 overflow-hidden">
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-semibold ${statusStyle.wrapper}`}
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full border text-[10px] font-semibold shrink-0 whitespace-nowrap ${statusStyle.wrapper}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
               {talent.status || 'Ativo'}
             </span>
 
-            {isFichaOnlinePending && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
-                Ficha Online
-              </span>
-            )}
-
-            {pendingUpdatesCount > 0 && (
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-medium">
-                Polas pendentes
-              </span>
-            )}
-
-            {categories.slice(0, 3).map((cat) => (
+            {categories.slice(0, 2).map((cat) => (
               <span
                 key={cat}
-                className="px-2 py-0.5 rounded-md bg-[#27272A]/60 border border-[#27272A] text-[10px] text-[#F4F4F5]"
+                className="px-2 py-0.5 rounded-md bg-[#27272A]/60 border border-[#27272A] text-[10px] text-[#F4F4F5] truncate whitespace-nowrap"
               >
                 {cat}
               </span>

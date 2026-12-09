@@ -23,11 +23,13 @@ import FichaOnline from './pages/FichaOnline';
 import AtualizarPolas from './pages/AtualizarPolas';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
+import { PendingActionsContext } from './context/PendingActionsContext';
 import { auth } from './firebase';
 import {
   purgeExpiredDeletedTalents,
   subscribeToTalents,
 } from './services/talentsService';
+import { subscribeToPendingTalentUpdates } from './services/talentUpdatesService';
 
 const INITIAL_CONTACTS = {
   clientes: [],
@@ -87,6 +89,7 @@ function AppRoutes() {
   const [talents, setTalents] = useState([]);
   const [talentsLoading, setTalentsLoading] = useState(true);
   const [talentsError, setTalentsError] = useState(null);
+  const [pendingUpdates, setPendingUpdates] = useState([]);
   const [contactsData, setContactsData] = useState(INITIAL_CONTACTS);
   const [projectsMap, setProjectsMap] = useState(INITIAL_PROJECTS_MAP);
 
@@ -121,10 +124,71 @@ function AppRoutes() {
     return () => unsubscribe();
   }, [user?.uid, authLoading]);
 
+  useEffect(() => {
+    if (authLoading) {
+      return undefined;
+    }
+
+    if (!user || !auth.currentUser) {
+      setPendingUpdates([]);
+      return undefined;
+    }
+
+    const unsubscribe = subscribeToPendingTalentUpdates(
+      (items) => {
+        setPendingUpdates(Array.isArray(items) ? items : []);
+      },
+      (err) => {
+        console.error('Erro ao carregar atualizações pendentes:', err);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user?.uid, authLoading]);
+
   const activeTalents = useMemo(
     () => talents.filter((t) => t?.isDeleted !== true),
     [talents]
   );
+
+  const deletedTalentIds = useMemo(
+    () =>
+      new Set(
+        talents
+          .filter((t) => t?.isDeleted === true)
+          .map((t) => String(t.id))
+      ),
+    [talents]
+  );
+
+  const pendingActionsValue = useMemo(() => {
+    const activePendingUpdates = pendingUpdates.filter((item) => {
+      if (!item?.talentId) return true;
+      return !deletedTalentIds.has(String(item.talentId));
+    });
+
+    const pendingUpdatesByTalentId = {};
+    activePendingUpdates.forEach((item) => {
+      if (item?.talentId) {
+        pendingUpdatesByTalentId[item.talentId] =
+          (pendingUpdatesByTalentId[item.talentId] || 0) + 1;
+      }
+    });
+
+    const standByCount = activeTalents.filter(
+      (t) => String(t?.status || '').trim().toLowerCase() === 'stand by'
+    ).length;
+    const pendingPolasCount = activePendingUpdates.length;
+
+    return {
+      pendingUpdates,
+      activePendingUpdates,
+      pendingUpdatesByTalentId,
+      standByCount,
+      pendingPolasCount,
+      totalPendingCount: standByCount + pendingPolasCount,
+    };
+  }, [pendingUpdates, deletedTalentIds, activeTalents]);
 
   const handleTalentCreated = (savedTalent) => {
     if (!savedTalent?.id) return;
@@ -235,8 +299,9 @@ function AppRoutes() {
   };
 
   return (
-    <div className="relative min-h-screen">
-      <Routes>
+    <PendingActionsContext.Provider value={pendingActionsValue}>
+      <div className="relative min-h-screen">
+        <Routes>
         {/* Rota Inicial (/): Protegida — exibe Dashboard se autenticado ou redireciona para /login */}
         <Route
           path="/"
@@ -622,7 +687,8 @@ function AppRoutes() {
         {/* Fallback para rotas desconhecidas */}
         <Route path="*" element={<Navigate to="/dashboard" replace />} />
       </Routes>
-    </div>
+      </div>
+    </PendingActionsContext.Provider>
   );
 }
 
