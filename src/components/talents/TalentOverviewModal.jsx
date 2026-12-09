@@ -20,10 +20,8 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
-  Copy,
-  Check,
-  PhoneCall,
-  CreditCard,
+  CheckCircle2,
+  Clock,
   ClipboardList,
 } from 'lucide-react';
 import {
@@ -31,6 +29,7 @@ import {
   formatTitleCase,
   getTalentInitials,
 } from './TalentCard';
+import TalentInfoTab from './TalentInfoTab';
 import TalentPhotosManager, {
   collectTalentPhotos,
 } from './TalentPhotosManager';
@@ -54,26 +53,6 @@ export const OVERVIEW_SECTIONS = [
   { id: 'Snaps', key: 'snaps', label: 'Snaps', icon: Camera },
   { id: 'Video', key: 'video', label: 'Video', icon: Video },
   { id: 'Docs', key: 'docs', label: 'Docs', icon: FileText },
-];
-
-const INFO_FIELD_LABELS = [
-  ['codigo', 'Código'],
-  ['nomeArtistico', 'Nome artístico'],
-  ['nomeCompleto', 'Nome completo'],
-  ['unidade', 'Unidade'],
-  ['status', 'Status'],
-  ['categorias', 'Categorias'],
-  ['cidade', 'Cidade / UF'],
-  ['idade', 'Idade'],
-  ['altura', 'Altura'],
-  ['olhos', 'Olhos'],
-  ['cabelo', 'Cabelo'],
-  ['manequim', 'Manequim'],
-  ['sapato', 'Sapato'],
-  ['drt', 'DRT'],
-  ['idiomas', 'Idiomas'],
-  ['email', 'E-mail'],
-  ['telefone', 'Telefone'],
 ];
 
 const EMPTY_DESCRIPTIONS = {
@@ -225,12 +204,13 @@ export default function TalentOverviewModal({
   onOpenCompoMake,
   onSharePolas,
   onEditTalent,
+  onActivateTalent,
   onRequestDelete,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'Info');
   const [lightboxState, setLightboxState] = useState(null);
   const [isDownloadingLightbox, setIsDownloadingLightbox] = useState(false);
-  const [copiedPaymentTarget, setCopiedPaymentTarget] = useState(null);
+  const [isActivating, setIsActivating] = useState(false);
   const [locallyDeletedPolaUrls, setLocallyDeletedPolaUrls] = useState(
     () => new Set()
   );
@@ -241,38 +221,11 @@ export default function TalentOverviewModal({
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
     setLightboxState(null);
-    setCopiedPaymentTarget(null);
+    setIsActivating(false);
     setLocallyDeletedPolaUrls(new Set());
     setLocallyAddedCuratedPolas([]);
     setLocallyDeletedCuratedPolaUrls(new Set());
   }, [talent?.id, initialTab]);
-
-  useEffect(() => {
-    if (!copiedPaymentTarget) return undefined;
-    const timer = setTimeout(() => setCopiedPaymentTarget(null), 2200);
-    return () => clearTimeout(timer);
-  }, [copiedPaymentTarget]);
-
-  const handleCopyPaymentValue = async (targetKey, text) => {
-    if (!text) return;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
-      } else {
-        const textarea = document.createElement('textarea');
-        textarea.value = text;
-        textarea.style.position = 'fixed';
-        textarea.style.opacity = '0';
-        document.body.appendChild(textarea);
-        textarea.select();
-        document.execCommand('copy');
-        document.body.removeChild(textarea);
-      }
-      setCopiedPaymentTarget(targetKey);
-    } catch (err) {
-      console.error('Erro ao copiar dados de pagamento:', err);
-    }
-  };
 
   useEffect(() => {
     if (!talent) return;
@@ -404,6 +357,18 @@ export default function TalentOverviewModal({
       : [talent.category || 'Modelo'];
   const statusStyle =
     STATUS_BADGE_MAP[talent.status] || STATUS_BADGE_MAP.Ativo;
+  const isStandBy =
+    String(talent.status || '').trim().toLowerCase() === 'stand by';
+
+  const handleClickActivate = async () => {
+    if (!onActivateTalent || isActivating) return;
+    setIsActivating(true);
+    try {
+      await onActivateTalent(talent);
+    } finally {
+      setIsActivating(false);
+    }
+  };
 
   const overview = talent.overview || {};
   const currentSection =
@@ -434,142 +399,6 @@ export default function TalentOverviewModal({
     telefone: talent.attributes?.phone || '—',
     ...(overview.info || {}),
   };
-
-  const emergencyContactsList = (() => {
-    if (
-      Array.isArray(talent.emergencyContacts) &&
-      talent.emergencyContacts.length > 0
-    ) {
-      return talent.emergencyContacts
-        .filter((c) => c && (c.name || c.phone || c.relation))
-        .map((c, idx) => ({
-          id: c.id || idx,
-          relation: c.relation || 'Contato',
-          name: c.name || 'Não informado',
-          phone: c.phone || 'Não informado',
-        }));
-    }
-    if (
-      Array.isArray(talent.personal?.relatedContacts) &&
-      talent.personal.relatedContacts.length > 0
-    ) {
-      return talent.personal.relatedContacts
-        .filter((c) => c && (c.name || c.phone))
-        .map((c, idx) => ({
-          id: c.id || idx,
-          relation: c.relation || 'Contato',
-          name: c.name || 'Não informado',
-          phone: c.phone
-            ? `${c.ddi ? `${c.ddi} ` : ''}${c.phone}`.trim()
-            : 'Não informado',
-        }));
-    }
-    return [];
-  })();
-
-  const resolvedPix = (() => {
-    const p = talent.paymentInfo;
-    if (p?.pix && typeof p.pix === 'object') {
-      const { keyType = '', pixKey = '', holderName = '' } = p.pix;
-      if (pixKey || holderName) {
-        return { keyType, pixKey, holderName };
-      }
-    }
-    if (p && (p.method === 'pix' || p.method === 'both' || p.pixKey)) {
-      const holderName = p.pixHolderName || p.holderName || '';
-      if (p.pixKey || holderName) {
-        return {
-          keyType: p.keyType || '',
-          pixKey: p.pixKey || '',
-          holderName,
-        };
-      }
-    }
-    return null;
-  })();
-
-  const resolvedBank = (() => {
-    const p = talent.paymentInfo;
-    if (p?.bank && typeof p.bank === 'object') {
-      const b = p.bank;
-      if (
-        b.bankName ||
-        b.agency ||
-        b.accountNumber ||
-        b.holderName ||
-        b.holderDocument
-      ) {
-        return {
-          bankName: b.bankName || '',
-          accountType: b.accountType || '',
-          agency: b.agency || '',
-          accountNumber: b.accountNumber || '',
-          holderName: b.holderName || '',
-          holderDocument: b.holderDocument || '',
-        };
-      }
-    }
-    if (
-      p &&
-      (p.method === 'bank' ||
-        p.method === 'both' ||
-        p.bankName ||
-        p.accountNumber)
-    ) {
-      if (
-        p.bankName ||
-        p.agency ||
-        p.accountNumber ||
-        (p.method === 'bank' && p.holderName) ||
-        p.holderDocument
-      ) {
-        return {
-          bankName: p.bankName || '',
-          accountType: p.accountType || '',
-          agency: p.agency || '',
-          accountNumber: p.accountNumber || '',
-          holderName: p.holderName || '',
-          holderDocument: p.holderDocument || '',
-        };
-      }
-    }
-    const legacyAccount = Array.isArray(talent.bankAccounts)
-      ? talent.bankAccounts.find((b) => b && (b.bankName || b.accountNumber))
-      : null;
-    if (!legacyAccount) return null;
-    return {
-      bankName: legacyAccount.bankName || '',
-      accountType:
-        legacyAccount.accountType === 'checking'
-          ? 'Conta Corrente'
-          : legacyAccount.accountType === 'savings'
-          ? 'Conta Poupança'
-          : legacyAccount.accountType || '',
-      agency: legacyAccount.branch || '',
-      accountNumber: legacyAccount.accountNumber || '',
-      holderName: legacyAccount.beneficiary || '',
-      holderDocument: legacyAccount.notes || '',
-    };
-  })();
-
-  const pixCopyString = resolvedPix?.pixKey || resolvedPix?.holderName || '';
-
-  const bankCopyString = resolvedBank
-    ? [
-        resolvedBank.bankName ? `Banco: ${resolvedBank.bankName}` : '',
-        resolvedBank.accountType ? `Tipo: ${resolvedBank.accountType}` : '',
-        resolvedBank.agency ? `Agência: ${resolvedBank.agency}` : '',
-        resolvedBank.accountNumber
-          ? `Conta: ${resolvedBank.accountNumber}`
-          : '',
-        resolvedBank.holderName ? `Titular: ${resolvedBank.holderName}` : '',
-        resolvedBank.holderDocument
-          ? `CPF/CNPJ: ${resolvedBank.holderDocument}`
-          : '',
-      ]
-        .filter(Boolean)
-        .join(' | ')
-    : '';
 
   const sectionItems =
     currentSection.key === 'compo'
@@ -724,6 +553,39 @@ export default function TalentOverviewModal({
           </button>
         </div>
 
+        {/* Banner de Revisão para Talentos em Stand by */}
+        {isStandBy && onActivateTalent && (
+          <div className="px-5 py-2.5 bg-[#141417] border-b border-[#27272A] shrink-0">
+            <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <Clock className="w-4 h-4 text-amber-400 shrink-0" />
+                <span className="text-xs font-medium text-amber-400">
+                  Cadastro em Stand by — revise os dados abaixo para ativar.
+                </span>
+              </div>
+              <button
+                type="button"
+                data-drawer-footer-btn="approve"
+                disabled={isActivating}
+                onClick={handleClickActivate}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+              >
+                {isActivating ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Ativando...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    <span>Tornar Ativo</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        )}
+
         {/* Barra de Navegação das Seções */}
         <div className="px-4 py-2.5 bg-[#141417]/70 border-b border-[#27272A] flex items-center gap-1.5 overflow-x-auto shrink-0">
           {OVERVIEW_SECTIONS.map((sec) => {
@@ -767,221 +629,13 @@ export default function TalentOverviewModal({
         {/* Conteúdo da Seção */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {activeTab === 'Info' ? (
-            <div className="space-y-5">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {INFO_FIELD_LABELS.map(([key, label]) => (
-                  <div
-                    key={key}
-                    className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-2.5"
-                  >
-                    <span className="block text-[10px] uppercase tracking-wider text-[#A1A1AA]">
-                      {label}
-                    </span>
-                    <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
-                      {mergedInfo[key] || '—'}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Contatos de Emergência */}
-              <div className="pt-4 border-t border-[#27272A] space-y-3">
-                <div className="flex items-center gap-2">
-                  <PhoneCall className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                  <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#71717A]">
-                    Contatos de Emergência
-                  </h4>
-                </div>
-
-                {emergencyContactsList.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                    {emergencyContactsList.map((contact) => (
-                      <div
-                        key={contact.id}
-                        className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-3 space-y-1.5"
-                      >
-                        <span className="inline-block px-2 py-0.5 rounded-md bg-[#09090B] border border-[#27272A] text-[10px] font-medium text-[#A1A1AA]">
-                          {contact.relation}
-                        </span>
-                        <p className="text-sm font-medium text-[#F4F4F5] break-words">
-                          {contact.name}
-                        </p>
-                        <p className="text-xs text-[#A1A1AA] tabular-nums">
-                          {contact.phone}
-                        </p>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-3 text-xs text-[#71717A]">
-                    Não informado
-                  </div>
-                )}
-              </div>
-
-              {/* Dados para Recebimento (PIX & Dados Bancários) */}
-              <div className="pt-4 border-t border-[#27272A] space-y-3">
-                <div className="flex items-center gap-2">
-                  <CreditCard className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                  <h4 className="text-[11px] font-semibold uppercase tracking-widest text-[#71717A]">
-                    Dados para Recebimento
-                  </h4>
-                </div>
-
-                {resolvedPix || resolvedBank ? (
-                  <div className="space-y-3">
-                    {resolvedPix && (
-                      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex items-center gap-2">
-                            <span className="px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
-                              PIX
-                            </span>
-                            {resolvedPix.keyType && (
-                              <span className="text-[11px] text-[#A1A1AA]">
-                                Tipo: {resolvedPix.keyType}
-                              </span>
-                            )}
-                          </div>
-
-                          {pixCopyString && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyPaymentValue('pix', pixCopyString)
-                              }
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
-                            >
-                              {copiedPaymentTarget === 'pix' ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-400" />
-                                  <span className="text-emerald-400">
-                                    Copiado!
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3 text-[#A1A1AA]" />
-                                  <span>Copiar</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Chave PIX
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-all">
-                              {resolvedPix.pixKey || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Recebedor
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
-                              {resolvedPix.holderName || 'Não informado'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {resolvedBank && (
-                      <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-3">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="inline-block px-2.5 py-0.5 rounded-full bg-[#09090B] border border-[#27272A] text-[10px] font-semibold uppercase tracking-wider text-[#FAFAFA]">
-                            Dados Bancários
-                          </span>
-
-                          {bankCopyString && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                handleCopyPaymentValue('bank', bankCopyString)
-                              }
-                              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
-                            >
-                              {copiedPaymentTarget === 'bank' ? (
-                                <>
-                                  <Check className="w-3 h-3 text-emerald-400" />
-                                  <span className="text-emerald-400">
-                                    Copiado!
-                                  </span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3 h-3 text-[#A1A1AA]" />
-                                  <span>Copiar</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Banco
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
-                              {resolvedBank.bankName || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Tipo de Conta
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5">
-                              {resolvedBank.accountType || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Agência
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                              {resolvedBank.agency || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Conta
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                              {resolvedBank.accountNumber || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              Titular
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 break-words">
-                              {resolvedBank.holderName || 'Não informado'}
-                            </span>
-                          </div>
-                          <div>
-                            <span className="block text-[10px] uppercase tracking-wider text-[#71717A]">
-                              CPF / CNPJ
-                            </span>
-                            <span className="block text-sm font-medium text-[#F4F4F5] mt-0.5 tabular-nums">
-                              {resolvedBank.holderDocument || 'Não informado'}
-                            </span>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="bg-[#141417] border border-[#27272A] rounded-xl px-3.5 py-3 text-xs text-[#71717A]">
-                    Não informado
-                  </div>
-                )}
-              </div>
-            </div>
+            <TalentInfoTab
+              talent={talent}
+              displayName={displayName}
+              fullName={fullName}
+              categories={categories}
+              mergedInfo={mergedInfo}
+            />
           ) : activeTab === 'Fotos' ? (
             <TalentPhotosManager
               talent={talent}

@@ -511,6 +511,55 @@ export default function Talentos({
     }
   };
 
+  const handleActivateTalent = async (talent) => {
+    if (!talent?.id) return;
+    const displayName = formatTitleCase(
+      talent.stageName || talent.fullName || 'Talento'
+    );
+
+    try {
+      await updateTalentStatus(talent.id, 'Ativo');
+      onTalentStatusUpdated?.(talent.id, 'Ativo');
+
+      if (overviewState.talent?.id === talent.id) {
+        setOverviewState((prev) => ({
+          ...prev,
+          talent: prev.talent
+            ? {
+                ...prev.talent,
+                status: 'Ativo',
+                personal: {
+                  ...prev.talent.personal,
+                  status: '1',
+                },
+                overview: {
+                  ...prev.talent.overview,
+                  info: {
+                    ...prev.talent.overview?.info,
+                    status: 'Ativo',
+                  },
+                },
+              }
+            : null,
+        }));
+      }
+
+      setToastMessage({
+        type: 'success',
+        title: 'Talento ativado com sucesso!',
+        subtitle: `${displayName} agora está com status Ativo.`,
+      });
+    } catch (err) {
+      console.error('Erro ao ativar talento:', err);
+      setToastMessage({
+        type: 'error',
+        title: 'Erro ao ativar talento',
+        subtitle:
+          err?.message || 'Não foi possível atualizar o status para Ativo.',
+      });
+    }
+  };
+
   const handleEditTalent = (talent) => {
     if (!talent?.id) return;
     setOverviewState({ talent: null, tab: 'Info' });
@@ -1250,6 +1299,7 @@ export default function Talentos({
         }
         onSharePolas={(t) => setPolasShareTalent(t || overviewState.talent)}
         onEditTalent={handleEditTalent}
+        onActivateTalent={handleActivateTalent}
         onRequestDelete={requestDeleteSingle}
       />
 

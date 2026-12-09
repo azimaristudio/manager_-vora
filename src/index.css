@@ -323,7 +323,7 @@ html[data-theme='light']
 html[data-theme='light']
   .text-\[\#F4F4F5\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-theme-control='true']):not([data-theme-control='true'] *):not(.photo-overlay-badge),
 html[data-theme='light']
-  .text-white:not(.theme-dark-preserve):not(.theme-dark-preserve *):not(.bg-red-500):not(.bg-red-600):not(.bg-black\/75):not([data-drawer-tab='active']):not([data-drawer-tab='active'] *),
+  .text-white:not(.theme-dark-preserve):not(.theme-dark-preserve *):not(.bg-red-500):not(.bg-red-600):not(.bg-emerald-600):not(.bg-black\/75):not([data-drawer-tab='active']):not([data-drawer-tab='active'] *):not([data-drawer-footer-btn='approve']):not([data-drawer-footer-btn='approve'] *),
 html[data-theme='light']
   .text-zinc-200:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
@@ -582,6 +582,21 @@ html[data-theme='light'] #root [data-drawer-footer-btn='danger']:hover {
   background-color: rgba(239, 68, 68, 0.08) !important;
   border-color: rgba(220, 38, 38, 0.35) !important;
   color: #dc2626 !important;
+}
+
+html[data-theme='light'] #root [data-drawer-footer-btn='approve'] {
+  background-color: #059669 !important;
+  border-color: #059669 !important;
+  color: #ffffff !important;
+}
+
+html[data-theme='light'] #root [data-drawer-footer-btn='approve']:hover {
+  background-color: #10b981 !important;
+  border-color: #10b981 !important;
+}
+
+html[data-theme='light'] #root [data-drawer-footer-btn='approve'] * {
+  color: #ffffff !important;
 }
 
 /* Semantic Status & Error Contrast Tuning in Light Mode */
