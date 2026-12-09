@@ -227,20 +227,26 @@ export default function MediaUploadForm({
           />
 
           <div
-            className={`flex flex-wrap items-center justify-center gap-2 ${
-              compact ? 'w-full max-w-[240px]' : ''
-            }`}
+            className={
+              compact
+                ? 'flex flex-col gap-2 w-full max-w-[240px]'
+                : profilePhotoUrl && onEditProfilePhoto
+                ? 'grid grid-cols-2 gap-2 w-full max-w-sm'
+                : 'flex justify-center w-full'
+            }
           >
             <button
               type="button"
               onClick={() => profileInputRef.current?.click()}
               className={`${
                 compact
-                  ? 'flex-1 justify-center bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A]'
-                  : 'px-5 bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B]'
-              } py-2.5 text-[11px] font-medium uppercase tracking-wider rounded-lg shadow-xs flex items-center gap-2 transition-all cursor-pointer`}
+                  ? 'w-full bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A]'
+                  : profilePhotoUrl && onEditProfilePhoto
+                  ? 'w-full bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B]'
+                  : 'bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] px-5'
+              } h-10 px-3 text-xs font-medium uppercase tracking-wider rounded-lg shadow-xs flex items-center justify-center gap-2 whitespace-nowrap transition-all cursor-pointer`}
             >
-              <FolderOpen className="w-3.5 h-3.5" />
+              <FolderOpen className="w-4 h-4 shrink-0" />
               <span>SELECIONAR ARQUIVO</span>
             </button>
 
@@ -249,10 +255,10 @@ export default function MediaUploadForm({
                 type="button"
                 onClick={onEditProfilePhoto}
                 title="Cortar, dar zoom ou girar foto de perfil"
-                className="px-3.5 py-2.5 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-[11px] font-medium uppercase tracking-wider rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
+                className="w-full h-10 px-3 bg-transparent hover:bg-[#27272A]/60 text-[#F4F4F5] border border-[#27272A] text-xs font-medium uppercase tracking-wider rounded-lg flex items-center justify-center gap-2 whitespace-nowrap transition-colors cursor-pointer"
               >
-                <Crop className="w-3.5 h-3.5 text-[#A1A1AA]" />
-                <span>Editar foto</span>
+                <Crop className="w-4 h-4 shrink-0 text-[#A1A1AA]" />
+                <span>EDITAR FOTO</span>
               </button>
             )}
           </div>

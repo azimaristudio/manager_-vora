@@ -2436,24 +2436,25 @@ export default function FichaOnline() {
                       <button
                         type="button"
                         onClick={handleOpenProfileEditor}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium transition-colors cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs font-medium inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                       >
-                        <Crop className="w-3.5 h-3.5" />
+                        <Crop className="w-4 h-4 shrink-0" />
                         <span>Ajustar foto</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => profileInputRef.current?.click()}
-                        className="px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs text-[#F4F4F5] transition-colors cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                       >
-                        Trocar foto
+                        <Camera className="w-4 h-4 shrink-0 text-[#A1A1AA]" />
+                        <span>Trocar foto</span>
                       </button>
                       <button
                         type="button"
                         onClick={handleClearProfilePhoto}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-xs text-[#A1A1AA] transition-colors cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-transparent border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-xs font-medium text-[#A1A1AA] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" />
+                        <X className="w-4 h-4 shrink-0" />
                         <span>Remover</span>
                       </button>
                     </div>
