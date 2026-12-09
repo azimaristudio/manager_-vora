@@ -98,6 +98,7 @@ export default function TalentCard({
       <div className="relative w-full aspect-[3/4] bg-[#09090B] border-b border-[#27272A] overflow-hidden">
         <button
           type="button"
+          data-card-checkbox={isSelected ? 'checked' : 'unchecked'}
           onClick={(e) => {
             e.stopPropagation();
             onToggleSelect?.(talent.id);
@@ -121,6 +122,7 @@ export default function TalentCard({
         >
           <button
             type="button"
+            data-card-menu-btn="true"
             onClick={() => setMenuOpen((prev) => !prev)}
             aria-label={`Ações para ${displayName}`}
             className="p-1.5 rounded-lg bg-[#09090B]/75 hover:bg-[#141417] border border-white/15 text-[#F4F4F5] transition-colors cursor-pointer"
@@ -210,8 +212,14 @@ export default function TalentCard({
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full bg-gradient-to-b from-[#18181B] via-[#121215] to-[#09090B] flex flex-col items-center justify-center p-4 text-center">
-            <div className="w-16 h-16 rounded-full border border-[#27272A] bg-[#09090B]/90 flex items-center justify-center shadow-inner">
+          <div
+            data-card-placeholder="true"
+            className="w-full h-full bg-gradient-to-b from-[#18181B] via-[#121215] to-[#09090B] flex flex-col items-center justify-center p-4 text-center"
+          >
+            <div
+              data-card-initials="true"
+              className="w-16 h-16 rounded-full border border-[#27272A] bg-[#09090B]/90 flex items-center justify-center shadow-inner"
+            >
               <span className="font-serif text-xl font-semibold tracking-wider text-[#F4F4F5]">
                 {initials}
               </span>

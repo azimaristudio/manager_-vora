@@ -36,6 +36,12 @@ import ImportTalentsModal from '../components/ImportTalentsModal';
 import { TalentCardSkeleton } from '../components/ui/Skeleton';
 import { INITIAL_NORMALIZED_FILTERS } from '../data/mockFilters';
 import {
+  matchesFilterCategory,
+  normalizeText,
+  STATUS_MAP_BY_OPTION,
+  STATUS_OPTION_BY_LABEL,
+} from '../utils/talentFilterUtils';
+import {
   deleteTalent,
   deleteTalentsBatch,
   updateTalentStatus,
@@ -46,25 +52,9 @@ import { useAuth } from '../context/AuthContext';
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 const PAGE_SIZE = 12;
 
-const normalizeText = (value) =>
-  String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-
-const STATUS_MAP_BY_OPTION = {
-  '1': 'Ativo',
-  '-1': 'Stand by',
-  '0': 'Inativo',
-};
-
-const STATUS_OPTION_BY_LABEL = {
-  ativo: '1',
-  'stand by': '-1',
-  standby: '-1',
-  inativo: '0',
-};
+function createDefaultTalentosFilters() {
+  return cloneFilters(INITIAL_NORMALIZED_FILTERS, true);
+}
 
 function toDateSafe(value) {
   if (!value) return null;
@@ -92,210 +82,6 @@ function isTalentCreatedThisMonth(talent, referenceNow = new Date()) {
     createdDate.getMonth() === referenceNow.getMonth() &&
     createdDate.getFullYear() === referenceNow.getFullYear()
   );
-}
-
-const CATEGORY_MAP_BY_OPTION = {
-  '1': 'Modelo',
-  '2': 'Ator',
-  '3': 'Celebridade',
-};
-
-function createDefaultTalentosFilters() {
-  return INITIAL_NORMALIZED_FILTERS.map((cat) => {
-    const clearDefaults = cat.id === 'status';
-    return {
-      ...cat,
-      components: cat.components.map((comp) => ({
-        ...comp,
-        options: comp.options.map((opt) => ({
-          ...opt,
-          selected: clearDefaults ? false : Boolean(opt.selected),
-        })),
-      })),
-    };
-  });
-}
-
-function matchesFilterCategory(talent, category) {
-  const attrs = talent.attributes || {};
-  const info = talent.overview?.info || {};
-  const overview = talent.overview || {};
-
-  if (category.id === 'age') {
-    const fromComp = category.components.find((c) => c.name === 'from');
-    const toComp = category.components.find((c) => c.name === 'to');
-    const fromOpt = fromComp?.options.find((o) => o.selected && o.value !== '');
-    const toOpt = toComp?.options.find((o) => o.selected && o.value !== '');
-    if (!fromOpt && !toOpt) return true;
-    const age = Number(attrs.age);
-    if (!Number.isFinite(age)) return false;
-    if (fromOpt && age < Number(fromOpt.value)) return false;
-    if (toOpt && age > Number(toOpt.value)) return false;
-    return true;
-  }
-
-  if (category.id === 'height') {
-    const fromComp = category.components.find((c) => c.name === 'from');
-    const toComp = category.components.find((c) => c.name === 'to');
-    const fromOpt = fromComp?.options.find((o) => o.selected && o.value !== '');
-    const toOpt = toComp?.options.find((o) => o.selected && o.value !== '');
-    if (!fromOpt && !toOpt) return true;
-    const height = Number(attrs.height);
-    if (!Number.isFinite(height)) return false;
-    if (fromOpt && height < Number(fromOpt.value)) return false;
-    if (toOpt && height > Number(toOpt.value)) return false;
-    return true;
-  }
-
-  for (const comp of category.components) {
-    const selectedValues = comp.options
-      .filter((opt) => opt.selected && opt.value !== '')
-      .map((opt) => String(opt.value));
-
-    if (selectedValues.length === 0) continue;
-
-    switch (category.id) {
-      case 'office': {
-        const officeId = String(talent.officeId || '2848');
-        if (!selectedValues.includes(officeId)) return false;
-        break;
-      }
-      case 'status': {
-        const allowed = selectedValues.map((v) => STATUS_MAP_BY_OPTION[v]);
-        if (!allowed.includes(talent.status || 'Ativo')) return false;
-        break;
-      }
-      case 'category': {
-        const allowed = selectedValues.map((v) =>
-          normalizeText(CATEGORY_MAP_BY_OPTION[v])
-        );
-        const talentCats =
-          Array.isArray(talent.categories) && talent.categories.length > 0
-            ? talent.categories
-            : [talent.category || 'Modelo'];
-        const hasMatch = talentCats.some((c) =>
-          allowed.includes(normalizeText(c))
-        );
-        if (!hasMatch) return false;
-        break;
-      }
-      case 'tags': {
-        const talentTags = Array.isArray(attrs.tags) ? attrs.tags : [];
-        const hasMatch = selectedValues.some((val) =>
-          val === '0'
-            ? talentTags.length === 0
-            : talentTags.some((t) => normalizeText(t) === normalizeText(val))
-        );
-        if (!hasMatch) return false;
-        break;
-      }
-      case 'gender': {
-        if (!selectedValues.includes(String(attrs.gender || ''))) return false;
-        break;
-      }
-      case 'gender_identity': {
-        if (!selectedValues.includes(String(attrs.genderIdentity || ''))) {
-          return false;
-        }
-        break;
-      }
-      case 'ethnicity': {
-        if (!selectedValues.includes(String(attrs.ethnicity || ''))) return false;
-        break;
-      }
-      case 'skin_tone': {
-        if (!selectedValues.includes(String(attrs.skinTone || ''))) return false;
-        break;
-      }
-      case 'eyes': {
-        const val = normalizeText(attrs.eyes || info.olhos);
-        if (!selectedValues.some((s) => normalizeText(s) === val)) return false;
-        break;
-      }
-      case 'hair': {
-        const val = normalizeText(attrs.hair || info.cabelo);
-        if (!selectedValues.some((s) => normalizeText(s) === val)) return false;
-        break;
-      }
-      case 'hair_kind': {
-        if (!selectedValues.includes(String(attrs.hairKind || ''))) return false;
-        break;
-      }
-      case 'shirt': {
-        if (!selectedValues.includes(String(attrs.shirt || ''))) return false;
-        break;
-      }
-      case 'shoes': {
-        const shoesVal = Number(attrs.sapato);
-        if (!Number.isFinite(shoesVal) || shoesVal < Number(selectedValues[0])) {
-          return false;
-        }
-        break;
-      }
-      case 'jeans': {
-        const manequimVal = Number(attrs.manequim);
-        if (
-          !Number.isFinite(manequimVal) ||
-          manequimVal < Number(selectedValues[0])
-        ) {
-          return false;
-        }
-        break;
-      }
-      case 'talent_gallery': {
-        const galleryItems = Array.isArray(overview[comp.name])
-          ? overview[comp.name]
-          : [];
-        const target = selectedValues[0];
-        if (target === '1' && galleryItems.length === 0) return false;
-        if (target === '0' && galleryItems.length > 0) return false;
-        break;
-      }
-      case 'skills': {
-        const skills = Array.isArray(attrs.skills) ? attrs.skills : [];
-        if (!selectedValues.some((val) => skills.includes(val))) return false;
-        break;
-      }
-      case 'languages': {
-        const langs = Array.isArray(attrs.languages) ? attrs.languages : [];
-        if (
-          !selectedValues.some((val) =>
-            langs.some((l) => normalizeText(l) === normalizeText(val))
-          )
-        ) {
-          return false;
-        }
-        break;
-      }
-      case 'cities': {
-        if (
-          comp.name === 'country' &&
-          !selectedValues.includes(String(attrs.country || '30'))
-        ) {
-          return false;
-        }
-        if (
-          comp.name === 'state' &&
-          !selectedValues.includes(String(attrs.state || ''))
-        ) {
-          return false;
-        }
-        break;
-      }
-      case 'licensing': {
-        if (!selectedValues.includes(String(attrs.licensing ?? ''))) return false;
-        break;
-      }
-      case 'infosheet': {
-        if (!selectedValues.includes(String(attrs.infosheet ?? ''))) return false;
-        break;
-      }
-      default:
-        break;
-    }
-  }
-
-  return true;
 }
 
 export default function Talentos({
@@ -1139,6 +925,7 @@ export default function Talentos({
             <label className="inline-flex items-center gap-2 text-xs text-[#F4F4F5] cursor-pointer select-none">
               <input
                 type="checkbox"
+                data-filter-checkbox="true"
                 checked={allFilteredSelected}
                 onChange={toggleSelectAll}
                 className="w-4 h-4 rounded-xs accent-[#FAFAFA] cursor-pointer"

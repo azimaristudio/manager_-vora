@@ -5,6 +5,24 @@
     <link rel="icon" type="image/png" href="/mini_posemanager.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Pose Manager</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('pose_theme');
+          var theme =
+            saved === 'light' || saved === 'dark'
+              ? saved
+              : window.matchMedia &&
+                window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light';
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          root.classList.toggle('dark', theme === 'dark');
+          root.classList.toggle('light', theme === 'light');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

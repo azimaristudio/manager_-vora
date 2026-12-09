@@ -12,6 +12,8 @@ export type FilterName =
   | 'gender_identity'
   | 'age'
   | 'height'
+  | 'hips'
+  | 'waist'
   | 'ethnicity'
   | 'skin_tone'
   | 'eyes'
@@ -41,12 +43,20 @@ export type FilterComponentType =
   | 'multiselect'
   | 'select'
   | 'input'
+  | 'range'
   | 'abbreviatedMultiselect'
   | 'custom-select'
   | 'radio'
   | 'contract_range_component'
   | 'date_range'
   | '';
+
+export interface FilterRangePreset {
+  id: string;
+  label: string;
+  min?: string;
+  max?: string;
+}
 
 /**
  * Representa uma opção individual dentro de um componente de filtro (select, multiselect, etc.)
@@ -97,6 +107,13 @@ export interface LegacyFilterComponent {
   cols?: number;
   /** Presente em `contract` */
   value?: string | ContractRangeValue;
+  /** Campos de faixa numérica (Altura, Quadril, Cintura, Idade) */
+  unit?: string;
+  minValue?: string;
+  maxValue?: string;
+  minPlaceholder?: string;
+  maxPlaceholder?: string;
+  presets?: FilterRangePreset[];
 }
 
 /**
@@ -141,6 +158,12 @@ export interface NormalizedFilterComponent {
   type: Exclude<FilterComponentType, ''> | 'gallery_status';
   allowSelectAll: boolean;
   options: NormalizedFilterOption[];
+  unit?: string;
+  minValue?: string;
+  maxValue?: string;
+  minPlaceholder?: string;
+  maxPlaceholder?: string;
+  presets?: FilterRangePreset[];
 }
 
 export interface NormalizedFilterCategory {

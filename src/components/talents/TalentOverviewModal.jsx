@@ -604,7 +604,10 @@ export default function TalentOverviewModal({
                   {displayName}
                 </h2>
                 {talent.code && (
-                  <span className="px-2 py-0.5 rounded-md bg-[#09090B] border border-[#27272A] text-[11px] font-mono text-[#A1A1AA]">
+                  <span
+                    data-drawer-code="true"
+                    className="px-2 py-0.5 rounded-md bg-[#09090B] border border-[#27272A] text-[11px] font-mono text-[#A1A1AA]"
+                  >
                     {talent.code}
                   </span>
                 )}
@@ -639,6 +642,7 @@ export default function TalentOverviewModal({
 
           <button
             type="button"
+            data-drawer-close="true"
             onClick={onClose}
             aria-label="Fechar panorama"
             className="p-2 rounded-lg bg-[#09090B] border border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 transition-colors cursor-pointer shrink-0"
@@ -665,6 +669,7 @@ export default function TalentOverviewModal({
               <button
                 key={sec.id}
                 type="button"
+                data-drawer-tab={isActive ? 'active' : 'inactive'}
                 onClick={() => setActiveTab(sec.id)}
                 className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
                   isActive
@@ -1061,6 +1066,7 @@ export default function TalentOverviewModal({
             {onRequestDelete && (
               <button
                 type="button"
+                data-drawer-footer-btn="danger"
                 onClick={() => onRequestDelete(talent)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-zinc-400 hover:text-red-400 hover:bg-red-500/10 border border-transparent hover:border-red-500/20 text-xs font-medium transition-colors cursor-pointer"
               >
@@ -1071,6 +1077,7 @@ export default function TalentOverviewModal({
             {onEditTalent && (
               <button
                 type="button"
+                data-drawer-footer-btn="outline"
                 onClick={() => onEditTalent(talent)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
               >
@@ -1081,6 +1088,7 @@ export default function TalentOverviewModal({
             {onSharePolas && (
               <button
                 type="button"
+                data-drawer-footer-btn="outline"
                 onClick={() => onSharePolas(talent)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
               >
@@ -1091,6 +1099,7 @@ export default function TalentOverviewModal({
             {onOpenCompoMake && (
               <button
                 type="button"
+                data-drawer-footer-btn="outline"
                 onClick={() => onOpenCompoMake(talent)}
                 className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] text-[#F4F4F5] hover:bg-[#27272A]/60 text-xs font-medium transition-colors cursor-pointer"
               >
@@ -1116,7 +1125,7 @@ export default function TalentOverviewModal({
             e.stopPropagation();
             setLightboxState(null);
           }}
-          className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-6 animate-content-fade"
+          className="fixed inset-0 z-[60] bg-black/90 backdrop-blur-sm flex flex-col justify-between p-4 sm:p-6 animate-content-fade theme-dark-preserve"
           role="dialog"
           aria-modal="true"
           aria-label={activeLightboxItem.label || 'Visualização em tela cheia'}

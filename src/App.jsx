@@ -22,6 +22,7 @@ import Talentos from './pages/Talentos';
 import FichaOnline from './pages/FichaOnline';
 import AtualizarPolas from './pages/AtualizarPolas';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { ThemeProvider } from './context/ThemeContext';
 import { auth } from './firebase';
 import { subscribeToTalents } from './services/talentsService';
 
@@ -618,10 +619,12 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <AppRoutes />
-      </AuthProvider>
-    </BrowserRouter>
+    <ThemeProvider>
+      <BrowserRouter>
+        <AuthProvider>
+          <AppRoutes />
+        </AuthProvider>
+      </BrowserRouter>
+    </ThemeProvider>
   );
 }

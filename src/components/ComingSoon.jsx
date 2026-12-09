@@ -5,7 +5,7 @@ export default function ComingSoon({ moduleName = 'Módulo' }) {
   const navigate = useNavigate();
 
   return (
-    <div className="fixed inset-x-0 bottom-0 top-16 z-20 overflow-hidden flex items-center justify-center bg-[#09090B]">
+    <div className="fixed inset-x-0 bottom-0 top-16 z-20 overflow-hidden flex items-center justify-center bg-[#09090B] theme-dark-preserve">
       {/* Looping background video */}
       <video
         autoPlay

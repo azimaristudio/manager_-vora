@@ -29,6 +29,11 @@ import {
   Filter,
 } from 'lucide-react';
 import { INITIAL_NORMALIZED_FILTERS } from '../data/mockFilters';
+import {
+  collectDynamicLocationOptions,
+  countMatchingTalentsForOption,
+  normalizeText,
+} from '../utils/talentFilterUtils';
 
 const CATEGORY_ICONS = {
   office: Building2,
@@ -39,6 +44,8 @@ const CATEGORY_ICONS = {
   gender_identity: Users,
   age: Calendar,
   height: Ruler,
+  hips: Ruler,
+  waist: Ruler,
   ethnicity: Globe,
   skin_tone: Palette,
   eyes: Eye,
@@ -55,80 +62,26 @@ const CATEGORY_ICONS = {
   infosheet: FileText,
 };
 
-const normalizeText = (value) =>
-  String(value || '')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .trim();
-
-export function cloneFilters(source = INITIAL_NORMALIZED_FILTERS, clearAll = false) {
+export function cloneFilters(
+  source = INITIAL_NORMALIZED_FILTERS,
+  clearAll = false
+) {
   return source.map((cat) => ({
     ...cat,
     components: cat.components.map((comp) => ({
       ...comp,
-      options: comp.options.map((opt) => ({
+      ...(comp.type === 'range'
+        ? {
+            minValue: clearAll ? '' : comp.minValue || '',
+            maxValue: clearAll ? '' : comp.maxValue || '',
+          }
+        : {}),
+      options: (comp.options || []).map((opt) => ({
         ...opt,
         selected: clearAll ? false : Boolean(opt.selected),
       })),
     })),
   }));
-}
-
-function countMatchingTalents(talents, categoryId, optionValue) {
-  if (!Array.isArray(talents) || talents.length === 0) return 0;
-
-  return talents.filter((talent) => {
-    const attrs = talent.attributes || {};
-    const info = talent.overview?.info || {};
-
-    switch (categoryId) {
-      case 'office': {
-        const officeId = String(talent.officeId || '2848');
-        return officeId === String(optionValue);
-      }
-      case 'status': {
-        const map = { '1': 'Ativo', '-1': 'Stand by', '0': 'Inativo' };
-        return talent.status === map[String(optionValue)];
-      }
-      case 'category': {
-        const map = { '1': 'Modelo', '2': 'Ator', '3': 'Celebridade' };
-        const target = map[String(optionValue)];
-        const cats =
-          Array.isArray(talent.categories) && talent.categories.length > 0
-            ? talent.categories
-            : [talent.category].filter(Boolean);
-        return cats.some((c) => normalizeText(c) === normalizeText(target));
-      }
-      case 'tags': {
-        const tags = Array.isArray(attrs.tags) ? attrs.tags : [];
-        if (String(optionValue) === '0') return tags.length === 0;
-        return tags.some((t) => normalizeText(t) === normalizeText(optionValue));
-      }
-      case 'ethnicity':
-        return normalizeText(attrs.ethnicity) === normalizeText(optionValue);
-      case 'skin_tone':
-        return String(attrs.skinTone || '') === String(optionValue);
-      case 'eyes':
-        return normalizeText(attrs.eyes || info.olhos) === normalizeText(optionValue);
-      case 'hair':
-        return normalizeText(attrs.hair || info.cabelo) === normalizeText(optionValue);
-      case 'hair_kind':
-        return normalizeText(attrs.hairKind) === normalizeText(optionValue);
-      case 'skills': {
-        const skills = Array.isArray(attrs.skills) ? attrs.skills : [];
-        return skills.some((s) => String(s) === String(optionValue));
-      }
-      case 'languages': {
-        const langs = Array.isArray(attrs.languages) ? attrs.languages : [];
-        return langs.some((l) => normalizeText(l) === normalizeText(optionValue));
-      }
-      case 'licensing':
-        return String(attrs.licensing ?? '') === String(optionValue);
-      default:
-        return false;
-    }
-  }).length;
 }
 
 export default function FilterSidebar({
@@ -152,6 +105,11 @@ export default function FilterSidebar({
   });
 
   const filters = controlledFilters || internalFilters;
+
+  const dynamicLocations = useMemo(
+    () => collectDynamicLocationOptions(talents),
+    [talents]
+  );
 
   const updateFilters = (updater) => {
     const next = typeof updater === 'function' ? updater(filters) : updater;
@@ -218,7 +176,12 @@ export default function FilterSidebar({
     );
   };
 
-  const handleSelectChange = (categoryId, componentName, selectedValue) => {
+  const handleSelectChange = (
+    categoryId,
+    componentName,
+    selectedValue,
+    mergedOptions = null
+  ) => {
     updateFilters((prev) =>
       prev.map((cat) => {
         if (cat.id !== categoryId) return cat;
@@ -226,9 +189,13 @@ export default function FilterSidebar({
           ...cat,
           components: cat.components.map((comp) => {
             if (comp.name !== componentName) return comp;
+            const sourceOptions =
+              Array.isArray(mergedOptions) && mergedOptions.length > 0
+                ? mergedOptions
+                : comp.options;
             return {
               ...comp,
-              options: comp.options.map((opt) => ({
+              options: sourceOptions.map((opt) => ({
                 ...opt,
                 selected: selectedValue !== '' && opt.value === selectedValue,
               })),
@@ -239,12 +206,38 @@ export default function FilterSidebar({
     );
   };
 
-  const countCategoryActive = (category) =>
-    category.components.reduce(
-      (acc, comp) =>
-        acc + comp.options.filter((opt) => opt.selected && opt.value !== '').length,
-      0
+  const handleRangeChange = (categoryId, componentName, nextMin, nextMax) => {
+    updateFilters((prev) =>
+      prev.map((cat) => {
+        if (cat.id !== categoryId) return cat;
+        return {
+          ...cat,
+          components: cat.components.map((comp) => {
+            if (comp.name !== componentName) return comp;
+            return {
+              ...comp,
+              minValue: nextMin,
+              maxValue: nextMax,
+            };
+          }),
+        };
+      })
     );
+  };
+
+  const countCategoryActive = (category) =>
+    category.components.reduce((acc, comp) => {
+      if (comp.type === 'range') {
+        const hasMin = String(comp.minValue || '').trim() !== '';
+        const hasMax = String(comp.maxValue || '').trim() !== '';
+        return acc + (hasMin || hasMax ? 1 : 0);
+      }
+      return (
+        acc +
+        (comp.options || []).filter((opt) => opt.selected && opt.value !== '')
+          .length
+      );
+    }, 0);
 
   const totalActiveCount = useMemo(
     () => filters.reduce((sum, cat) => sum + countCategoryActive(cat), 0),
@@ -257,11 +250,52 @@ export default function FilterSidebar({
     if (!normalizedQuery) return filters;
     return filters.filter((cat) => {
       if (normalizeText(cat.title).includes(normalizedQuery)) return true;
-      return cat.components.some((comp) =>
-        comp.options.some((opt) => normalizeText(opt.label).includes(normalizedQuery))
-      );
+      return cat.components.some((comp) => {
+        if (
+          (comp.options || []).some((opt) =>
+            normalizeText(opt.label).includes(normalizedQuery)
+          )
+        ) {
+          return true;
+        }
+        if (
+          Array.isArray(comp.presets) &&
+          comp.presets.some((preset) =>
+            normalizeText(preset.label).includes(normalizedQuery)
+          )
+        ) {
+          return true;
+        }
+        return false;
+      });
     });
   }, [filters, normalizedQuery]);
+
+  const getComponentOptions = (categoryId, comp) => {
+    const baseOptions = comp.options || [];
+    if (categoryId !== 'cities') return baseOptions;
+
+    const existingValues = new Set(
+      baseOptions.map((o) => normalizeText(o.value))
+    );
+    if (comp.name === 'country' && dynamicLocations.extraCountries.length > 0) {
+      return [
+        ...baseOptions,
+        ...dynamicLocations.extraCountries.filter(
+          (o) => !existingValues.has(normalizeText(o.value))
+        ),
+      ];
+    }
+    if (comp.name === 'state' && dynamicLocations.extraStates.length > 0) {
+      return [
+        ...baseOptions,
+        ...dynamicLocations.extraStates.filter(
+          (o) => !existingValues.has(normalizeText(o.value))
+        ),
+      ];
+    }
+    return baseOptions;
+  };
 
   return (
     <aside className={`w-full select-none ${className}`}>
@@ -325,7 +359,7 @@ export default function FilterSidebar({
           </div>
         </div>
 
-        {/* Lista Acordeão das 22 Categorias */}
+        {/* Lista Acordeão das 23 Categorias */}
         <div className="divide-y divide-[#27272A] max-h-[calc(100vh-250px)] overflow-y-auto">
           {visibleCategories.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-[#A1A1AA]">
@@ -370,23 +404,156 @@ export default function FilterSidebar({
                   {isExpanded && (
                     <div className="bg-[#09090B]/60 px-3.5 py-2.5 space-y-2.5 border-t border-[#27272A]">
                       {category.components.map((comp) => {
+                        if (comp.type === 'range') {
+                          const currentMin = String(comp.minValue || '');
+                          const currentMax = String(comp.maxValue || '');
+                          const hasRangeValue =
+                            currentMin.trim() !== '' || currentMax.trim() !== '';
+
+                          return (
+                            <div key={comp.name} className="space-y-2.5">
+                              {Array.isArray(comp.presets) &&
+                                comp.presets.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5">
+                                    {comp.presets.map((preset) => {
+                                      const presetMin = String(preset.min || '');
+                                      const presetMax = String(preset.max || '');
+                                      const isPresetActive =
+                                        currentMin === presetMin &&
+                                        currentMax === presetMax &&
+                                        (presetMin !== '' || presetMax !== '');
+
+                                      return (
+                                        <button
+                                          key={preset.id}
+                                          type="button"
+                                          data-filter-preset={
+                                            isPresetActive
+                                              ? 'active'
+                                              : 'inactive'
+                                          }
+                                          onClick={() =>
+                                            isPresetActive
+                                              ? handleRangeChange(
+                                                  category.id,
+                                                  comp.name,
+                                                  '',
+                                                  ''
+                                                )
+                                              : handleRangeChange(
+                                                  category.id,
+                                                  comp.name,
+                                                  presetMin,
+                                                  presetMax
+                                                )
+                                          }
+                                          className={`px-2 py-1 rounded-md text-[11px] font-medium border transition-colors cursor-pointer ${
+                                            isPresetActive
+                                              ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B]'
+                                              : 'bg-[#09090B] border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500'
+                                          }`}
+                                        >
+                                          {preset.label}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                )}
+
+                              <div className="grid grid-cols-2 gap-2">
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-medium text-[#A1A1AA]">
+                                    De / Mín{' '}
+                                    {comp.unit ? `(${comp.unit})` : ''}
+                                  </label>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="0"
+                                    value={currentMin}
+                                    onChange={(e) =>
+                                      handleRangeChange(
+                                        category.id,
+                                        comp.name,
+                                        e.target.value,
+                                        currentMax
+                                      )
+                                    }
+                                    placeholder={comp.minPlaceholder || 'Mín'}
+                                    className="w-full px-2.5 py-1.5 bg-[#09090B] border border-[#27272A] rounded-lg text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FAFAFA]/45 outline-none tabular-nums"
+                                  />
+                                </div>
+
+                                <div className="space-y-1">
+                                  <label className="block text-[10px] font-medium text-[#A1A1AA]">
+                                    Até / Máx{' '}
+                                    {comp.unit ? `(${comp.unit})` : ''}
+                                  </label>
+                                  <input
+                                    type="number"
+                                    inputMode="numeric"
+                                    min="0"
+                                    value={currentMax}
+                                    onChange={(e) =>
+                                      handleRangeChange(
+                                        category.id,
+                                        comp.name,
+                                        currentMin,
+                                        e.target.value
+                                      )
+                                    }
+                                    placeholder={comp.maxPlaceholder || 'Até'}
+                                    className="w-full px-2.5 py-1.5 bg-[#09090B] border border-[#27272A] rounded-lg text-xs text-[#F4F4F5] placeholder:text-[#71717A] focus:border-[#FAFAFA]/45 outline-none tabular-nums"
+                                  />
+                                </div>
+                              </div>
+
+                              {hasRangeValue && (
+                                <div className="flex justify-end">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleRangeChange(
+                                        category.id,
+                                        comp.name,
+                                        '',
+                                        ''
+                                      )
+                                    }
+                                    className="text-[10px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] transition-colors cursor-pointer"
+                                  >
+                                    Limpar faixa
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        }
+
+                        const compOptions = getComponentOptions(
+                          category.id,
+                          comp
+                        );
+
                         const allSelected =
-                          comp.options.length > 0 &&
-                          comp.options.every((opt) => opt.selected);
+                          compOptions.length > 0 &&
+                          compOptions.every((opt) => opt.selected);
 
                         if (
                           comp.type === 'multiselect' ||
                           comp.type === 'abbreviatedMultiselect'
                         ) {
                           const filteredOptions = normalizedQuery
-                            ? comp.options.filter(
+                            ? compOptions.filter(
                                 (opt) =>
                                   normalizeText(category.title).includes(
                                     normalizedQuery
                                   ) ||
-                                  normalizeText(opt.label).includes(normalizedQuery)
+                                  normalizeText(opt.label).includes(
+                                    normalizedQuery
+                                  )
                               )
-                            : comp.options;
+                            : compOptions;
 
                           return (
                             <div key={comp.name} className="space-y-1.5">
@@ -394,6 +561,7 @@ export default function FilterSidebar({
                                 <label className="flex items-center gap-2 text-xs font-medium text-[#F4F4F5] cursor-pointer pb-1.5 border-b border-[#27272A]">
                                   <input
                                     type="checkbox"
+                                    data-filter-checkbox="true"
                                     checked={allSelected}
                                     onChange={(e) =>
                                       handleToggleSelectAll(
@@ -410,11 +578,12 @@ export default function FilterSidebar({
 
                               <div className="space-y-1.5 pt-0.5 max-h-44 overflow-y-auto pr-1">
                                 {filteredOptions.map((opt) => {
-                                  const matchCount = countMatchingTalents(
-                                    talents,
-                                    category.id,
-                                    opt.value
-                                  );
+                                  const matchCount =
+                                    countMatchingTalentsForOption(
+                                      talents,
+                                      category.id,
+                                      opt.value
+                                    );
 
                                   return (
                                     <label
@@ -424,6 +593,7 @@ export default function FilterSidebar({
                                       <span className="flex items-center gap-2 min-w-0">
                                         <input
                                           type="checkbox"
+                                          data-filter-checkbox="true"
                                           checked={opt.selected}
                                           onChange={() =>
                                             handleToggleOption(
@@ -434,7 +604,9 @@ export default function FilterSidebar({
                                           }
                                           className="w-3.5 h-3.5 rounded-xs accent-[#FAFAFA] cursor-pointer shrink-0"
                                         />
-                                        <span className="truncate">{opt.label}</span>
+                                        <span className="truncate">
+                                          {opt.label}
+                                        </span>
                                       </span>
                                       {talents.length > 0 && (
                                         <span className="text-[10px] text-[#A1A1AA] tabular-nums shrink-0">
@@ -449,7 +621,7 @@ export default function FilterSidebar({
                           );
                         }
 
-                        const currentSelected = comp.options.find(
+                        const currentSelected = compOptions.find(
                           (opt) => opt.selected && opt.value !== ''
                         );
 
@@ -466,13 +638,14 @@ export default function FilterSidebar({
                                 handleSelectChange(
                                   category.id,
                                   comp.name,
-                                  e.target.value
+                                  e.target.value,
+                                  compOptions
                                 )
                               }
                               className="w-full px-2.5 py-1.5 bg-[#09090B] border border-[#27272A] rounded-lg text-xs text-[#F4F4F5] focus:border-[#FAFAFA]/45 outline-none cursor-pointer"
                             >
                               <option value="">Selecionar...</option>
-                              {comp.options
+                              {compOptions
                                 .filter((opt) => opt.value !== '')
                                 .map((opt) => (
                                   <option key={opt.value} value={opt.value}>

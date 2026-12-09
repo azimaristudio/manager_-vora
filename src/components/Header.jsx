@@ -16,6 +16,7 @@ import {
 import ContractsDropdown from './ContractsDropdown';
 import TasksDropdown from './TasksDropdown';
 import UserDropdown from './UserDropdown';
+import ThemeToggle from './ThemeToggle';
 import { useAuth } from '../context/AuthContext';
 
 const NAV_ITEMS = [
@@ -265,6 +266,8 @@ export default function Header({ onOpenCompoMake, onToggleMobileFilters }) {
               <LifeBuoy className="w-4 h-4" />
             </button>
           </div>
+
+          <ThemeToggle />
 
           {/* Menu do Usuário / Avatar */}
           <div

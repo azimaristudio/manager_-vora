@@ -19,6 +19,7 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
+import ThemeToggle from '../components/ThemeToggle';
 import { formatPhoneBR } from '../utils/masks';
 import {
   BUST_WAIST_HIPS_OPTIONS,
@@ -862,7 +863,10 @@ export default function FichaOnline() {
 
   if (isSubmitted) {
     return (
-      <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex items-center justify-center px-4 py-12">
+      <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] flex items-center justify-center px-4 py-12 relative">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6">
+          <ThemeToggle />
+        </div>
         <div className="max-w-lg w-full bg-[#141417] border border-[#27272A] ring-1 ring-inset ring-white/[0.06] rounded-2xl p-8 sm:p-10 text-center space-y-5 shadow-2xl animate-content-fade">
           <img
             src="/Management.svg"
@@ -909,6 +913,10 @@ export default function FichaOnline() {
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] px-4 py-8 sm:py-12">
       <div className="max-w-2xl mx-auto space-y-6">
+        <div className="flex justify-end">
+          <ThemeToggle />
+        </div>
+
         {/* Editorial Header */}
         <header className="text-center space-y-2 pb-2">
           <img

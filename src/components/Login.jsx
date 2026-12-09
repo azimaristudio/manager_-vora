@@ -87,7 +87,7 @@ export default function Login({ onLoginSuccess }) {
   return (
     <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-[#09090B] text-[#F4F4F5]">
       {/* Painel Editorial Esquerdo */}
-      <div className="hidden lg:flex relative overflow-hidden items-center justify-center p-12">
+      <div className="hidden lg:flex relative overflow-hidden items-center justify-center p-12 theme-dark-preserve">
         <img
           src="/studio-bg.jpg"
           alt="Estúdio fotográfico Pose Manager"
