@@ -3,9 +3,11 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   HelpCircle,
+  Info,
   Loader2,
   RotateCcw,
   Ruler,
@@ -55,6 +57,24 @@ const MANNEQUIN_GUIDE_IMAGES = {
 const MEASUREMENT_GUIDE_IMAGES = {
   feminino: '/guia_de_medição_feminino.jpeg',
   masculino: '/guia_de_medição_masculino.jpeg',
+};
+
+const POLA_GUIDELINES = {
+  feminino: [
+    'Biquíni preto, liso, sem estampas',
+    'Salto alto estilo Gisele (preto)',
+    'Cabelo preso ou atrás da orelha',
+    'Sem acessórios, relógios ou óculos',
+    'Fundo neutro e com boa iluminação',
+    'Foto de corpo inteiro (cabeça aos pés)',
+  ],
+  masculino: [
+    'Sunga preta, lisa, sem estampas',
+    'Cabelo preso ou atrás da orelha',
+    'Sem acessórios, relógio ou óculos',
+    'Fundo neutro e com boa iluminação',
+    'Foto de corpo inteiro (cabeça aos pés)',
+  ],
 };
 
 export default function AtualizarPolas() {
@@ -107,6 +127,12 @@ export default function AtualizarPolas() {
     guideGender === 'masculino'
       ? 'Guia de Medição Masculino'
       : 'Guia de Medição Feminino';
+  const activePolaGuidelines =
+    POLA_GUIDELINES[guideGender] || POLA_GUIDELINES.feminino;
+  const activePolaGuidelinesTitle =
+    guideGender === 'masculino'
+      ? 'Instruções para suas Polas (Masculino)'
+      : 'Instruções para suas Polas (Feminino)';
 
   const draftStorageKey = `pose_draft_polas_${talentId || 'default'}`;
 
@@ -655,6 +681,56 @@ export default function AtualizarPolas() {
               <span className="text-[11px] font-medium text-[#A1A1AA] tabular-nums shrink-0 pt-1">
                 {filledPolasCount}/4 fotos
               </span>
+            </div>
+
+            {/* Instruções de Polas por gênero */}
+            <div className="bg-[#09090B]/60 border border-[#27272A] rounded-xl p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <Info className="w-4 h-4 text-[#A1A1AA] shrink-0" />
+                  <h3 className="text-xs sm:text-sm font-medium text-[#F4F4F5]">
+                    {activePolaGuidelinesTitle}
+                  </h3>
+                </div>
+
+                {showManualGenderToggle && (
+                  <div className="inline-flex p-1 rounded-lg bg-[#141417] border border-[#27272A] gap-1">
+                    {[
+                      { key: 'feminino', label: 'Feminino' },
+                      { key: 'masculino', label: 'Masculino' },
+                    ].map((option) => {
+                      const isActive = guideGender === option.key;
+                      return (
+                        <button
+                          key={option.key}
+                          type="button"
+                          onClick={() => setGuideGender(option.key)}
+                          data-filter-preset={isActive ? 'active' : 'inactive'}
+                          className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer ${
+                            isActive
+                              ? 'font-semibold bg-[#FAFAFA] text-[#09090B]'
+                              : 'font-medium text-[#A1A1AA] hover:text-[#F4F4F5]'
+                          }`}
+                        >
+                          {option.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-2">
+                {activePolaGuidelines.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2 text-xs sm:text-[13px] text-zinc-200 leading-snug"
+                  >
+                    <Check className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0 mt-0.5" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
