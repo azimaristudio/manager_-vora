@@ -68,8 +68,9 @@ export function resolvePhotoFolders(rawFolders) {
 }
 
 /**
- * Collects and deduplicates all photo URLs across legacy and modern talent fields,
- * excluding any URL recorded in `deletedPhotoUrls`.
+ * Collects and deduplicates talent portfolio/book/profile photo URLs for the Fotos tab,
+ * without auto-mixing raw weekly Polas (`polas`, `polaHistory`, `registroPolas`)
+ * or curated `curatedPolas`, while excluding `deletedPhotoUrls`.
  */
 export function collectTalentPhotos(talent) {
   if (!talent) return [];
@@ -81,6 +82,54 @@ export function collectTalentPhotos(talent) {
           .map((u) => u.trim())
       : []
   );
+
+  const explicitFotosUrls = new Set();
+  if (Array.isArray(talent.photos)) {
+    talent.photos.forEach((item) => {
+      const u = typeof item === 'string' ? item : item?.url || item?.src;
+      if (typeof u === 'string' && u.trim()) explicitFotosUrls.add(u.trim());
+    });
+  }
+  if (talent.photoFolderMap && typeof talent.photoFolderMap === 'object') {
+    Object.keys(talent.photoFolderMap).forEach((u) => {
+      if (typeof u === 'string' && u.trim()) explicitFotosUrls.add(u.trim());
+    });
+  }
+
+  const rawRegistroUrls = new Set();
+  const trackRegistro = (url) => {
+    if (typeof url === 'string' && url.trim()) rawRegistroUrls.add(url.trim());
+  };
+  if (Array.isArray(talent.polaHistory)) {
+    talent.polaHistory.forEach((entry) => {
+      if (entry?.slots && typeof entry.slots === 'object') {
+        Object.values(entry.slots).forEach(trackRegistro);
+      }
+      if (Array.isArray(entry?.polas)) {
+        entry.polas.forEach((u) =>
+          trackRegistro(typeof u === 'string' ? u : u?.url)
+        );
+      }
+      if (Array.isArray(entry?.urls)) {
+        entry.urls.forEach((u) =>
+          trackRegistro(typeof u === 'string' ? u : u?.url)
+        );
+      }
+    });
+  }
+  if (talent.polaSlots && typeof talent.polaSlots === 'object') {
+    Object.values(talent.polaSlots).forEach(trackRegistro);
+  }
+  if (Array.isArray(talent.polas)) {
+    talent.polas.forEach((p) =>
+      trackRegistro(typeof p === 'string' ? p : p?.url)
+    );
+  }
+  if (Array.isArray(talent.registroPolas)) {
+    talent.registroPolas.forEach((p) =>
+      trackRegistro(typeof p === 'string' ? p : p?.url)
+    );
+  }
 
   const seen = new Set();
   const photos = [];
@@ -102,28 +151,8 @@ export function collectTalentPhotos(talent) {
   addPhoto(talent.coverUrl, 'Perfil', 'Foto de Perfil');
   addPhoto(talent.avatar, 'Perfil', 'Avatar');
 
-  if (Array.isArray(talent.galleryMedia)) {
-    talent.galleryMedia.forEach((m) => {
-      const cat = String(m?.category || '').toLowerCase();
-      const typeStr = String(m?.type || m?.resourceType || '').toLowerCase();
-      if (typeStr.includes('video')) return;
-      const tag = cat.includes('polaroid') || cat.includes('snap')
-        ? 'Pola'
-        : cat.includes('composite')
-        ? 'Composite'
-        : 'Galeria';
-      addPhoto(m?.url, tag, m?.name || tag);
-    });
-  }
-
-  const legacyArrays = [
-    talent.photos,
-    talent.gallery,
-    talent.galleryUrls,
-  ];
-  legacyArrays.forEach((arr) => {
-    if (!Array.isArray(arr)) return;
-    arr.forEach((item, idx) => {
+  if (Array.isArray(talent.photos)) {
+    talent.photos.forEach((item, idx) => {
       if (typeof item === 'string') {
         addPhoto(item, 'Galeria', 'Foto da Galeria');
       } else if (item && typeof item === 'object') {
@@ -136,58 +165,57 @@ export function collectTalentPhotos(talent) {
         );
       }
     });
-  });
+  }
+
+  if (Array.isArray(talent.gallery)) {
+    talent.gallery.forEach((item, idx) => {
+      if (typeof item === 'string') {
+        addPhoto(item, 'Galeria', 'Foto da Galeria');
+      } else if (item && typeof item === 'object') {
+        const typeStr = String(item.type || item.resourceType || '').toLowerCase();
+        if (typeStr.includes('video')) return;
+        addPhoto(
+          item.url || item.src,
+          'Galeria',
+          item.title || item.name || item.label || `Foto da Galeria ${idx + 1}`
+        );
+      }
+    });
+  }
+
+  if (Array.isArray(talent.galleryMedia)) {
+    talent.galleryMedia.forEach((m) => {
+      const cat = String(m?.category || '').toLowerCase();
+      const typeStr = String(m?.type || m?.resourceType || '').toLowerCase();
+      const url = typeof m?.url === 'string' ? m.url.trim() : '';
+      if (!url || typeStr.includes('video')) return;
+      const isRegistroPola =
+        cat.includes('polaroid') ||
+        cat.includes('snap') ||
+        String(m?.id || '').startsWith('pola-') ||
+        rawRegistroUrls.has(url);
+      if (isRegistroPola && !explicitFotosUrls.has(url)) return;
+      const tag = cat.includes('composite') ? 'Composite' : 'Galeria';
+      addPhoto(url, tag, m?.name || tag);
+    });
+  }
+
+  if (Array.isArray(talent.galleryUrls)) {
+    talent.galleryUrls.forEach((rawUrl) => {
+      const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+      if (!url) return;
+      if (rawRegistroUrls.has(url) && !explicitFotosUrls.has(url)) return;
+      addPhoto(url, 'Galeria', 'Foto da Galeria');
+    });
+  }
 
   if (Array.isArray(talent.overview?.book)) {
-    talent.overview.book.forEach((b) =>
-      addPhoto(b?.url, 'Galeria', b?.title || 'Book')
-    );
-  }
-
-  if (Array.isArray(talent.polaHistory)) {
-    talent.polaHistory.forEach((entry) => {
-      if (entry?.slots && typeof entry.slots === 'object') {
-        POLA_SLOT_DEFS.forEach((def) => {
-          addPhoto(entry.slots[def.key], 'Pola', `Pola — ${def.label}`);
-        });
-      }
-      if (Array.isArray(entry?.polas)) {
-        entry.polas.forEach((u) =>
-          addPhoto(typeof u === 'string' ? u : u?.url, 'Pola', 'Pola')
-        );
-      }
-      if (Array.isArray(entry?.urls)) {
-        entry.urls.forEach((u) =>
-          addPhoto(typeof u === 'string' ? u : u?.url, 'Pola', 'Pola')
-        );
-      }
+    talent.overview.book.forEach((b) => {
+      const url = typeof b?.url === 'string' ? b.url.trim() : '';
+      if (!url) return;
+      if (rawRegistroUrls.has(url) && !explicitFotosUrls.has(url)) return;
+      addPhoto(url, 'Galeria', b?.title || 'Book');
     });
-  }
-
-  if (talent.polaSlots && typeof talent.polaSlots === 'object') {
-    POLA_SLOT_DEFS.forEach((def) => {
-      addPhoto(talent.polaSlots[def.key], 'Pola', `Pola — ${def.label}`);
-    });
-  }
-
-  if (Array.isArray(talent.polas)) {
-    talent.polas.forEach((p) => {
-      if (typeof p === 'string') addPhoto(p, 'Pola', 'Pola');
-      else addPhoto(p?.url, 'Pola', p?.angle ? `Pola — ${p.angle}` : 'Pola');
-    });
-  }
-
-  if (Array.isArray(talent.overview?.snaps)) {
-    talent.overview.snaps.forEach((s) =>
-      addPhoto(s?.url, 'Pola', s?.title || 'Pola / Snap')
-    );
-  }
-
-  addPhoto(talent.compositeImageUrl, 'Composite', 'Composite');
-  if (Array.isArray(talent.overview?.compo)) {
-    talent.overview.compo.forEach((c) =>
-      addPhoto(c?.url, 'Composite', c?.title || 'Composite')
-    );
   }
 
   return photos;
@@ -232,67 +260,23 @@ function buildDeletedPhotoPayload(talent, targetUrl, nextFolderMap) {
     payload.compositeImageUrl = '';
   }
 
-  ['galleryUrls', 'galleryMedia', 'photos', 'gallery', 'polas'].forEach((key) => {
+  ['galleryUrls', 'galleryMedia', 'photos', 'gallery'].forEach((key) => {
     if (Array.isArray(talent?.[key])) {
       payload[key] = removeUrlFromList(talent[key], targetUrl);
     }
   });
 
-  if (talent?.polaSlots && typeof talent.polaSlots === 'object') {
-    const nextSlots = { ...talent.polaSlots };
-    let changed = false;
-    Object.keys(nextSlots).forEach((slotKey) => {
-      if (
-        typeof nextSlots[slotKey] === 'string' &&
-        nextSlots[slotKey].trim() === targetUrl
-      ) {
-        delete nextSlots[slotKey];
-        changed = true;
-      }
-    });
-    if (changed) payload.polaSlots = nextSlots;
-  }
-
-  if (Array.isArray(talent?.polaHistory)) {
-    payload.polaHistory = talent.polaHistory.map((entry) => {
-      if (!entry || typeof entry !== 'object') return entry;
-      const nextEntry = { ...entry };
-      if (entry.slots && typeof entry.slots === 'object') {
-        const nextEntrySlots = { ...entry.slots };
-        Object.keys(nextEntrySlots).forEach((k) => {
-          if (
-            typeof nextEntrySlots[k] === 'string' &&
-            nextEntrySlots[k].trim() === targetUrl
-          ) {
-            delete nextEntrySlots[k];
-          }
-        });
-        nextEntry.slots = nextEntrySlots;
-      }
-      if (Array.isArray(entry.polas)) {
-        nextEntry.polas = removeUrlFromList(entry.polas, targetUrl);
-      }
-      if (Array.isArray(entry.urls)) {
-        nextEntry.urls = removeUrlFromList(entry.urls, targetUrl);
-      }
-      return nextEntry;
-    });
-  }
-
-  if (talent?.overview && typeof talent.overview === 'object') {
-    const nextOverview = { ...talent.overview };
-    let overviewChanged = false;
-    ['book', 'snaps', 'compo'].forEach((subKey) => {
-      if (Array.isArray(nextOverview[subKey])) {
-        const filtered = removeUrlFromList(nextOverview[subKey], targetUrl);
-        if (filtered.length !== nextOverview[subKey].length) {
-          nextOverview[subKey] = filtered;
-          overviewChanged = true;
-        }
-      }
-    });
-    if (overviewChanged) {
-      payload.overview = nextOverview;
+  if (
+    talent?.overview &&
+    typeof talent.overview === 'object' &&
+    Array.isArray(talent.overview.book)
+  ) {
+    const filteredBook = removeUrlFromList(talent.overview.book, targetUrl);
+    if (filteredBook.length !== talent.overview.book.length) {
+      payload.overview = {
+        ...talent.overview,
+        book: filteredBook,
+      };
     }
   }
 

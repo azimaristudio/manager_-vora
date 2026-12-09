@@ -360,16 +360,6 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     ? updateItem.polas.filter(Boolean)
     : [];
 
-  const existingGalleryUrls = Array.isArray(targetTalent.galleryUrls)
-    ? targetTalent.galleryUrls.filter(Boolean)
-    : [];
-  const nextGalleryUrls = [...existingGalleryUrls];
-
-  const existingGalleryMedia = Array.isArray(targetTalent.galleryMedia)
-    ? targetTalent.galleryMedia
-    : [];
-  const nextGalleryMedia = [...existingGalleryMedia];
-
   const existingSnaps = Array.isArray(existingOverview.snaps)
     ? existingOverview.snaps
     : [];
@@ -379,6 +369,11 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     ? targetTalent.polas
     : [];
   const nextPolas = [...existingPolas];
+
+  const existingRegistroPolas = Array.isArray(targetTalent.registroPolas)
+    ? targetTalent.registroPolas
+    : [];
+  const nextRegistroPolas = [...existingRegistroPolas];
 
   const urlAngleMap = {};
   if (updateItem.polaSlots && typeof updateItem.polaSlots === 'object') {
@@ -391,26 +386,11 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
   }
 
   incomingPolas.forEach((url, idx) => {
-    if (!nextGalleryUrls.includes(url)) {
-      nextGalleryUrls.push(url);
-    }
-
     const angleLabel = urlAngleMap[url];
     const displayTitle = angleLabel
       ? `Pola Semanal — ${angleLabel}`
       : `Pola Semanal #${idx + 1}`;
     const mediaId = `pola-${updateItem.id}-${idx + 1}`;
-    if (!nextGalleryMedia.some((m) => m?.url === url)) {
-      nextGalleryMedia.push({
-        id: mediaId,
-        name: displayTitle,
-        category: 'Polaroid / Snap',
-        sizeKB: 0,
-        mimeType: 'image/jpeg',
-        url,
-        addedAtIso: nowIso,
-      });
-    }
 
     if (!nextSnaps.some((s) => s?.url === url)) {
       nextSnaps.unshift({
@@ -424,6 +404,19 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
 
     if (!nextPolas.some((p) => (typeof p === 'string' ? p === url : p?.url === url))) {
       nextPolas.unshift({
+        url,
+        ...(angleLabel ? { angle: angleLabel } : {}),
+        uploadedAt: nowIso,
+        updateId: updateItem.id,
+      });
+    }
+
+    if (
+      !nextRegistroPolas.some((p) =>
+        typeof p === 'string' ? p === url : p?.url === url
+      )
+    ) {
+      nextRegistroPolas.unshift({
         url,
         ...(angleLabel ? { angle: angleLabel } : {}),
         uploadedAt: nowIso,
@@ -457,9 +450,8 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
   await updateDoc(talentRef, {
     measurements: mergedMeasurements,
     attributes: mergedAttributes,
-    galleryUrls: nextGalleryUrls,
-    galleryMedia: nextGalleryMedia,
     polas: nextPolas,
+    registroPolas: nextRegistroPolas,
     polaHistory: nextPolaHistory,
     ...(hasSlotUrls ? { polaSlots: updateItem.polaSlots } : {}),
     'overview.info': mergedInfo,

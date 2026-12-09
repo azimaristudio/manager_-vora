@@ -24,6 +24,7 @@ import {
   Check,
   PhoneCall,
   CreditCard,
+  ClipboardList,
 } from 'lucide-react';
 import {
   STATUS_BADGE_MAP,
@@ -33,6 +34,9 @@ import {
 import TalentPhotosManager, {
   collectTalentPhotos,
 } from './TalentPhotosManager';
+import TalentCuratedPolasTab, {
+  extractCuratedPolas,
+} from './TalentCuratedPolasTab';
 import TalentPolasTab from './TalentPolasTab';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
 
@@ -40,6 +44,7 @@ export const OVERVIEW_SECTIONS = [
   { id: 'Info', key: 'info', label: 'Info', icon: User },
   { id: 'Fotos', key: 'fotos', label: 'Fotos', icon: ImageIcon },
   { id: 'Polas', key: 'polas', label: 'Polas', icon: Camera },
+  { id: 'Registro', key: 'registro', label: 'Registro', icon: ClipboardList },
   { id: 'Agenda', key: 'agenda', label: 'Agenda', icon: Calendar },
   { id: 'Atividades', key: 'atividades', label: 'Atividades', icon: Activity },
   { id: 'Contratos', key: 'contratos', label: 'Contratos', icon: FileSignature },
@@ -182,6 +187,16 @@ function buildTalentPolaGroups(talent, excludedUrls = new Set()) {
     });
   }
 
+  if (Array.isArray(talent.registroPolas)) {
+    talent.registroPolas.forEach((p, idx) => {
+      if (typeof p === 'string') {
+        pushFallback(p, `Pola #${idx + 1}`);
+      } else if (p?.url) {
+        pushFallback(p.url, p.angle || `Pola #${idx + 1}`);
+      }
+    });
+  }
+
   if (Array.isArray(talent.overview?.snaps)) {
     talent.overview.snaps.forEach((s, idx) => {
       pushFallback(s?.url, s?.title || `Pola #${idx + 1}`);
@@ -219,12 +234,17 @@ export default function TalentOverviewModal({
   const [locallyDeletedPolaUrls, setLocallyDeletedPolaUrls] = useState(
     () => new Set()
   );
+  const [locallyAddedCuratedPolas, setLocallyAddedCuratedPolas] = useState([]);
+  const [locallyDeletedCuratedPolaUrls, setLocallyDeletedCuratedPolaUrls] =
+    useState(() => new Set());
 
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
     setLightboxState(null);
     setCopiedPaymentTarget(null);
     setLocallyDeletedPolaUrls(new Set());
+    setLocallyAddedCuratedPolas([]);
+    setLocallyDeletedCuratedPolaUrls(new Set());
   }, [talent?.id, initialTab]);
 
   useEffect(() => {
@@ -292,6 +312,14 @@ export default function TalentOverviewModal({
   }, [talent, onClose, lightboxState]);
 
   const allTalentPhotos = useMemo(() => collectTalentPhotos(talent), [talent]);
+  const curatedPolasList = useMemo(
+    () =>
+      extractCuratedPolas(talent, {
+        addedItems: locallyAddedCuratedPolas,
+        deletedUrls: locallyDeletedCuratedPolaUrls,
+      }),
+    [talent, locallyAddedCuratedPolas, locallyDeletedCuratedPolaUrls]
+  );
   const { groups: polaGroups, flatItems: allPolasFlat } = useMemo(
     () => buildTalentPolaGroups(talent, locallyDeletedPolaUrls),
     [talent, locallyDeletedPolaUrls]
@@ -628,6 +656,8 @@ export default function TalentOverviewModal({
               sec.id === 'Fotos'
                 ? allTalentPhotos.length
                 : sec.id === 'Polas'
+                ? curatedPolasList.length
+                : sec.id === 'Registro'
                 ? allPolasFlat.length
                 : 0;
 
@@ -879,12 +909,38 @@ export default function TalentOverviewModal({
               onOpenLightbox={openLightbox}
             />
           ) : activeTab === 'Polas' ? (
+            <TalentCuratedPolasTab
+              talent={talent}
+              curatedPolas={curatedPolasList}
+              onOpenLightbox={openLightbox}
+              onCuratedPolasAdded={(newEntries) =>
+                setLocallyAddedCuratedPolas((prev) => [...prev, ...newEntries])
+              }
+              onCuratedPolaDeleted={(url) =>
+                setLocallyDeletedCuratedPolaUrls((prev) => {
+                  const next = new Set(prev);
+                  next.add(url);
+                  return next;
+                })
+              }
+              onCuratedPolaDeleteRevert={(url) =>
+                setLocallyDeletedCuratedPolaUrls((prev) => {
+                  const next = new Set(prev);
+                  next.delete(url);
+                  return next;
+                })
+              }
+            />
+          ) : activeTab === 'Registro' ? (
             <TalentPolasTab
               talent={talent}
               polaGroups={polaGroups}
               allPolasFlat={allPolasFlat}
               onOpenLightbox={openLightbox}
               onSharePolas={onSharePolas}
+              onSentToCuratedPolas={(newEntry) =>
+                setLocallyAddedCuratedPolas((prev) => [...prev, newEntry])
+              }
               onPolaDeleted={(url) =>
                 setLocallyDeletedPolaUrls((prev) => {
                   const next = new Set(prev);

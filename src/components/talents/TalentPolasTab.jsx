@@ -32,6 +32,10 @@ function buildDeletedPolaPayload(talent, targetUrl) {
     payload.polas = removeUrlFromList(talent.polas, targetUrl);
   }
 
+  if (Array.isArray(talent?.registroPolas)) {
+    payload.registroPolas = removeUrlFromList(talent.registroPolas, targetUrl);
+  }
+
   if (Array.isArray(talent?.polaHistory)) {
     payload.polaHistory = talent.polaHistory
       .map((entry) => {
@@ -117,6 +121,7 @@ export default function TalentPolasTab({
   onSharePolas,
   onPolaDeleted,
   onPolaDeleteRevert,
+  onSentToCuratedPolas,
 }) {
   const folders = useMemo(
     () => resolvePhotoFolders(talent?.photoFolders),
@@ -275,6 +280,55 @@ export default function TalentPolasTab({
     }
   };
 
+  const handleSendRegistroToCuratedPolas = async (polaUrl) => {
+    if (!talent?.id || !polaUrl) return;
+    const cleanUrl = polaUrl.trim();
+    const nowIso = new Date().toISOString();
+
+    setContextMenu(null);
+    setShowMoveSubmenu(false);
+
+    const existingCurated = Array.isArray(talent.curatedPolas)
+      ? [...talent.curatedPolas]
+      : [];
+    const alreadyExists = existingCurated.some((entry) => {
+      const candidate =
+        typeof entry === 'string'
+          ? entry.trim()
+          : String(entry?.url || entry?.src || '').trim();
+      return candidate === cleanUrl;
+    });
+
+    const newEntry = {
+      url: cleanUrl,
+      source: 'registro',
+      createdAt: nowIso,
+    };
+    const nextCurated = alreadyExists
+      ? existingCurated
+      : [...existingCurated, newEntry];
+
+    setSaving(true);
+    try {
+      await updateTalent(talent.id, { curatedPolas: nextCurated });
+      if (!alreadyExists) {
+        onSentToCuratedPolas?.(newEntry);
+      }
+      setToast({
+        type: 'success',
+        message: 'Pola enviada para Polas Oficiais',
+      });
+    } catch (err) {
+      console.error('Erro ao enviar pola para Polas Oficiais:', err);
+      setToast({
+        type: 'error',
+        message: 'Não foi possível enviar a Pola para Polas Oficiais.',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleConfirmDeletePola = async (item) => {
     if (!talent?.id || !item?.url) return;
     const cleanUrl = item.url.trim();
@@ -310,7 +364,7 @@ export default function TalentPolasTab({
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-[#F4F4F5]">
-              Polas da Semana &amp; Histórico
+              Registro de Polas &amp; Medidas
             </h3>
             {saving && (
               <span className="inline-flex items-center gap-1 text-[11px] text-[#A1A1AA]">
@@ -458,7 +512,7 @@ export default function TalentPolasTab({
           </div>
           <div className="space-y-1 max-w-sm mx-auto">
             <h3 className="text-sm font-semibold text-[#F4F4F5]">
-              Polas — Sem registros
+              Registro — Sem registros
             </h3>
             <p className="text-xs text-[#A1A1AA] leading-relaxed">
               Envie o link semanal para o talento mandar as 4 fotos guiadas
@@ -507,8 +561,30 @@ export default function TalentPolasTab({
               <div
                 className={`absolute top-0 ${
                   contextMenu.openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
-                } bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[180px] max-h-60 overflow-y-auto`}
+                } bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[185px] max-h-64 overflow-y-auto`}
               >
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSendRegistroToCuratedPolas(contextMenu.item.url)
+                  }
+                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
+                >
+                  <span className="flex items-center gap-2 min-w-0">
+                    <Camera className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
+                    <span className="truncate font-medium">Polas Oficiais</span>
+                  </span>
+                  {Array.isArray(talent?.curatedPolas) &&
+                    talent.curatedPolas.some((e) => {
+                      const u = typeof e === 'string' ? e.trim() : e?.url?.trim();
+                      return u === contextMenu.item.url;
+                    }) && (
+                      <Check className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
+                    )}
+                </button>
+
+                <div className="my-1 border-t border-[#27272A]" />
+
                 {folders.map((targetFolder) => {
                   const isAssignedHere =
                     folderMap[contextMenu.item.url] === targetFolder.id;

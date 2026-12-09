@@ -31,6 +31,7 @@ import {
   FileJson,
   UploadCloud,
   ExternalLink,
+  Camera,
 } from 'lucide-react';
 import CompoMakeModal, { COMPOMAKE_DESIGNS } from './CompoMakeModal';
 import { uploadImageToCloudinary } from '../services/cloudinaryService';
@@ -398,6 +399,7 @@ export default function CompoMakeEditor({ talents = [] }) {
   const [isPreviewModalOpen, setIsPreviewModalOpen] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSavingPola, setIsSavingPola] = useState(false);
   const [exportBusyKey, setExportBusyKey] = useState('');
   const [savedCompositeUrl, setSavedCompositeUrl] = useState('');
   const [isCompositeDirty, setIsCompositeDirty] = useState(false);
@@ -675,8 +677,8 @@ export default function CompoMakeEditor({ talents = [] }) {
     [slots, talentDisplayName, activeTalent, selectedAttrs, showAgencyContact]
   );
 
-  const persistAndUploadComposite = async () => {
-    // 1. Sobe para o Cloudinary qualquer imagem local recém-importada nos slots
+  const persistAndUploadComposite = async ({ saveToCuratedPolas = false } = {}) => {
+    // 1. Sobe para o R2/Cloudinary qualquer imagem local recém-importada nos slots
     const persistedSlots = await Promise.all(
       slots.map(async (slot) => {
         let finalUrl = slot.imageUrl;
@@ -705,7 +707,7 @@ export default function CompoMakeEditor({ talents = [] }) {
       }))
     );
 
-    // 2. Renderiza o composite em alta resolução e envia o PNG gerado para o Cloudinary
+    // 2. Renderiza o composite em alta resolução e envia o PNG gerado para o R2/Cloudinary
     const spreadCanvas = await renderCompositeToCanvas({
       ...buildExportOptions(persistedSlots),
       mode: 'spread',
@@ -719,7 +721,7 @@ export default function CompoMakeEditor({ talents = [] }) {
     );
     const compositeImageUrl = await uploadImageToCloudinary(
       compositePngFile,
-      'composites'
+      saveToCuratedPolas ? 'polas' : 'composites'
     );
 
     const nowIso = new Date().toISOString();
@@ -782,14 +784,37 @@ export default function CompoMakeEditor({ talents = [] }) {
             ...existingGalleryMedia,
           ];
 
-      await updateTalent(activeTalent.id, {
+      const updatePayload = {
         compositeImageUrl,
         compositeData,
         lastComposite: compositeData,
         'overview.compo': nextCompoList,
         galleryUrls: nextGalleryUrls,
         galleryMedia: nextGalleryMedia,
-      });
+      };
+
+      if (saveToCuratedPolas) {
+        const existingCurated = Array.isArray(activeTalent.curatedPolas)
+          ? activeTalent.curatedPolas
+          : [];
+        const alreadyInCurated = existingCurated.some((entry) => {
+          const u =
+            typeof entry === 'string' ? entry.trim() : entry?.url?.trim();
+          return u === compositeImageUrl;
+        });
+        updatePayload.curatedPolas = alreadyInCurated
+          ? existingCurated
+          : [
+              ...existingCurated,
+              {
+                url: compositeImageUrl,
+                source: 'compomake',
+                createdAt: nowIso,
+              },
+            ];
+      }
+
+      await updateTalent(activeTalent.id, updatePayload);
     }
 
     setSavedCompositeUrl(compositeImageUrl);
@@ -798,7 +823,7 @@ export default function CompoMakeEditor({ talents = [] }) {
   };
 
   const handleSaveComposite = async () => {
-    if (isSaving) return;
+    if (isSaving || isSavingPola) return;
     setIsSaving(true);
 
     try {
@@ -826,6 +851,37 @@ export default function CompoMakeEditor({ talents = [] }) {
       );
     } finally {
       setIsSaving(false);
+    }
+  };
+
+  const handleSaveToCuratedPolas = async () => {
+    if (isSaving || isSavingPola) return;
+    if (!activeTalent?.id) {
+      showToast(
+        'Selecione um talento',
+        'Abra ou selecione um talento do Firestore para salvar em Polas Oficiais.',
+        'error'
+      );
+      return;
+    }
+
+    setIsSavingPola(true);
+    try {
+      await persistAndUploadComposite({ saveToCuratedPolas: true });
+      showToast(
+        'Salvo em Polas Oficiais!',
+        `Imagem de ${talentDisplayName} adicionada diretamente na aba Polas.`
+      );
+      setIsPreviewModalOpen(false);
+    } catch (error) {
+      console.error('Erro ao salvar em Polas Oficiais:', error);
+      showToast(
+        'Erro ao salvar em Polas',
+        error?.message || 'Não foi possível adicionar à aba Polas.',
+        'error'
+      );
+    } finally {
+      setIsSavingPola(false);
     }
   };
 
@@ -1193,7 +1249,21 @@ export default function CompoMakeEditor({ talents = [] }) {
 
           <button
             type="button"
-            disabled={isSaving}
+            disabled={isSaving || isSavingPola}
+            onClick={handleSaveToCuratedPolas}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#27272A]/60 disabled:opacity-60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+          >
+            {isSavingPola ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A1A1AA]" />
+            ) : (
+              <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+            )}
+            <span>{isSavingPola ? 'Salvando...' : 'Salvar em Polas'}</span>
+          </button>
+
+          <button
+            type="button"
+            disabled={isSaving || isSavingPola}
             onClick={handleSaveComposite}
             className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 active:scale-[0.99] text-[#09090B] text-xs font-semibold rounded-xl transition-all cursor-pointer"
           >
@@ -2058,7 +2128,21 @@ export default function CompoMakeEditor({ talents = [] }) {
 
                 <button
                   type="button"
-                  disabled={isSaving}
+                  disabled={isSaving || isSavingPola}
+                  onClick={handleSaveToCuratedPolas}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 bg-transparent hover:bg-[#27272A]/60 disabled:opacity-60 border border-[#27272A] text-[#F4F4F5] text-xs font-medium rounded-xl transition-colors cursor-pointer"
+                >
+                  {isSavingPola ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin text-[#A1A1AA]" />
+                  ) : (
+                    <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+                  )}
+                  <span>{isSavingPola ? 'Salvando...' : 'Salvar em Polas'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isSaving || isSavingPola}
                   onClick={handleSaveComposite}
                   className="inline-flex items-center gap-2 px-5 py-2 bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs font-semibold rounded-xl transition-colors cursor-pointer"
                 >
