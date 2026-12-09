@@ -32,6 +32,10 @@ import {
   getTalentById,
   updateTalentWithMedia,
 } from '../services/talentsService';
+import {
+  logActivity,
+  summarizeTalentChanges,
+} from '../services/auditLogService';
 import { CATEGORY_OPTIONS, STATUS_OPTIONS } from '../data/talentFormOptions';
 import { normalizeCountryName, normalizeStateName } from '../constants/locations';
 
@@ -789,6 +793,30 @@ export default function AddTalent({
           existingTalent,
         });
 
+        const changeDetails = summarizeTalentChanges(
+          existingTalent,
+          updatedTalent
+        );
+        const onlyStatusChanged =
+          existingTalent?.status &&
+          updatedTalent?.status &&
+          existingTalent.status !== updatedTalent.status &&
+          changeDetails.startsWith('Status alterado:');
+
+        await logActivity({
+          action: onlyStatusChanged ? 'status_changed' : 'updated',
+          talentId: updatedTalent.id,
+          talentName:
+            updatedTalent.stageName ||
+            updatedTalent.fullName ||
+            stageName ||
+            fullName,
+          talentCode: updatedTalent.code || existingTalent?.code || '',
+          talentPhoto:
+            updatedTalent.photoUrl || existingTalent?.photoUrl || null,
+          details: changeDetails,
+        });
+
         onTalentUpdated?.(updatedTalent);
 
         navigate('/talentos', {
@@ -808,6 +836,19 @@ export default function AddTalent({
           profilePhotoFile,
           profilePhotoPreviewUrl: profilePhotoUrl,
           mediaItems,
+        });
+
+        await logActivity({
+          action: 'created',
+          talentId: savedTalent.id,
+          talentName:
+            savedTalent.stageName ||
+            savedTalent.fullName ||
+            stageName ||
+            fullName,
+          talentCode: savedTalent.code || '',
+          talentPhoto: savedTalent.photoUrl || null,
+          details: 'Cadastrou novo talento',
         });
 
         clearDraft();

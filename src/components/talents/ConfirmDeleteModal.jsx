@@ -23,8 +23,8 @@ export default function ConfirmDeleteModal({
     : `Excluir ${displayName}?`;
 
   const description = isBulk
-    ? `Esta ação removerá permanentemente os ${targets.length} perfis selecionados do banco de dados da agência, incluindo medidas, portfólio e dados administrativos. Esta operação não pode ser desfeita.`
-    : `Esta ação removerá permanentemente o perfil de ${displayName} do banco de dados da agência, incluindo medidas, portfólio e dados administrativos. Esta operação não pode ser desfeita.`;
+    ? `Os ${targets.length} perfis selecionados serão ocultados do elenco imediatamente e permanecerão em quarentena por 24 horas para revisão ou cancelamento pelo Dashboard antes da exclusão definitiva.`
+    : `O perfil de ${displayName} será ocultado do elenco imediatamente e permanecerá em quarentena por 24 horas para revisão ou cancelamento pelo Dashboard antes da exclusão definitiva.`;
 
   return (
     <div

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { updateTalent } from '../../services/talentsService';
 import { resolvePhotoFolders } from './TalentPhotosManager';
+import { logActivity } from '../../services/auditLogService';
 import {
   MediaBulkActionBar,
   MediaGridSizeToggle,
@@ -318,6 +319,16 @@ export default function TalentPolasTab({
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
+      await logActivity({
+        action: 'media_updated',
+        talentId: talent.id,
+        talentName: talent.stageName || talent.fullName || 'Talento',
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Enviou ${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola do registro' : 'polas do registro'
+        } para ${targetFolder.name}`,
+      });
       setSelectedUrls([]);
       setToast({
         type: 'success',
@@ -377,6 +388,16 @@ export default function TalentPolasTab({
     setSaving(true);
     try {
       await updateTalent(talent.id, { curatedPolas: nextCurated });
+      await logActivity({
+        action: 'media_updated',
+        talentId: talent.id,
+        talentName: talent.stageName || talent.fullName || 'Talento',
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Enviou ${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola do registro' : 'polas do registro'
+        } para Polas (Estúdio)`,
+      });
       if (newlyAdded.length > 0) {
         onSentToCuratedPolas?.(newlyAdded);
       }
@@ -414,6 +435,16 @@ export default function TalentPolasTab({
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
+      await logActivity({
+        action: 'media_updated',
+        talentId: talent.id,
+        talentName: talent.stageName || talent.fullName || 'Talento',
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Removeu ${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola do registro' : 'polas do registro'
+        }`,
+      });
       setToast({
         type: 'success',
         message: `${cleanUrls.length} ${

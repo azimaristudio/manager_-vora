@@ -42,11 +42,13 @@ import {
   STATUS_OPTION_BY_LABEL,
 } from '../utils/talentFilterUtils';
 import {
-  deleteTalent,
-  deleteTalentsBatch,
+  purgeExpiredDeletedTalents,
+  softDeleteTalent,
+  softDeleteTalentsBatch,
   updateTalentStatus,
 } from '../services/talentsService';
 import { subscribeToPendingTalentUpdates } from '../services/talentUpdatesService';
+import { logActivity } from '../services/auditLogService';
 import { useAuth } from '../context/AuthContext';
 
 const ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
@@ -127,6 +129,20 @@ export default function Talentos({
 
   const isLoading = Boolean(authLoading || externalLoading);
 
+  const activeTalents = useMemo(
+    () =>
+      Array.isArray(talents)
+        ? talents.filter((t) => t?.isDeleted !== true)
+        : [],
+    [talents]
+  );
+
+  useEffect(() => {
+    if (Array.isArray(talents) && talents.length > 0) {
+      purgeExpiredDeletedTalents(talents);
+    }
+  }, [talents]);
+
   useEffect(() => {
     if (location.state?.toast) {
       setToastMessage(location.state.toast);
@@ -183,19 +199,34 @@ export default function Talentos({
   }, [searchParams]);
 
   useEffect(() => {
+    const talentParam = searchParams.get('talent');
+    if (!talentParam || activeTalents.length === 0) return;
+
+    const matched = activeTalents.find(
+      (t) => String(t.id) === String(talentParam)
+    );
+    if (matched) {
+      setOverviewState({ talent: matched, tab: 'Info' });
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete('talent');
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, activeTalents]);
+
+  useEffect(() => {
     setCurrentPage(1);
   }, [searchQuery, activeLetter, filters, sortBy, onlyNewThisMonth]);
 
   useEffect(() => {
     setOverviewState((prev) => {
       if (!prev.talent?.id) return prev;
-      const latest = talents.find(
+      const latest = activeTalents.find(
         (t) => String(t.id) === String(prev.talent.id)
       );
       if (!latest) return { talent: null, tab: 'Info' };
       return latest === prev.talent ? prev : { ...prev, talent: latest };
     });
-  }, [talents]);
+  }, [activeTalents]);
 
   useEffect(() => {
     if (authLoading) return undefined;
@@ -227,7 +258,7 @@ export default function Talentos({
     let standby = 0;
     let novosMes = 0;
 
-    talents.forEach((t) => {
+    activeTalents.forEach((t) => {
       if (t.status === 'Ativo') ativos += 1;
       else if (t.status === 'Stand by') standby += 1;
 
@@ -237,19 +268,19 @@ export default function Talentos({
     });
 
     return {
-      total: talents.length,
+      total: activeTalents.length,
       ativos,
       standby,
       novosMes,
       selecionados: selectedIds.length,
     };
-  }, [talents, selectedIds.length]);
+  }, [activeTalents, selectedIds.length]);
 
   const filteredTalents = useMemo(() => {
     const query = normalizeText(searchQuery);
     const now = new Date();
 
-    const list = talents.filter((talent) => {
+    const list = activeTalents.filter((talent) => {
       if (onlyNewThisMonth && !isTalentCreatedThisMonth(talent, now)) {
         return false;
       }
@@ -309,7 +340,7 @@ export default function Talentos({
     });
 
     return sorted;
-  }, [talents, filters, activeLetter, searchQuery, sortBy, onlyNewThisMonth]);
+  }, [activeTalents, filters, activeLetter, searchQuery, sortBy, onlyNewThisMonth]);
 
   const totalPages = Math.max(1, Math.ceil(filteredTalents.length / PAGE_SIZE));
   const safePage = Math.min(currentPage, totalPages);
@@ -410,7 +441,9 @@ export default function Talentos({
   };
 
   const requestDeleteSelected = () => {
-    const selectedTalents = talents.filter((t) => selectedIds.includes(t.id));
+    const selectedTalents = activeTalents.filter((t) =>
+      selectedIds.includes(t.id)
+    );
     setIsActionsOpen(false);
     if (selectedTalents.length === 0) return;
     setDeleteError('');
@@ -418,21 +451,37 @@ export default function Talentos({
   };
 
   const handleConfirmDelete = async () => {
-    const ids = deleteTargets.map((t) => t.id).filter(Boolean);
+    const targetsSnapshot = [...deleteTargets];
+    const ids = targetsSnapshot.map((t) => t.id).filter(Boolean);
     if (ids.length === 0) return;
 
     setIsDeleting(true);
     setDeleteError('');
 
     try {
+      let softDeleteMeta = null;
       if (ids.length === 1) {
-        await deleteTalent(ids[0]);
+        softDeleteMeta = await softDeleteTalent(targetsSnapshot[0]);
       } else {
-        await deleteTalentsBatch(ids);
+        softDeleteMeta = await softDeleteTalentsBatch(targetsSnapshot);
       }
 
-      const singleName = formatTitleCase(
-        deleteTargets[0]?.stageName || deleteTargets[0]?.fullName || 'Talento'
+      const scheduledDeleteAt = softDeleteMeta?.scheduledDeleteAt || null;
+
+      await Promise.allSettled(
+        targetsSnapshot.map((t) =>
+          logActivity({
+            action: 'deleted',
+            talentId: t.id,
+            talentName: formatTitleCase(
+              t.stageName || t.fullName || 'Talento'
+            ),
+            talentCode: t.code || '',
+            talentPhoto: t.photoUrl || t.coverUrl || null,
+            details: 'Exclusão solicitada (aguardando 24h)',
+            scheduledDeleteAt,
+          })
+        )
       );
 
       setDeleteTargets([]);
@@ -448,12 +497,10 @@ export default function Talentos({
         type: 'success',
         title:
           ids.length === 1
-            ? 'Talento excluído permanentemente'
-            : `${ids.length} talentos excluídos`,
+            ? 'Perfil movido para exclusão'
+            : `${ids.length} perfis movidos para exclusão`,
         subtitle:
-          ids.length === 1
-            ? `O cadastro de ${singleName} foi removido do banco de dados.`
-            : 'Os perfis selecionados foram removidos do banco de dados.',
+          'Perfil movido para exclusão (permanecerá revisável por 24h).',
       });
     } catch (err) {
       console.error('Erro ao excluir talento(s):', err);
@@ -468,6 +515,7 @@ export default function Talentos({
 
   const handleMarkInactive = async (talent) => {
     if (!talent?.id) return;
+    const prevStatus = talent.status || 'Ativo';
     const displayName = formatTitleCase(
       talent.stageName || talent.fullName || 'Talento'
     );
@@ -475,6 +523,15 @@ export default function Talentos({
     try {
       await updateTalentStatus(talent.id, 'Inativo');
       onTalentStatusUpdated?.(talent.id, 'Inativo');
+
+      await logActivity({
+        action: 'status_changed',
+        talentId: talent.id,
+        talentName: displayName,
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Status alterado: ${prevStatus} → Inativo`,
+      });
 
       if (overviewState.talent?.id === talent.id) {
         setOverviewState((prev) => ({
@@ -513,6 +570,7 @@ export default function Talentos({
 
   const handleActivateTalent = async (talent) => {
     if (!talent?.id) return;
+    const prevStatus = talent.status || 'Stand by';
     const displayName = formatTitleCase(
       talent.stageName || talent.fullName || 'Talento'
     );
@@ -520,6 +578,15 @@ export default function Talentos({
     try {
       await updateTalentStatus(talent.id, 'Ativo');
       onTalentStatusUpdated?.(talent.id, 'Ativo');
+
+      await logActivity({
+        action: 'status_changed',
+        talentId: talent.id,
+        talentName: displayName,
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Status alterado: ${prevStatus} → Ativo`,
+      });
 
       if (overviewState.talent?.id === talent.id) {
         setOverviewState((prev) => ({
@@ -569,7 +636,7 @@ export default function Talentos({
   const handleExportCsv = () => {
     const targets =
       selectedIds.length > 0
-        ? talents.filter((t) => selectedIds.includes(t.id))
+        ? activeTalents.filter((t) => selectedIds.includes(t.id))
         : filteredTalents;
     const rows = [
       [
@@ -604,7 +671,9 @@ export default function Talentos({
 
   const handleOpenSelectedInCompoMake = () => {
     setIsActionsOpen(false);
-    const selectedTalents = talents.filter((t) => selectedIds.includes(t.id));
+    const selectedTalents = activeTalents.filter((t) =>
+      selectedIds.includes(t.id)
+    );
     if (selectedTalents.length === 0) {
       setToastMessage({
         type: 'error',
@@ -1087,7 +1156,7 @@ export default function Talentos({
               filters={filters}
               onChangeFilters={setFilters}
               onResetFilters={handleResetAllFilters}
-              talents={talents}
+              talents={activeTalents}
             />
           </div>
 
@@ -1105,7 +1174,7 @@ export default function Talentos({
                   filters={filters}
                   onChangeFilters={setFilters}
                   onResetFilters={handleResetAllFilters}
-                  talents={talents}
+                  talents={activeTalents}
                   onCloseMobile={() => setIsMobileFiltersOpen(false)}
                 />
               </div>
@@ -1138,7 +1207,7 @@ export default function Talentos({
                   onToggleSelectAll={toggleSelectAll}
                 />
               )
-            ) : talents.length === 0 ? (
+            ) : activeTalents.length === 0 ? (
               <div className="bg-[#141417] border border-[#27272A] rounded-xl p-12 text-center space-y-4">
                 <div className="w-14 h-14 rounded-2xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
                   <Users className="w-6 h-6" />
@@ -1314,7 +1383,7 @@ export default function Talentos({
         isOpen={isPendingUpdatesOpen}
         onClose={() => setIsPendingUpdatesOpen(false)}
         updates={pendingUpdates}
-        talents={talents}
+        talents={activeTalents}
         onApplied={({ targetTalent }) => {
           setToastMessage({
             type: 'success',
@@ -1358,7 +1427,7 @@ export default function Talentos({
       <ImportTalentsModal
         isOpen={isImportModalOpen}
         onClose={() => setIsImportModalOpen(false)}
-        existingTalents={talents}
+        existingTalents={activeTalents}
         onImportComplete={(summary) => {
           setIsImportModalOpen(false);
           if (summary?.importedCount > 0) {

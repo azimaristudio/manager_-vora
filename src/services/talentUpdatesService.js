@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { uploadImageToCloudinary } from './cloudinaryService';
+import { logActivity } from './auditLogService';
 import {
   EYES_OPTIONS,
   HAIR_COLOR_OPTIONS,
@@ -243,6 +244,27 @@ export async function submitTalentPolasUpdate({
   };
 
   const ref = await addDoc(collection(db, 'talent_updates'), payload);
+  const measCount = Object.keys(onlyFilledMeasurements).length;
+  const polasCount = uploadedUrls.length;
+  const summaryParts = [];
+  if (measCount > 0) {
+    summaryParts.push(`${measCount} ${measCount === 1 ? 'medida' : 'medidas'}`);
+  }
+  if (polasCount > 0) {
+    summaryParts.push(`${polasCount} ${polasCount === 1 ? 'pola' : 'polas'}`);
+  }
+  await logActivity({
+    action: 'pola_submitted',
+    talentId: talentId ? String(talentId) : '',
+    talentName: String(talentName || '').trim() || 'Talento',
+    talentCode: '',
+    talentPhoto: uploadedUrls[0] || null,
+    details:
+      summaryParts.length > 0
+        ? `Enviou atualização semanal (${summaryParts.join(' e ')})`
+        : 'Enviou atualização semanal de Polas & Medidas',
+    actorOverride: 'Atualização de Polas (Talento)',
+  });
   return { id: ref.id, ...payload };
 }
 
@@ -482,6 +504,19 @@ export async function applyTalentUpdate({ updateItem, targetTalent }) {
     status: 'approved',
     appliedTalentId: String(targetTalent.id),
     appliedAt: serverTimestamp(),
+  });
+
+  await logActivity({
+    action: 'updated',
+    talentId: targetTalent.id,
+    talentName:
+      targetTalent.stageName ||
+      targetTalent.fullName ||
+      updateItem.talentName ||
+      'Talento',
+    talentCode: targetTalent.code || '',
+    talentPhoto: targetTalent.photoUrl || targetTalent.coverUrl || null,
+    details: 'Aprovou e aplicou atualização semanal de Medidas & Polas',
   });
 }
 

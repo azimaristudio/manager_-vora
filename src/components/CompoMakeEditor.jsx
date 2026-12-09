@@ -35,6 +35,7 @@ import {
 import CompoMakeModal, { COMPOMAKE_DESIGNS } from './CompoMakeModal';
 import { uploadImageToCloudinary } from '../services/cloudinaryService';
 import { updateTalent } from '../services/talentsService';
+import { logActivity } from '../services/auditLogService';
 import {
   AGENCY_CONTACT,
   EDITOR_FRAME_WIDTH,
@@ -767,6 +768,14 @@ export default function CompoMakeEditor({ talents = [] }) {
       };
 
       await updateTalent(activeTalent.id, updatePayload);
+      await logActivity({
+        action: 'media_updated',
+        talentId: activeTalent.id,
+        talentName: talentDisplayName,
+        talentCode: activeTalent.code || '',
+        talentPhoto: activeTalent.photoUrl || activeTalent.coverUrl || null,
+        details: `Salvou novo Composite (${designTemplate} • ${filledCount}/5 fotos)`,
+      });
     }
 
     setSavedCompositeUrl(compositeImageUrl);

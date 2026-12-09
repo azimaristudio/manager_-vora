@@ -17,6 +17,7 @@ import {
 import { updateTalent } from '../../services/talentsService';
 import { uploadMediaToR2 } from '../../services/storageService';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
+import { logActivity } from '../../services/auditLogService';
 import {
   MediaBulkActionBar,
   MediaGridSizeToggle,
@@ -666,6 +667,16 @@ export default function TalentPhotosManager({
       setSaving(true);
       try {
         await updateTalent(talent.id, { curatedPolas: nextCurated });
+        await logActivity({
+          action: 'media_updated',
+          talentId: talent.id,
+          talentName: talent.stageName || talent.fullName || 'Talento',
+          talentCode: talent.code || '',
+          talentPhoto: talent.photoUrl || talent.coverUrl || null,
+          details: `Enviou ${urls.length} ${
+            urls.length === 1 ? 'foto' : 'fotos'
+          } para Polas (Estúdio)`,
+        });
         if (newlyAdded.length > 0) {
           onSentToCuratedPolas?.(newlyAdded);
         }
@@ -695,6 +706,16 @@ export default function TalentPhotosManager({
     setSaving(true);
     try {
       await updateTalent(talent.id, { photoFolderMap: nextMap });
+      await logActivity({
+        action: 'media_updated',
+        talentId: talent.id,
+        talentName: talent.stageName || talent.fullName || 'Talento',
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Moveu ${urls.length} ${
+          urls.length === 1 ? 'foto' : 'fotos'
+        } para ${targetFolder?.name || 'pasta'}`,
+      });
       setSelectedUrls([]);
       setToast(
         `${urls.length} ${
@@ -736,6 +757,16 @@ export default function TalentPhotosManager({
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
+      await logActivity({
+        action: 'media_updated',
+        talentId: talent.id,
+        talentName: talent.stageName || talent.fullName || 'Talento',
+        talentCode: talent.code || '',
+        talentPhoto: talent.photoUrl || talent.coverUrl || null,
+        details: `Excluiu ${cleanList.length} ${
+          cleanList.length === 1 ? 'foto' : 'fotos'
+        } da galeria`,
+      });
       setToast(
         `${cleanList.length} ${
           cleanList.length === 1 ? 'foto excluída' : 'fotos excluídas'
@@ -826,6 +857,16 @@ export default function TalentPhotosManager({
           await updateTalent(talent.id, {
             photos: nextPhotos,
             photoFolderMap: nextFolderMap,
+          });
+          await logActivity({
+            action: 'media_updated',
+            talentId: talent.id,
+            talentName: talent.stageName || talent.fullName || 'Talento',
+            talentCode: talent.code || '',
+            talentPhoto: talent.photoUrl || talent.coverUrl || null,
+            details: `Adicionou ${uploadedItems.length} ${
+              uploadedItems.length === 1 ? 'foto' : 'fotos'
+            } em ${resolvedActiveFolder?.name || 'Galeria'}`,
           });
           setFolderMap(nextFolderMap);
           setLocallyUploadedPhotos((prev) => [...prev, ...newLocalEntries]);

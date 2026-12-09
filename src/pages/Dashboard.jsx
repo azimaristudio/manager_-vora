@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { collection, onSnapshot } from 'firebase/firestore';
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowRight,
   Cake,
   Camera,
@@ -14,8 +15,10 @@ import {
   MessageCircle,
   Plus,
   Sparkles,
+  Trash2,
   UserCheck,
   Users,
+  X,
 } from 'lucide-react';
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
@@ -26,6 +29,20 @@ import {
   getTalentInitials,
 } from '../components/talents/TalentCard';
 import { CATEGORY_OPTIONS } from '../data/talentFormOptions';
+import ActivityLogModal from '../components/dashboard/ActivityLogModal';
+import TalentOverviewModal from '../components/talents/TalentOverviewModal';
+import {
+  ACTIVITY_ACTION_META,
+  formatActivityDateTime,
+  resolveActivityLogTarget,
+  subscribeToRecentActivityLogs,
+} from '../services/auditLogService';
+import {
+  confirmScheduledDeletion,
+  normalizeTalentDoc,
+  purgeExpiredDeletedTalents,
+  restoreDeletedTalent,
+} from '../services/talentsService';
 
 const CANONICAL_CATEGORIES = [
   'Modelo',
@@ -274,12 +291,17 @@ function normalizeTalent(snap) {
   const fullName =
     data.fullName || data.personal?.fullName || stageName || '';
 
+  const fullTalent = normalizeTalentDoc(snap);
+
   return {
     id: snap.id,
     code: data.code || '',
     stageName,
     fullName,
     status: data.status || 'Ativo',
+    isDeleted: Boolean(data.isDeleted),
+    scheduledDeleteAt: data.scheduledDeleteAt || null,
+    deletionConfirmed: Boolean(data.deletionConfirmed),
     source: data.source || '',
     photoUrl: data.photoUrl || data.coverUrl || data.avatar || '',
     categories: normalizedCategories,
@@ -289,6 +311,7 @@ function normalizeTalent(snap) {
     createdAt: data.createdAt || null,
     createdAtIso: data.createdAtIso || '',
     updatedAt: data.updatedAt || null,
+    fullTalent,
   };
 }
 
@@ -329,37 +352,57 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
 
   const [talents, setTalents] = useState([]);
   const [talentUpdates, setTalentUpdates] = useState([]);
+  const [activityLogs, setActivityLogs] = useState([]);
   const [talentsLoading, setTalentsLoading] = useState(true);
   const [updatesLoading, setUpdatesLoading] = useState(true);
+  const [logsLoading, setLogsLoading] = useState(true);
+  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+  const [reviewTalentId, setReviewTalentId] = useState(null);
+  const [toastMessage, setToastMessage] = useState(null);
   const [loadError, setLoadError] = useState('');
   const [copiedFichaLink, setCopiedFichaLink] = useState(false);
 
   const copyTimerRef = useRef(null);
+  const toastTimerRef = useRef(null);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     };
   }, []);
+
+  const showDashboardToast = (toastObj, duration = 6000) => {
+    setToastMessage(toastObj);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+    }, duration);
+  };
 
   useEffect(() => {
     if (!user || !auth.currentUser) {
       setTalents([]);
       setTalentUpdates([]);
+      setActivityLogs([]);
       setTalentsLoading(false);
       setUpdatesLoading(false);
+      setLogsLoading(false);
       return undefined;
     }
 
     setTalentsLoading(true);
     setUpdatesLoading(true);
+    setLogsLoading(true);
     setLoadError('');
 
     const unsubTalents = onSnapshot(
       collection(db, 'talents'),
       (snapshot) => {
-        setTalents(snapshot.docs.map(normalizeTalent));
+        const normalized = snapshot.docs.map(normalizeTalent);
+        setTalents(normalized);
         setTalentsLoading(false);
+        purgeExpiredDeletedTalents(normalized);
       },
       (err) => {
         console.error('Erro ao assinar talentos no Dashboard:', err);
@@ -381,13 +424,40 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
       }
     );
 
+    const unsubLogs = subscribeToRecentActivityLogs(
+      (items) => {
+        setActivityLogs(items);
+        setLogsLoading(false);
+      },
+      () => {
+        setLogsLoading(false);
+      },
+      50
+    );
+
     return () => {
       unsubTalents();
       unsubUpdates();
+      unsubLogs();
     };
   }, [user?.uid]);
 
   const isLoading = talentsLoading || updatesLoading;
+
+  const allTalentsById = useMemo(() => {
+    const map = new Map();
+    talents.forEach((t) => {
+      if (t?.id && t.fullTalent) {
+        map.set(String(t.id), t.fullTalent);
+      }
+    });
+    return map;
+  }, [talents]);
+
+  const reviewTalent = useMemo(() => {
+    if (!reviewTalentId) return null;
+    return allTalentsById.get(String(reviewTalentId)) || null;
+  }, [reviewTalentId, allTalentsById]);
 
   const {
     totalTalents,
@@ -405,10 +475,11 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
     const currentMonthNumber = now.getMonth() + 1;
     const todayDay = now.getDate();
     const currentYear = now.getFullYear();
-    const total = talents.length;
-    const active = talents.filter((t) => t.status === 'Ativo').length;
+    const activeTalentsList = talents.filter((t) => t.isDeleted !== true);
+    const total = activeTalentsList.length;
+    const active = activeTalentsList.filter((t) => t.status === 'Ativo').length;
 
-    const standby = talents
+    const standby = activeTalentsList
       .filter((t) => t.status === 'Stand by')
       .sort(
         (a, b) =>
@@ -416,7 +487,7 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
           getDocTimestampMs(a, ['createdAt', 'createdAtIso', 'updatedAt'])
       );
 
-    const createdThisMonth = talents.filter((t) => {
+    const createdThisMonth = activeTalentsList.filter((t) => {
       const createdDate =
         toDateSafe(t.createdAt) ||
         toDateSafe(t.createdAtIso) ||
@@ -435,7 +506,7 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
     const categoryCounts = new Map(
       CANONICAL_CATEGORIES.map((cat) => [cat, 0])
     );
-    talents.forEach((t) => {
+    activeTalentsList.forEach((t) => {
       const cats =
         t.categories.length > 0
           ? t.categories
@@ -455,7 +526,7 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
       return { label, count, percentage };
     });
 
-    const recent = [...talents]
+    const recent = [...activeTalentsList]
       .sort(
         (a, b) =>
           getDocTimestampMs(b, ['updatedAt', 'createdAt', 'createdAtIso']) -
@@ -463,7 +534,7 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
       )
       .slice(0, 5);
 
-    const birthdays = talents
+    const birthdays = activeTalentsList
       .filter(
         (t) => t.birthDateParts && t.birthDateParts.month === currentMonthNumber
       )
@@ -504,6 +575,47 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
       todayBirthdaysCount: birthdays.filter((b) => b.isToday).length,
     };
   }, [talents, talentUpdates]);
+
+  const handleCancelDeletion = async (talent) => {
+    if (!talent?.id) return;
+    try {
+      await restoreDeletedTalent(talent);
+      setReviewTalentId(null);
+      showDashboardToast({
+        type: 'success',
+        title: 'Exclusão cancelada! O perfil foi restaurado ao elenco.',
+      });
+    } catch (err) {
+      console.error('Erro ao cancelar exclusão:', err);
+      showDashboardToast({
+        type: 'error',
+        title: 'Não foi possível restaurar o perfil.',
+        subtitle: err?.message || 'Verifique suas permissões e tente novamente.',
+      });
+    }
+  };
+
+  const handleConfirmDeletion = async (talent) => {
+    if (!talent?.id) return;
+    try {
+      const { formattedRemaining } = await confirmScheduledDeletion(talent);
+      setReviewTalentId(null);
+      showDashboardToast(
+        {
+          type: 'warning',
+          title: `O perfil será excluído em ${formattedRemaining} horas`,
+        },
+        7000
+      );
+    } catch (err) {
+      console.error('Erro ao confirmar exclusão agendada:', err);
+      showDashboardToast({
+        type: 'error',
+        title: 'Não foi possível confirmar a exclusão agendada.',
+        subtitle: err?.message || 'Verifique suas permissões e tente novamente.',
+      });
+    }
+  };
 
   const handleCopyFichaOnline = async () => {
     if (typeof window === 'undefined') return;
@@ -1131,19 +1243,19 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                     Últimas Atualizações do Elenco
                   </h2>
                   <p className="text-xs text-[#A1A1AA] mt-0.5">
-                    Perfis criados ou atualizados mais recentemente
+                    Criações, edições e exclusões recentes com autor e horário
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => navigate('/talentos')}
-                  className="text-xs font-medium text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer"
+                  onClick={() => setIsActivityModalOpen(true)}
+                  className="text-xs font-medium text-[#A1A1AA] hover:text-[#FAFAFA] transition-colors cursor-pointer shrink-0"
                 >
-                  Ver todos
+                  Ver log completo
                 </button>
               </div>
 
-              {isLoading ? (
+              {isLoading || logsLoading ? (
                 <div className="space-y-2.5">
                   {Array.from({ length: 5 }).map((_, idx) => (
                     <div
@@ -1154,12 +1266,133 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                         <Skeleton className="w-9 h-9 rounded-full shrink-0" />
                         <div className="space-y-1.5">
                           <Skeleton className="h-3.5 w-32" />
-                          <Skeleton className="h-2.5 w-20" />
+                          <Skeleton className="h-2.5 w-24" />
                         </div>
                       </div>
                       <Skeleton className="h-5 w-16 rounded-full" />
                     </div>
                   ))}
+                </div>
+              ) : activityLogs.length > 0 ? (
+                <div className="divide-y divide-[#27272A]">
+                  {activityLogs.slice(0, 7).map((log) => {
+                    const meta =
+                      ACTIVITY_ACTION_META[log.action] ||
+                      ACTIVITY_ACTION_META.updated;
+                    const target = resolveActivityLogTarget(
+                      log,
+                      allTalentsById
+                    );
+                    const isReviewDeletion = target.mode === 'review_deletion';
+                    const isPurged = target.mode === 'purged';
+                    const isDeletedLog =
+                      log.action === 'deleted' || isReviewDeletion;
+                    const displayName = formatTitleCase(
+                      log.talentName || 'Talento'
+                    );
+                    const formattedWhen = formatActivityDateTime(log);
+                    const badgeLabel =
+                      isReviewDeletion && target.pillLabel
+                        ? target.pillLabel
+                        : meta.label;
+                    const canClick =
+                      isReviewDeletion ||
+                      target.mode === 'open_active' ||
+                      target.mode === 'navigate';
+
+                    const rowInner = (
+                      <>
+                        <div className="flex items-start gap-3 min-w-0">
+                          {isDeletedLog ? (
+                            <div className="w-9 h-9 rounded-full bg-red-500/10 border border-red-500/30 flex items-center justify-center text-red-400 shrink-0 mt-0.5">
+                              <Trash2 className="w-4 h-4" />
+                            </div>
+                          ) : log.talentPhoto ? (
+                            <img
+                              src={log.talentPhoto}
+                              alt={displayName}
+                              className="w-9 h-9 rounded-full object-cover object-top border border-[#27272A] shrink-0 mt-0.5"
+                            />
+                          ) : (
+                            <div className="w-9 h-9 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[11px] font-semibold text-[#F4F4F5] shrink-0 mt-0.5">
+                              {getTalentInitials({ stageName: log.talentName })}
+                            </div>
+                          )}
+
+                          <div className="min-w-0 space-y-0.5">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span
+                                className={`text-sm font-medium text-[#F4F4F5] truncate ${
+                                  isPurged ? 'line-through opacity-75' : ''
+                                }`}
+                              >
+                                {displayName}
+                              </span>
+                              <span
+                                className={`px-2 py-0.5 rounded-full border text-[10px] font-medium shrink-0 ${meta.badgeClass}`}
+                              >
+                                {badgeLabel}
+                              </span>
+                            </div>
+                            <p className="text-xs text-[#A1A1AA] truncate">
+                              {log.details}
+                            </p>
+                            <p className="text-[11px] text-[#71717A] truncate tabular-nums">
+                              Por {log.actorName} • {formattedWhen}
+                              {isPurged
+                                ? ' • Exclusão definitiva concluída'
+                                : ''}
+                            </p>
+                          </div>
+                        </div>
+
+                        {isReviewDeletion && (
+                          <span className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] text-[11px] font-medium text-[#F4F4F5] shrink-0">
+                            Revisar
+                          </span>
+                        )}
+                      </>
+                    );
+
+                    if (canClick) {
+                      return (
+                        <button
+                          key={log.id}
+                          type="button"
+                          onClick={() => {
+                            if (isReviewDeletion) {
+                              setReviewTalentId(target.talent.id);
+                            } else {
+                              navigate(
+                                log.talentId
+                                  ? `/talentos?talent=${encodeURIComponent(
+                                      log.talentId
+                                    )}`
+                                  : '/talentos'
+                              );
+                            }
+                          }}
+                          className="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-left hover:opacity-90 transition-opacity cursor-pointer"
+                        >
+                          {rowInner}
+                        </button>
+                      );
+                    }
+
+                    return (
+                      <div
+                        key={log.id}
+                        title={
+                          isPurged
+                            ? 'Exclusão definitiva concluída'
+                            : undefined
+                        }
+                        className="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-left opacity-85"
+                      >
+                        {rowInner}
+                      </div>
+                    );
+                  })}
                 </div>
               ) : recentTalents.length === 0 ? (
                 <div className="bg-[#09090B] border border-[#27272A] rounded-xl p-6 text-center text-xs text-[#71717A]">
@@ -1180,7 +1413,11 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                       <button
                         key={talent.id}
                         type="button"
-                        onClick={() => navigate('/talentos')}
+                        onClick={() =>
+                          navigate(
+                            `/talentos?talent=${encodeURIComponent(talent.id)}`
+                          )
+                        }
                         className="w-full py-3 first:pt-1 last:pb-1 flex items-center justify-between gap-3 text-left hover:opacity-90 transition-opacity cursor-pointer"
                       >
                         <div className="flex items-center gap-3 min-w-0">
@@ -1223,6 +1460,81 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
           </div>
         </section>
       </div>
+
+      <ActivityLogModal
+        isOpen={isActivityModalOpen}
+        onClose={() => setIsActivityModalOpen(false)}
+        logs={activityLogs}
+        talentsById={allTalentsById}
+        onSelectTalent={(id) =>
+          navigate(
+            id ? `/talentos?talent=${encodeURIComponent(id)}` : '/talentos'
+          )
+        }
+        onReviewDeletedTalent={(talent) => {
+          if (talent?.id) {
+            setReviewTalentId(talent.id);
+          }
+        }}
+      />
+
+      <TalentOverviewModal
+        talent={reviewTalent}
+        onClose={() => setReviewTalentId(null)}
+        onCancelDeletion={handleCancelDeletion}
+        onConfirmDeletion={handleConfirmDeletion}
+      />
+
+      {toastMessage && (
+        <div
+          className={`fixed bottom-5 right-5 z-[70] max-w-sm rounded-xl px-4 py-3 flex items-start gap-3 animate-content-fade ${
+            toastMessage.type === 'error' || toastMessage.type === 'warning'
+              ? 'bg-[#1A0D0E] border border-red-500/40 border-l-4 border-l-red-500 text-red-100 shadow-2xl theme-dark-preserve'
+              : 'bg-[#141417] border border-[#27272A] shadow-2xl'
+          }`}
+          role="status"
+        >
+          {toastMessage.type === 'error' || toastMessage.type === 'warning' ? (
+            <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+          )}
+          <div className="flex-1 min-w-0">
+            <p
+              className={`text-xs font-semibold ${
+                toastMessage.type === 'error' || toastMessage.type === 'warning'
+                  ? 'text-red-100'
+                  : 'text-[#F4F4F5]'
+              }`}
+            >
+              {toastMessage.title}
+            </p>
+            {toastMessage.subtitle && (
+              <p
+                className={`text-[11px] mt-0.5 leading-relaxed ${
+                  toastMessage.type === 'error' || toastMessage.type === 'warning'
+                    ? 'text-red-200/80'
+                    : 'text-[#A1A1AA]'
+                }`}
+              >
+                {toastMessage.subtitle}
+              </p>
+            )}
+          </div>
+          <button
+            type="button"
+            onClick={() => setToastMessage(null)}
+            className={
+              toastMessage.type === 'error' || toastMessage.type === 'warning'
+                ? 'text-red-300/70 hover:text-red-100 cursor-pointer'
+                : 'text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer'
+            }
+            aria-label="Fechar notificação"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

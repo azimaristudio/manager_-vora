@@ -14,6 +14,7 @@ import {
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
 import { uploadImageToCloudinary } from './cloudinaryService';
+import { logActivity, resolveActorName } from './auditLogService';
 import {
   CATEGORY_OPTIONS,
   EYES_OPTIONS,
@@ -128,6 +129,14 @@ export function normalizeTalentDoc(docSnap) {
     officeName: data.officeName || 'ÉVORA',
     officeSubtitle: data.officeSubtitle || 'MODELS',
     status: data.status || 'Ativo',
+    isDeleted: Boolean(data.isDeleted),
+    previousStatus: data.previousStatus || null,
+    deletedAt: data.deletedAt || null,
+    scheduledDeleteAt: data.scheduledDeleteAt || null,
+    deletedBy: data.deletedBy || null,
+    deletionConfirmed: Boolean(data.deletionConfirmed),
+    deletionConfirmedBy: data.deletionConfirmedBy || null,
+    deletionConfirmedAt: data.deletionConfirmedAt || null,
     category: data.category || categories[0] || 'Modelo',
     categories,
     photoUrl,
@@ -665,6 +674,187 @@ export async function updateTalentWithMedia({
   });
 }
 
+export function formatRemainingDeleteTime(scheduledDeleteAt) {
+  const targetMs = scheduledDeleteAt ? new Date(scheduledDeleteAt).getTime() : 0;
+  const remainingMs = Number.isFinite(targetMs)
+    ? Math.max(0, targetMs - Date.now())
+    : 0;
+  const hours = Math.floor(remainingMs / (1000 * 60 * 60));
+  const minutes = Math.floor((remainingMs % (1000 * 60 * 60)) / (1000 * 60));
+  return `${hours}:${String(minutes).padStart(2, '0')}`;
+}
+
+const SOFT_DELETE_QUARANTINE_MS = 24 * 60 * 60 * 1000;
+const purgingTalentIds = new Set();
+
+export async function softDeleteTalent(talent) {
+  if (!talent?.id) {
+    throw new Error('ID do talento inválido para exclusão.');
+  }
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const scheduledDeleteAt = new Date(
+    nowMs + SOFT_DELETE_QUARANTINE_MS
+  ).toISOString();
+  const deletedBy = resolveActorName();
+
+  const talentRef = doc(db, 'talents', String(talent.id));
+  await updateDoc(talentRef, {
+    isDeleted: true,
+    previousStatus: talent.status || 'Ativo',
+    deletedAt: nowIso,
+    scheduledDeleteAt,
+    deletedBy,
+    deletionConfirmed: false,
+    deletionConfirmedBy: null,
+    deletionConfirmedAt: null,
+    updatedAt: serverTimestamp(),
+    updatedAtIso: nowIso,
+  });
+
+  return { deletedAt: nowIso, scheduledDeleteAt, deletedBy };
+}
+
+export async function softDeleteTalentsBatch(talents = []) {
+  const validTargets = (Array.isArray(talents) ? talents : []).filter(
+    (t) => t?.id
+  );
+  if (validTargets.length === 0) return null;
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  const scheduledDeleteAt = new Date(
+    nowMs + SOFT_DELETE_QUARANTINE_MS
+  ).toISOString();
+  const deletedBy = resolveActorName();
+
+  const CHUNK_SIZE = 450;
+  for (let i = 0; i < validTargets.length; i += CHUNK_SIZE) {
+    const chunk = validTargets.slice(i, i + CHUNK_SIZE);
+    const batch = writeBatch(db);
+    chunk.forEach((talent) => {
+      batch.update(doc(db, 'talents', String(talent.id)), {
+        isDeleted: true,
+        previousStatus: talent.status || 'Ativo',
+        deletedAt: nowIso,
+        scheduledDeleteAt,
+        deletedBy,
+        deletionConfirmed: false,
+        deletionConfirmedBy: null,
+        deletionConfirmedAt: null,
+        updatedAt: serverTimestamp(),
+        updatedAtIso: nowIso,
+      });
+    });
+    await batch.commit();
+  }
+
+  return { deletedAt: nowIso, scheduledDeleteAt, deletedBy };
+}
+
+export async function restoreDeletedTalent(talent) {
+  if (!talent?.id) {
+    throw new Error('ID do talento inválido para restauração.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const restoredStatus = talent.previousStatus || 'Ativo';
+  const statusOption = STATUS_OPTIONS.find(
+    (item) => item.label.toLowerCase() === restoredStatus.toLowerCase()
+  );
+
+  const talentRef = doc(db, 'talents', String(talent.id));
+  const payload = {
+    isDeleted: false,
+    status: restoredStatus,
+    'overview.info.status': restoredStatus,
+    deletedAt: null,
+    scheduledDeleteAt: null,
+    deletedBy: null,
+    deletionConfirmed: false,
+    deletionConfirmedBy: null,
+    deletionConfirmedAt: null,
+    updatedAt: serverTimestamp(),
+    updatedAtIso: nowIso,
+  };
+
+  if (statusOption?.value) {
+    payload['personal.status'] = statusOption.value;
+  }
+
+  await updateDoc(talentRef, payload);
+
+  await logActivity({
+    action: 'restored',
+    talentId: talent.id,
+    talentName: talent.stageName || talent.fullName || 'Talento',
+    talentCode: talent.code || '',
+    talentPhoto: talent.photoUrl || talent.coverUrl || null,
+    details: 'Cancelou a exclusão e restaurou o perfil',
+  });
+}
+
+export async function confirmScheduledDeletion(talent) {
+  if (!talent?.id) {
+    throw new Error('ID do talento inválido para confirmação.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const formattedRemaining = formatRemainingDeleteTime(
+    talent.scheduledDeleteAt
+  );
+  const confirmedBy = resolveActorName();
+
+  const talentRef = doc(db, 'talents', String(talent.id));
+  await updateDoc(talentRef, {
+    deletionConfirmed: true,
+    deletionConfirmedBy: confirmedBy,
+    deletionConfirmedAt: nowIso,
+    updatedAt: serverTimestamp(),
+    updatedAtIso: nowIso,
+  });
+
+  await logActivity({
+    action: 'deleted',
+    talentId: talent.id,
+    talentName: talent.stageName || talent.fullName || 'Talento',
+    talentCode: talent.code || '',
+    talentPhoto: talent.photoUrl || talent.coverUrl || null,
+    details: `Confirmou exclusão agendada (restam ${formattedRemaining} horas)`,
+    scheduledDeleteAt: talent.scheduledDeleteAt || null,
+  });
+
+  return { formattedRemaining };
+}
+
+export async function purgeExpiredDeletedTalents(talents = []) {
+  if (!Array.isArray(talents) || talents.length === 0) return;
+
+  const nowMs = Date.now();
+  const expired = talents.filter((t) => {
+    if (!t?.id || t?.isDeleted !== true || !t?.scheduledDeleteAt) return false;
+    const scheduledMs = new Date(t.scheduledDeleteAt).getTime();
+    return Number.isFinite(scheduledMs) && scheduledMs <= nowMs;
+  });
+
+  if (expired.length === 0) return;
+
+  await Promise.allSettled(
+    expired.map(async (talent) => {
+      const id = String(talent.id);
+      if (purgingTalentIds.has(id)) return;
+      purgingTalentIds.add(id);
+      try {
+        await deleteDoc(doc(db, 'talents', id));
+      } catch (err) {
+        console.warn(`[Purge] Erro ao remover talento expirado (${id}):`, err);
+      } finally {
+        purgingTalentIds.delete(id);
+      }
+    })
+  );
+}
+
 export async function deleteTalent(talentId) {
   if (!talentId) {
     throw new Error('ID do talento inválido para exclusão.');
@@ -836,6 +1026,15 @@ export async function createPublicTalentFromFichaOnline({
   };
 
   const docRef = await addDoc(collection(db, 'talents'), docPayload);
+  await logActivity({
+    action: 'ficha_online',
+    talentId: docRef.id,
+    talentName: docPayload.stageName || docPayload.fullName || 'Novo Talento',
+    talentCode: docPayload.code || '',
+    talentPhoto: docPayload.photoUrl || null,
+    details: 'Enviou cadastro pela Ficha Online',
+    actorOverride: 'Ficha Online (Público)',
+  });
   return { id: docRef.id, ...docPayload };
 }
 

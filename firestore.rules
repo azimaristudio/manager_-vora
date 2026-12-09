@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /talents/{talentId} {
+      allow read, update, delete: if request.auth != null;
+      allow create: if request.auth != null
+        || (
+          request.resource.data.source == 'ficha_online'
+          && request.resource.data.status == 'Stand by'
+        );
+    }
+
+    match /talent_updates/{updateId} {
+      allow read, update, delete: if request.auth != null;
+      allow create: if request.auth != null
+        || (
+          request.resource.data.source == 'ficha_polas_medidas'
+          && request.resource.data.status == 'pending'
+        );
+    }
+
+    match /activity_logs/{logId} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        || (request.resource.data.action in ['ficha_online', 'pola_submitted']);
+      allow update, delete: if false;
+    }
+  }
+}

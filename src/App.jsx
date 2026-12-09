@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   BrowserRouter,
   Routes,
@@ -24,7 +24,10 @@ import AtualizarPolas from './pages/AtualizarPolas';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ThemeProvider } from './context/ThemeContext';
 import { auth } from './firebase';
-import { subscribeToTalents } from './services/talentsService';
+import {
+  purgeExpiredDeletedTalents,
+  subscribeToTalents,
+} from './services/talentsService';
 
 const INITIAL_CONTACTS = {
   clientes: [],
@@ -107,6 +110,7 @@ function AppRoutes() {
         setTalents(items);
         setTalentsLoading(false);
         setTalentsError(null);
+        purgeExpiredDeletedTalents(items);
       },
       (err) => {
         console.error('Erro ao carregar talentos do Firestore:', err);
@@ -116,6 +120,11 @@ function AppRoutes() {
     );
     return () => unsubscribe();
   }, [user?.uid, authLoading]);
+
+  const activeTalents = useMemo(
+    () => talents.filter((t) => t?.isDeleted !== true),
+    [talents]
+  );
 
   const handleTalentCreated = (savedTalent) => {
     if (!savedTalent?.id) return;
@@ -236,7 +245,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <Dashboard
@@ -257,7 +266,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <Dashboard
@@ -278,11 +287,11 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <Talentos
-                  talents={talents}
+                  talents={activeTalents}
                   isLoading={talentsLoading}
                   error={talentsError}
                   onOpenAddTalent={() => navigate('/talentos/novo')}
@@ -302,7 +311,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <AddTalent
@@ -322,11 +331,11 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <AddTalent
-                  talents={talents}
+                  talents={activeTalents}
                   onBackToList={() => navigate('/talentos')}
                   onTalentCreated={handleTalentCreated}
                   onTalentUpdated={handleTalentUpdated}
@@ -344,7 +353,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Contatos" />
@@ -361,7 +370,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Contatos" />
@@ -378,7 +387,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Webmail" />
@@ -401,7 +410,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Webmail" />
@@ -418,7 +427,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/projetos')}
               >
                 <ProjectsList onProjectCreated={handleSaveProject} />
@@ -435,7 +444,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/projetos')}
               >
                 <ProjectDetails
@@ -455,7 +464,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Calendário" />
@@ -472,7 +481,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Pacotes" />
@@ -489,7 +498,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Pacotes" />
@@ -506,7 +515,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Estatísticas" />
@@ -523,7 +532,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <ComingSoon moduleName="Contabilidade" />
@@ -540,7 +549,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/minha-conta')}
               >
                 <MyAccount />
@@ -557,7 +566,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/configuracoes')}
               >
                 <SettingsLayout />
@@ -574,10 +583,10 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
-                <CompoMakeEditor talents={talents} />
+                <CompoMakeEditor talents={activeTalents} />
               </AppLayout>
             </ProtectedRoute>
           }
@@ -591,7 +600,7 @@ function AppRoutes() {
               <AppLayout
                 hideSidebar={true}
                 hideSubHeader={true}
-                customTalents={talents}
+                customTalents={activeTalents}
                 onOpenAddTalent={() => navigate('/talentos/novo')}
               >
                 <BackgroundJobs />

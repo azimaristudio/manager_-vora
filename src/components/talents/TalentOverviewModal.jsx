@@ -23,6 +23,8 @@ import {
   CheckCircle2,
   Clock,
   ClipboardList,
+  AlertTriangle,
+  RotateCcw,
 } from 'lucide-react';
 import {
   STATUS_BADGE_MAP,
@@ -38,6 +40,13 @@ import TalentCuratedPolasTab, {
 } from './TalentCuratedPolasTab';
 import TalentPolasTab from './TalentPolasTab';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
+import {
+  ACTIVITY_ACTION_META,
+  formatActivityDateTime,
+  subscribeToTalentActivityLogs,
+} from '../../services/auditLogService';
+import { formatRemainingDeleteTime } from '../../services/talentsService';
+import { Skeleton } from '../ui/Skeleton';
 
 export const OVERVIEW_SECTIONS = [
   { id: 'Info', key: 'info', label: 'Info', icon: User },
@@ -206,26 +215,70 @@ export default function TalentOverviewModal({
   onEditTalent,
   onActivateTalent,
   onRequestDelete,
+  onCancelDeletion,
+  onConfirmDeletion,
 }) {
   const [activeTab, setActiveTab] = useState(initialTab || 'Info');
   const [lightboxState, setLightboxState] = useState(null);
   const [isDownloadingLightbox, setIsDownloadingLightbox] = useState(false);
   const [isActivating, setIsActivating] = useState(false);
+  const [deletionActionLoading, setDeletionActionLoading] = useState(null);
+  const [remainingDeleteLabel, setRemainingDeleteLabel] = useState(() =>
+    formatRemainingDeleteTime(talent?.scheduledDeleteAt)
+  );
   const [locallyDeletedPolaUrls, setLocallyDeletedPolaUrls] = useState(
     () => new Set()
   );
   const [locallyAddedCuratedPolas, setLocallyAddedCuratedPolas] = useState([]);
   const [locallyDeletedCuratedPolaUrls, setLocallyDeletedCuratedPolaUrls] =
     useState(() => new Set());
+  const [talentLogs, setTalentLogs] = useState([]);
+  const [talentLogsLoading, setTalentLogsLoading] = useState(false);
 
   useEffect(() => {
     setActiveTab(initialTab || 'Info');
     setLightboxState(null);
     setIsActivating(false);
+    setDeletionActionLoading(null);
     setLocallyDeletedPolaUrls(new Set());
     setLocallyAddedCuratedPolas([]);
     setLocallyDeletedCuratedPolaUrls(new Set());
   }, [talent?.id, initialTab]);
+
+  useEffect(() => {
+    if (talent?.isDeleted !== true || !talent?.scheduledDeleteAt) return undefined;
+    const syncRemaining = () => {
+      setRemainingDeleteLabel(
+        formatRemainingDeleteTime(talent.scheduledDeleteAt)
+      );
+    };
+    syncRemaining();
+    const timer = setInterval(syncRemaining, 30000);
+    return () => clearInterval(timer);
+  }, [talent?.isDeleted, talent?.scheduledDeleteAt]);
+
+  useEffect(() => {
+    if (!talent?.id) {
+      setTalentLogs([]);
+      setTalentLogsLoading(false);
+      return undefined;
+    }
+
+    setTalentLogsLoading(true);
+    const unsub = subscribeToTalentActivityLogs(
+      talent.id,
+      (items) => {
+        setTalentLogs(items);
+        setTalentLogsLoading(false);
+      },
+      () => {
+        setTalentLogsLoading(false);
+      },
+      80
+    );
+
+    return () => unsub();
+  }, [talent?.id]);
 
   useEffect(() => {
     if (!talent) return;
@@ -357,6 +410,7 @@ export default function TalentOverviewModal({
       : [talent.category || 'Modelo'];
   const statusStyle =
     STATUS_BADGE_MAP[talent.status] || STATUS_BADGE_MAP.Ativo;
+  const isSoftDeleted = talent?.isDeleted === true;
   const isStandBy =
     String(talent.status || '').trim().toLowerCase() === 'stand by';
 
@@ -367,6 +421,26 @@ export default function TalentOverviewModal({
       await onActivateTalent(talent);
     } finally {
       setIsActivating(false);
+    }
+  };
+
+  const handleClickCancelDeletion = async () => {
+    if (!onCancelDeletion || deletionActionLoading) return;
+    setDeletionActionLoading('restore');
+    try {
+      await onCancelDeletion(talent);
+    } finally {
+      setDeletionActionLoading(null);
+    }
+  };
+
+  const handleClickConfirmDeletion = async () => {
+    if (!onConfirmDeletion || deletionActionLoading) return;
+    setDeletionActionLoading('confirm');
+    try {
+      await onConfirmDeletion(talent);
+    } finally {
+      setDeletionActionLoading(null);
     }
   };
 
@@ -518,12 +592,19 @@ export default function TalentOverviewModal({
                 {fullName} • {mergedInfo.unidade}
               </p>
               <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span
-                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusStyle.wrapper}`}
-                >
-                  <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
-                  {talent.status || 'Ativo'}
-                </span>
+                {isSoftDeleted ? (
+                  <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border bg-red-500/15 border-red-500/30 text-red-400">
+                    <span className="w-1.5 h-1.5 rounded-full bg-red-400" />
+                    Exclusão agendada
+                  </span>
+                ) : (
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold border ${statusStyle.wrapper}`}
+                  >
+                    <span className={`w-1.5 h-1.5 rounded-full ${statusStyle.dot}`} />
+                    {talent.status || 'Ativo'}
+                  </span>
+                )}
                 {talent.source === 'ficha_online' &&
                   talent.status === 'Stand by' && (
                     <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 text-[10px] font-medium">
@@ -553,8 +634,76 @@ export default function TalentOverviewModal({
           </button>
         </div>
 
+        {/* Banner de Revisão de Exclusão (Quarentena 24h) */}
+        {isSoftDeleted && (onCancelDeletion || onConfirmDeletion) && (
+          <div className="px-5 py-2.5 bg-[#141417] border-b border-[#27272A] shrink-0">
+            <div className="bg-red-500/10 border border-red-500/30 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <AlertTriangle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-medium text-red-400 leading-snug">
+                    Exclusão solicitada por {talent.deletedBy || 'usuário'} —
+                    revise os dados abaixo. Remoção definitiva em{' '}
+                    <span className="font-semibold tabular-nums">
+                      {remainingDeleteLabel}
+                    </span>{' '}
+                    horas.
+                  </p>
+                  {talent.deletionConfirmed && (
+                    <p className="text-[11px] text-[#A1A1AA]">
+                      Exclusão já confirmada — aguardando prazo final de 24h.
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                {onCancelDeletion && (
+                  <button
+                    type="button"
+                    disabled={Boolean(deletionActionLoading)}
+                    onClick={handleClickCancelDeletion}
+                    className="theme-dark-preserve inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+                  >
+                    {deletionActionLoading === 'restore' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Restaurando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>Cancelar exclusão</span>
+                      </>
+                    )}
+                  </button>
+                )}
+                {onConfirmDeletion && (
+                  <button
+                    type="button"
+                    disabled={Boolean(deletionActionLoading)}
+                    onClick={handleClickConfirmDeletion}
+                    className="theme-dark-preserve inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 disabled:opacity-60 disabled:cursor-not-allowed text-white text-xs font-medium transition-colors cursor-pointer shrink-0"
+                  >
+                    {deletionActionLoading === 'confirm' ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        <span>Confirmando...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Confirmar exclusão</span>
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* Banner de Revisão para Talentos em Stand by */}
-        {isStandBy && onActivateTalent && (
+        {!isSoftDeleted && isStandBy && onActivateTalent && (
           <div className="px-5 py-2.5 bg-[#141417] border-b border-[#27272A] shrink-0">
             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
@@ -600,6 +749,8 @@ export default function TalentOverviewModal({
                 ? compoItems.length
                 : sec.id === 'Registro'
                 ? allPolasFlat.length
+                : sec.id === 'Atividades'
+                ? talentLogs.length
                 : 0;
 
             return (
@@ -702,6 +853,75 @@ export default function TalentOverviewModal({
                 });
               }}
             />
+          ) : activeTab === 'Atividades' ? (
+            talentLogsLoading ? (
+              <div className="space-y-2.5">
+                {Array.from({ length: 4 }).map((_, idx) => (
+                  <div
+                    key={idx}
+                    className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-3">
+                      <Skeleton className="h-4 w-20 rounded-full" />
+                      <Skeleton className="h-3 w-28" />
+                    </div>
+                    <Skeleton className="h-3.5 w-3/4" />
+                    <Skeleton className="h-3 w-1/3" />
+                  </div>
+                ))}
+              </div>
+            ) : talentLogs.length > 0 ? (
+              <div className="space-y-2.5">
+                {talentLogs.map((log) => {
+                  const meta =
+                    ACTIVITY_ACTION_META[log.action] ||
+                    ACTIVITY_ACTION_META.updated;
+                  const formattedWhen = formatActivityDateTime(log);
+
+                  return (
+                    <div
+                      key={log.id}
+                      className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-2"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full border text-[10px] font-medium ${meta.badgeClass}`}
+                        >
+                          {meta.label}
+                        </span>
+                        <span className="inline-flex items-center gap-1 text-[11px] text-[#71717A] tabular-nums">
+                          <Clock className="w-3 h-3 shrink-0" />
+                          <span>{formattedWhen}</span>
+                        </span>
+                      </div>
+
+                      <p className="text-sm font-medium text-[#F4F4F5] leading-snug">
+                        {log.details}
+                      </p>
+
+                      <p className="inline-flex items-center gap-1.5 text-[11px] text-[#A1A1AA]">
+                        <User className="w-3 h-3 shrink-0 text-[#71717A]" />
+                        <span>Por {log.actorName}</span>
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
+                <div className="w-12 h-12 rounded-xl bg-[#09090B] border border-[#27272A] flex items-center justify-center mx-auto text-[#F4F4F5]">
+                  <Activity className="w-5 h-5" />
+                </div>
+                <div className="space-y-1 max-w-sm mx-auto">
+                  <h3 className="text-sm font-semibold text-[#F4F4F5]">
+                    Atividades — Sem registros
+                  </h3>
+                  <p className="text-xs text-[#A1A1AA] leading-relaxed">
+                    {EMPTY_DESCRIPTIONS.atividades}
+                  </p>
+                </div>
+              </div>
+            )
           ) : sectionItems.length > 0 ? (
             isMediaSection && sectionItems.some((item) => item.url) ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -804,7 +1024,7 @@ export default function TalentOverviewModal({
             Última atualização: {talent.updatedAtLabel || 'Recente'}
           </span>
           <div className="flex items-center gap-2">
-            {onRequestDelete && (
+            {!isSoftDeleted && onRequestDelete && (
               <button
                 type="button"
                 data-drawer-footer-btn="danger"
@@ -815,7 +1035,7 @@ export default function TalentOverviewModal({
                 <span>Excluir</span>
               </button>
             )}
-            {onEditTalent && (
+            {!isSoftDeleted && onEditTalent && (
               <button
                 type="button"
                 data-drawer-footer-btn="outline"
@@ -826,7 +1046,7 @@ export default function TalentOverviewModal({
                 <span>Editar</span>
               </button>
             )}
-            {onSharePolas && (
+            {!isSoftDeleted && onSharePolas && (
               <button
                 type="button"
                 data-drawer-footer-btn="outline"
@@ -837,7 +1057,7 @@ export default function TalentOverviewModal({
                 <span>Pedir Polas / Medidas</span>
               </button>
             )}
-            {onOpenCompoMake && (
+            {!isSoftDeleted && onOpenCompoMake && (
               <button
                 type="button"
                 data-drawer-footer-btn="outline"
