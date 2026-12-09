@@ -501,6 +501,11 @@ html[data-theme='light'] [data-card-initials='true'] {
   color: #09090b !important;
 }
 
+html[data-theme='light'] #root [data-media-selected='true'] {
+  border-color: #09090b !important;
+  box-shadow: 0 0 0 2px #09090b !important;
+}
+
 /* Talent Overview Drawer — Tabs, Header & Footer Contrast */
 html[data-theme='light'] #root [data-drawer-tab='active'],
 html[data-theme='light'] button[data-drawer-tab='active'] {

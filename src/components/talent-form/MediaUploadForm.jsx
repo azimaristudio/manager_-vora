@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FolderOpen,
   Upload,
@@ -8,7 +8,15 @@ import {
   Image as ImageIcon,
   Camera,
   X,
+  Check,
+  CheckCircle2,
 } from 'lucide-react';
+
+const UPLOAD_DESTINATION_OPTIONS = [
+  { value: 'Book', label: 'Book / Portfolio' },
+  { value: 'Polaroid / Snap', label: 'Polaroid / Snap' },
+  { value: 'Composite', label: 'Composite' },
+];
 
 export default function MediaUploadForm({
   mediaItems = [],
@@ -17,13 +25,35 @@ export default function MediaUploadForm({
   onClearProfilePhoto,
   onAddMediaFiles,
   onRemoveMediaItem,
+  onBulkRemoveMediaItems,
   onUpdateMediaCategory,
+  onBulkUpdateMediaCategory,
   onSetProfilePhoto,
   onOpenCompoMake,
   compact = false,
 }) {
   const profileInputRef = useRef(null);
   const multiInputRef = useRef(null);
+
+  const [defaultUploadCategory, setDefaultUploadCategory] = useState('Book');
+  const [isDragging, setIsDragging] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [bulkToast, setBulkToast] = useState(null);
+
+  useEffect(() => {
+    const validIds = new Set(mediaItems.map((item) => item.id));
+    setSelectedIds((prev) => prev.filter((id) => validIds.has(id)));
+  }, [mediaItems]);
+
+  useEffect(() => {
+    if (!bulkToast) return undefined;
+    const timer = setTimeout(() => setBulkToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [bulkToast]);
+
+  const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const allSelected =
+    mediaItems.length > 0 && mediaItems.every((item) => selectedSet.has(item.id));
 
   const handleProfileFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -40,10 +70,70 @@ export default function MediaUploadForm({
   const handleMultipleFilesChange = (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length > 0) {
-      onAddMediaFiles?.(files, 'Polaroid / Snap', false);
+      onAddMediaFiles?.(files, defaultUploadCategory, false);
     }
     e.target.value = '';
   };
+
+  const handleDropFiles = (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setIsDragging(false);
+    const files = Array.from(e.dataTransfer?.files || []).filter((file) =>
+      String(file.type || '').startsWith('image/')
+    );
+    if (files.length > 0) {
+      onAddMediaFiles?.(files, defaultUploadCategory, false);
+    }
+  };
+
+  const toggleSelectItem = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((curr) => curr !== id) : [...prev, id]
+    );
+  };
+
+  const handleToggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(mediaItems.map((item) => item.id));
+    }
+  };
+
+  const handleBulkCategoryChange = (targetCategory, targetLabel) => {
+    if (selectedIds.length === 0) return;
+    const count = selectedIds.length;
+    if (onBulkUpdateMediaCategory) {
+      onBulkUpdateMediaCategory(selectedIds, targetCategory);
+    } else if (onUpdateMediaCategory) {
+      selectedIds.forEach((id) => onUpdateMediaCategory(id, targetCategory));
+    }
+    setSelectedIds([]);
+    setBulkToast(
+      `${count} ${
+        count === 1 ? 'foto alterada' : 'fotos alteradas'
+      } para ${targetLabel}.`
+    );
+  };
+
+  const handleBulkDelete = () => {
+    if (selectedIds.length === 0) return;
+    const count = selectedIds.length;
+    if (onBulkRemoveMediaItems) {
+      onBulkRemoveMediaItems(selectedIds);
+    } else if (onRemoveMediaItem) {
+      selectedIds.forEach((id) => onRemoveMediaItem(id));
+    }
+    setSelectedIds([]);
+    setBulkToast(
+      `${count} ${count === 1 ? 'foto removida' : 'fotos removidas'} da galeria.`
+    );
+  };
+
+  const activeDestLabel =
+    UPLOAD_DESTINATION_OPTIONS.find((o) => o.value === defaultUploadCategory)
+      ?.label || 'Book / Portfolio';
 
   return (
     <div className="space-y-5">
@@ -86,7 +176,7 @@ export default function MediaUploadForm({
                     type="button"
                     onClick={onClearProfilePhoto}
                     title="Remover foto de perfil"
-                    className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#EF4444] text-white transition-colors cursor-pointer"
+                    className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#EF4444] text-white transition-colors cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -137,7 +227,7 @@ export default function MediaUploadForm({
 
       {/* Bloco 2: Composites, Polaroids & Book */}
       <div className="bg-[#141417] border border-[#27272A] rounded-xl p-5 shadow-xs">
-        <div className="flex items-start justify-between gap-2 pb-3 mb-4 border-b border-[#27272A]">
+        <div className="flex flex-wrap items-start justify-between gap-2 pb-3 mb-4 border-b border-[#27272A]">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <ImageIcon className="w-4 h-4 text-[#A1A1AA] shrink-0" />
@@ -150,9 +240,47 @@ export default function MediaUploadForm({
             </p>
           </div>
 
-          <span className="px-2.5 py-0.5 bg-[#09090B] text-[#F4F4F5] border border-[#27272A] rounded-full text-[11px] font-semibold shrink-0 tabular-nums">
-            {mediaItems.length} {mediaItems.length === 1 ? 'foto' : 'fotos'}
+          <div className="flex items-center gap-2 shrink-0">
+            {mediaItems.length > 0 && (
+              <button
+                type="button"
+                onClick={handleToggleSelectAll}
+                className="px-2.5 py-1 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                {allSelected ? 'Desmarcar todas' : 'Selecionar todas'}
+              </button>
+            )}
+            <span className="px-2.5 py-0.5 bg-[#09090B] text-[#F4F4F5] border border-[#27272A] rounded-full text-[11px] font-semibold tabular-nums">
+              {mediaItems.length} {mediaItems.length === 1 ? 'foto' : 'fotos'}
+            </span>
+          </div>
+        </div>
+
+        {/* Seletor Pré-Upload de Categoria Padrão */}
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2.5 bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5">
+          <span className="text-xs font-medium text-[#A1A1AA]">
+            Classificar novas fotos automaticamente como:
           </span>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {UPLOAD_DESTINATION_OPTIONS.map((opt) => {
+              const isSelectedDest = defaultUploadCategory === opt.value;
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  data-filter-preset={isSelectedDest ? 'active' : 'inactive'}
+                  onClick={() => setDefaultUploadCategory(opt.value)}
+                  className={`px-3 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${
+                    isSelectedDest
+                      ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B] font-semibold'
+                      : 'bg-[#141417] border-[#27272A] text-[#A1A1AA] hover:text-[#F4F4F5] hover:border-zinc-500 font-medium'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
 
         <input
@@ -166,16 +294,98 @@ export default function MediaUploadForm({
 
         <div
           onClick={() => multiInputRef.current?.click()}
-          className="border border-dashed border-[#27272A] hover:border-zinc-500 bg-[#09090B] rounded-xl p-6 text-center transition-colors cursor-pointer"
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            if (!isDragging) setIsDragging(true);
+          }}
+          onDragEnter={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setIsDragging(false);
+          }}
+          onDrop={handleDropFiles}
+          className={`border border-dashed rounded-xl p-6 text-center transition-colors cursor-pointer ${
+            isDragging
+              ? 'border-[#FAFAFA] bg-[#1C1C21]'
+              : 'border-[#27272A] hover:border-zinc-500 bg-[#09090B]'
+          }`}
         >
           <Upload className="w-6 h-6 text-[#F4F4F5] mx-auto mb-2" />
           <p className="text-xs font-semibold text-[#F4F4F5]">
-            Clique para selecionar múltiplas fotos (Composites / Polaroids)
+            Clique ou arraste múltiplas fotos aqui ({activeDestLabel})
           </p>
           <p className="text-[11px] text-[#A1A1AA] mt-1">
-            JPG, PNG ou WEBP • Múltiplos arquivos permitidos
+            JPG, PNG ou WEBP • Novas fotos serão classificadas como{' '}
+            <span className="font-medium text-[#F4F4F5]">{activeDestLabel}</span>
           </p>
         </div>
+
+        {/* Feedback Toast de Ação em Massa */}
+        {bulkToast && (
+          <div className="mt-3 flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#09090B] border border-[#27272A] text-xs text-[#F4F4F5]">
+            <span className="flex items-center gap-2">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{bulkToast}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setBulkToast(null)}
+              aria-label="Fechar notificação"
+              className="text-[#A1A1AA] hover:text-[#F4F4F5] cursor-pointer"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {/* Barra de Ação em Massa */}
+        {selectedIds.length > 0 && (
+          <div className="mt-4 p-3 rounded-xl bg-[#09090B] border border-[#27272A] flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="text-xs font-semibold text-[#F4F4F5] tabular-nums">
+                {selectedIds.length}{' '}
+                {selectedIds.length === 1 ? 'selecionada' : 'selecionadas'}
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="text-[11px] font-medium text-[#A1A1AA] hover:text-[#F4F4F5] underline underline-offset-2 transition-colors cursor-pointer"
+              >
+                Limpar
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[#A1A1AA] mr-1">
+                Alterar categoria em massa:
+              </span>
+              {UPLOAD_DESTINATION_OPTIONS.map((opt) => (
+                <button
+                  key={opt.value}
+                  type="button"
+                  onClick={() => handleBulkCategoryChange(opt.value, opt.label)}
+                  className="px-2.5 py-1 rounded-lg bg-[#141417] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                >
+                  {opt.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={handleBulkDelete}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-red-500/25 text-[11px] font-medium text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer ml-1"
+              >
+                <Trash2 className="w-3 h-3" />
+                <span>Excluir selecionadas</span>
+              </button>
+            </div>
+          </div>
+        )}
 
         {mediaItems.length > 0 ? (
           <div
@@ -187,11 +397,15 @@ export default function MediaUploadForm({
           >
             {mediaItems.map((item) => {
               const isCover = profilePhotoUrl === item.previewUrl;
+              const isSelected = selectedSet.has(item.id);
               return (
                 <div
                   key={item.id}
+                  data-media-selected={isSelected ? 'true' : undefined}
                   className={`group relative bg-[#09090B] border rounded-xl overflow-hidden transition-all ${
-                    isCover
+                    isSelected
+                      ? 'border-[#FAFAFA] ring-2 ring-[#FAFAFA]'
+                      : isCover
                       ? 'border-[#FAFAFA] ring-1 ring-[#FAFAFA]/30'
                       : 'border-[#27272A] hover:border-zinc-500'
                   }`}
@@ -200,27 +414,56 @@ export default function MediaUploadForm({
                     <img
                       src={item.previewUrl}
                       alt={item.name}
-                      className="w-full h-full object-cover object-top"
+                      onClick={() => toggleSelectItem(item.id)}
+                      className="w-full h-full object-cover object-top cursor-pointer"
                     />
 
-                    <div className="absolute top-1.5 right-1.5 flex items-center gap-1">
+                    {/* Checkbox de Seleção Múltipla (Top-Left) */}
+                    <button
+                      type="button"
+                      data-card-checkbox={isSelected ? 'checked' : 'unchecked'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSelectItem(item.id);
+                      }}
+                      aria-label={
+                        isSelected
+                          ? `Desmarcar ${item.name}`
+                          : `Selecionar ${item.name}`
+                      }
+                      className={`absolute top-1.5 left-1.5 z-10 w-5 h-5 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B]'
+                          : 'bg-[#09090B]/75 border-white/25 text-transparent hover:border-[#FAFAFA]'
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5 stroke-[2.75]" />
+                    </button>
+
+                    <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1">
                       <button
                         type="button"
-                        onClick={() => onSetProfilePhoto?.(item.previewUrl)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onSetProfilePhoto?.(item.previewUrl);
+                        }}
                         title="Definir como Foto de Perfil"
                         className={`p-1.5 rounded-lg shadow-xs transition-colors cursor-pointer ${
                           isCover
                             ? 'bg-[#FAFAFA] text-[#09090B]'
-                            : 'bg-black/75 text-zinc-300 hover:bg-[#FAFAFA] hover:text-[#09090B]'
+                            : 'photo-overlay-badge bg-black/75 text-zinc-300 hover:bg-[#FAFAFA] hover:text-[#09090B]'
                         }`}
                       >
                         <Star className="w-3 h-3 fill-current" />
                       </button>
                       <button
                         type="button"
-                        onClick={() => onRemoveMediaItem?.(item.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onRemoveMediaItem?.(item.id);
+                        }}
                         title="Remover imagem"
-                        className="p-1.5 bg-black/75 hover:bg-[#EF4444] text-zinc-300 hover:text-white rounded-lg shadow-xs transition-colors cursor-pointer"
+                        className="photo-overlay-badge p-1.5 bg-black/75 hover:bg-[#EF4444] text-zinc-300 hover:text-white rounded-lg shadow-xs transition-colors cursor-pointer"
                       >
                         <Trash2 className="w-3 h-3" />
                       </button>
@@ -241,9 +484,9 @@ export default function MediaUploadForm({
                       }
                       className="w-full px-2 py-1 text-[11px] font-medium bg-[#09090B] border border-[#27272A] rounded-lg text-[#F4F4F5] outline-none cursor-pointer"
                     >
+                      <option value="Book">Book / Portfolio</option>
                       <option value="Polaroid / Snap">Polaroid / Snap</option>
                       <option value="Composite">Composite</option>
-                      <option value="Book">Book / Portfolio</option>
                       <option value="Perfil">Foto de Perfil</option>
                     </select>
                   </div>

@@ -12,28 +12,43 @@ import {
 } from 'lucide-react';
 import { updateTalent } from '../../services/talentsService';
 import { resolvePhotoFolders } from './TalentPhotosManager';
+import {
+  MediaBulkActionBar,
+  MediaGridSizeToggle,
+  useHoverSubmenu,
+  useMediaGridSize,
+} from './MediaGridControls';
 
-function removeUrlFromList(list, targetUrl) {
+function removeUrlsFromList(list, targetUrlSet) {
   if (!Array.isArray(list)) return list;
   return list.filter((item) => {
-    if (typeof item === 'string') return item.trim() !== targetUrl;
+    if (typeof item === 'string') return !targetUrlSet.has(item.trim());
     if (item && typeof item === 'object') {
       const candidate = String(item.url || item.src || '').trim();
-      return candidate !== targetUrl;
+      return !targetUrlSet.has(candidate);
     }
     return true;
   });
 }
 
-function buildDeletedPolaPayload(talent, targetUrl) {
+function buildDeletedPolaPayload(talent, targetUrlOrList) {
+  const targetUrls = (
+    Array.isArray(targetUrlOrList) ? targetUrlOrList : [targetUrlOrList]
+  )
+    .map((u) => String(u || '').trim())
+    .filter(Boolean);
+  const targetUrlSet = new Set(targetUrls);
   const payload = {};
 
   if (Array.isArray(talent?.polas)) {
-    payload.polas = removeUrlFromList(talent.polas, targetUrl);
+    payload.polas = removeUrlsFromList(talent.polas, targetUrlSet);
   }
 
   if (Array.isArray(talent?.registroPolas)) {
-    payload.registroPolas = removeUrlFromList(talent.registroPolas, targetUrl);
+    payload.registroPolas = removeUrlsFromList(
+      talent.registroPolas,
+      targetUrlSet
+    );
   }
 
   if (Array.isArray(talent?.polaHistory)) {
@@ -47,7 +62,7 @@ function buildDeletedPolaPayload(talent, targetUrl) {
           Object.keys(nextSlots).forEach((slotKey) => {
             if (
               typeof nextSlots[slotKey] === 'string' &&
-              nextSlots[slotKey].trim() === targetUrl
+              targetUrlSet.has(nextSlots[slotKey].trim())
             ) {
               delete nextSlots[slotKey];
             }
@@ -56,11 +71,11 @@ function buildDeletedPolaPayload(talent, targetUrl) {
         }
 
         if (Array.isArray(entry.urls)) {
-          nextEntry.urls = removeUrlFromList(entry.urls, targetUrl);
+          nextEntry.urls = removeUrlsFromList(entry.urls, targetUrlSet);
         }
 
         if (Array.isArray(entry.polas)) {
-          nextEntry.polas = removeUrlFromList(entry.polas, targetUrl);
+          nextEntry.polas = removeUrlsFromList(entry.polas, targetUrlSet);
         }
 
         return nextEntry;
@@ -85,7 +100,7 @@ function buildDeletedPolaPayload(talent, targetUrl) {
     Object.keys(nextSlots).forEach((slotKey) => {
       if (
         typeof nextSlots[slotKey] === 'string' &&
-        nextSlots[slotKey].trim() === targetUrl
+        targetUrlSet.has(nextSlots[slotKey].trim())
       ) {
         delete nextSlots[slotKey];
         changed = true;
@@ -101,7 +116,10 @@ function buildDeletedPolaPayload(talent, targetUrl) {
     typeof talent.overview === 'object' &&
     Array.isArray(talent.overview.snaps)
   ) {
-    const filteredSnaps = removeUrlFromList(talent.overview.snaps, targetUrl);
+    const filteredSnaps = removeUrlsFromList(
+      talent.overview.snaps,
+      targetUrlSet
+    );
     if (filteredSnaps.length !== talent.overview.snaps.length) {
       payload.overview = {
         ...talent.overview,
@@ -123,6 +141,9 @@ export default function TalentPolasTab({
   onPolaDeleteRevert,
   onSentToCuratedPolas,
 }) {
+  const { gridSize, setGridSize, gridClass, isCompact } = useMediaGridSize();
+  const moveSubmenu = useHoverSubmenu(200);
+
   const folders = useMemo(
     () => resolvePhotoFolders(talent?.photoFolders),
     [talent?.photoFolders]
@@ -133,9 +154,9 @@ export default function TalentPolasTab({
       ? { ...talent.photoFolderMap }
       : {}
   );
+  const [selectedUrls, setSelectedUrls] = useState([]);
   const [contextMenu, setContextMenu] = useState(null);
-  const [showMoveSubmenu, setShowMoveSubmenu] = useState(false);
-  const [confirmDeleteItem, setConfirmDeleteItem] = useState(null);
+  const [confirmDeleteUrls, setConfirmDeleteUrls] = useState(null);
   const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState(null);
 
@@ -152,12 +173,37 @@ export default function TalentPolasTab({
 
     if (prevTalentIdRef.current !== talent?.id) {
       prevTalentIdRef.current = talent?.id;
+      setSelectedUrls([]);
       setContextMenu(null);
-      setShowMoveSubmenu(false);
-      setConfirmDeleteItem(null);
+      moveSubmenu.reset();
+      setConfirmDeleteUrls(null);
       setToast(null);
     }
   }, [talent?.id, talent?.photoFolderMap]);
+
+  useEffect(() => {
+    const validSet = new Set(allPolasFlat.map((p) => p.url));
+    setSelectedUrls((prev) => prev.filter((u) => validSet.has(u)));
+  }, [allPolasFlat]);
+
+  const selectedUrlSet = useMemo(() => new Set(selectedUrls), [selectedUrls]);
+  const allSelected =
+    allPolasFlat.length > 0 &&
+    allPolasFlat.every((item) => selectedUrlSet.has(item.url));
+
+  const toggleSelectUrl = (url) => {
+    setSelectedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  const handleToggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedUrls([]);
+    } else {
+      setSelectedUrls(Array.from(new Set(allPolasFlat.map((item) => item.url))));
+    }
+  };
 
   // Auto-dismiss confirmation/error toast
   useEffect(() => {
@@ -168,21 +214,21 @@ export default function TalentPolasTab({
 
   // Capture Escape when context menu or confirmation modal is open so Drawer stays open
   useEffect(() => {
-    if (!contextMenu && !confirmDeleteItem) return undefined;
+    if (!contextMenu && !confirmDeleteUrls) return undefined;
     const handleKeyDown = (event) => {
       if (event.key !== 'Escape') return;
       event.stopPropagation();
       event.preventDefault();
-      if (confirmDeleteItem) {
-        setConfirmDeleteItem(null);
+      if (confirmDeleteUrls) {
+        setConfirmDeleteUrls(null);
       } else if (contextMenu) {
         setContextMenu(null);
-        setShowMoveSubmenu(false);
+        moveSubmenu.reset();
       }
     };
     window.addEventListener('keydown', handleKeyDown, true);
     return () => window.removeEventListener('keydown', handleKeyDown, true);
-  }, [contextMenu, confirmDeleteItem]);
+  }, [contextMenu, confirmDeleteUrls, moveSubmenu]);
 
   // Close context menu on outside click or scroll
   useEffect(() => {
@@ -190,12 +236,12 @@ export default function TalentPolasTab({
     const handlePointerDown = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setContextMenu(null);
-        setShowMoveSubmenu(false);
+        moveSubmenu.reset();
       }
     };
     const handleScroll = () => {
       setContextMenu(null);
-      setShowMoveSubmenu(false);
+      moveSubmenu.reset();
     };
     window.addEventListener('mousedown', handlePointerDown);
     window.addEventListener('scroll', handleScroll, true);
@@ -203,7 +249,7 @@ export default function TalentPolasTab({
       window.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('scroll', handleScroll, true);
     };
-  }, [contextMenu]);
+  }, [contextMenu, moveSubmenu]);
 
   const openPolaContextMenu = (clientX, clientY, item) => {
     const menuWidth = 204;
@@ -221,15 +267,18 @@ export default function TalentPolasTab({
       item,
       openSubmenuLeft,
     });
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
   };
 
-  const handleSendPolaToFolder = async (polaUrl, targetFolder) => {
-    if (!talent?.id || !polaUrl || !targetFolder?.id) return;
-    const cleanUrl = polaUrl.trim();
+  const handleSendUrlsToFolder = async (urls, targetFolder) => {
+    const cleanUrls = (Array.isArray(urls) ? urls : [])
+      .map((u) => String(u || '').trim())
+      .filter(Boolean);
+    if (!talent?.id || cleanUrls.length === 0 || !targetFolder?.id) return;
 
+    const cleanSet = new Set(cleanUrls);
     setContextMenu(null);
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
 
     const existingPhotos = Array.isArray(talent.photos) ? [...talent.photos] : [];
     const existingUrls = new Set(
@@ -240,10 +289,15 @@ export default function TalentPolasTab({
         .filter(Boolean)
     );
 
-    const nextPhotos = existingUrls.has(cleanUrl)
-      ? existingPhotos
-      : [...existingPhotos, cleanUrl];
-    const nextFolderMap = { ...folderMap, [cleanUrl]: targetFolder.id };
+    const nextPhotos = [...existingPhotos];
+    const nextFolderMap = { ...folderMap };
+    cleanUrls.forEach((cleanUrl) => {
+      if (!existingUrls.has(cleanUrl)) {
+        existingUrls.add(cleanUrl);
+        nextPhotos.push(cleanUrl);
+      }
+      nextFolderMap[cleanUrl] = targetFolder.id;
+    });
 
     const payload = {
       photos: nextPhotos,
@@ -252,10 +306,10 @@ export default function TalentPolasTab({
 
     if (
       Array.isArray(talent.deletedPhotoUrls) &&
-      talent.deletedPhotoUrls.some((u) => String(u || '').trim() === cleanUrl)
+      talent.deletedPhotoUrls.some((u) => cleanSet.has(String(u || '').trim()))
     ) {
       payload.deletedPhotoUrls = talent.deletedPhotoUrls.filter(
-        (u) => String(u || '').trim() !== cleanUrl
+        (u) => !cleanSet.has(String(u || '').trim())
       );
     }
 
@@ -264,99 +318,127 @@ export default function TalentPolasTab({
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
+      setSelectedUrls([]);
       setToast({
         type: 'success',
-        message: `Pola enviada para ${targetFolder.name}`,
+        message: `${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola enviada' : 'polas enviadas'
+        } para ${targetFolder.name}.`,
       });
     } catch (err) {
-      console.error('Erro ao enviar pola para pasta:', err);
+      console.error('Erro ao enviar polas para pasta:', err);
       setFolderMap(previousMap);
       setToast({
         type: 'error',
-        message: `Não foi possível enviar a Pola para ${targetFolder.name}.`,
+        message: `Não foi possível enviar para ${targetFolder.name}.`,
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleSendRegistroToCuratedPolas = async (polaUrl) => {
-    if (!talent?.id || !polaUrl) return;
-    const cleanUrl = polaUrl.trim();
-    const nowIso = new Date().toISOString();
+  const handleSendUrlsToCuratedPolas = async (urls) => {
+    const cleanUrls = (Array.isArray(urls) ? urls : [])
+      .map((u) => String(u || '').trim())
+      .filter(Boolean);
+    if (!talent?.id || cleanUrls.length === 0) return;
 
+    const nowIso = new Date().toISOString();
     setContextMenu(null);
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
 
     const existingCurated = Array.isArray(talent.curatedPolas)
       ? [...talent.curatedPolas]
       : [];
-    const alreadyExists = existingCurated.some((entry) => {
-      const candidate =
-        typeof entry === 'string'
-          ? entry.trim()
-          : String(entry?.url || entry?.src || '').trim();
-      return candidate === cleanUrl;
+    const existingSet = new Set(
+      existingCurated
+        .map((entry) =>
+          typeof entry === 'string'
+            ? entry.trim()
+            : String(entry?.url || entry?.src || '').trim()
+        )
+        .filter(Boolean)
+    );
+
+    const newlyAdded = [];
+    cleanUrls.forEach((cleanUrl) => {
+      if (!existingSet.has(cleanUrl)) {
+        existingSet.add(cleanUrl);
+        newlyAdded.push({
+          url: cleanUrl,
+          source: 'registro',
+          createdAt: nowIso,
+        });
+      }
     });
 
-    const newEntry = {
-      url: cleanUrl,
-      source: 'registro',
-      createdAt: nowIso,
-    };
-    const nextCurated = alreadyExists
-      ? existingCurated
-      : [...existingCurated, newEntry];
+    const nextCurated = [...existingCurated, ...newlyAdded];
 
     setSaving(true);
     try {
       await updateTalent(talent.id, { curatedPolas: nextCurated });
-      if (!alreadyExists) {
-        onSentToCuratedPolas?.(newEntry);
+      if (newlyAdded.length > 0) {
+        onSentToCuratedPolas?.(newlyAdded);
       }
+      setSelectedUrls([]);
       setToast({
         type: 'success',
-        message: 'Pola enviada para Polas (Estúdio)',
+        message: `${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola enviada' : 'polas enviadas'
+        } para Polas (Estúdio).`,
       });
     } catch (err) {
-      console.error('Erro ao enviar pola para Polas (Estúdio):', err);
+      console.error('Erro ao enviar polas para Polas (Estúdio):', err);
       setToast({
         type: 'error',
-        message: 'Não foi possível enviar a Pola para Polas (Estúdio).',
+        message: 'Não foi possível enviar para Polas (Estúdio).',
       });
     } finally {
       setSaving(false);
     }
   };
 
-  const handleConfirmDeletePola = async (item) => {
-    if (!talent?.id || !item?.url) return;
-    const cleanUrl = item.url.trim();
+  const handleConfirmDeleteUrls = async (urls) => {
+    const cleanUrls = (Array.isArray(urls) ? urls : [])
+      .map((u) => String(u || '').trim())
+      .filter(Boolean);
+    if (!talent?.id || cleanUrls.length === 0) return;
 
-    setConfirmDeleteItem(null);
+    setConfirmDeleteUrls(null);
     setContextMenu(null);
-    setShowMoveSubmenu(false);
-    onPolaDeleted?.(cleanUrl);
+    moveSubmenu.reset();
+    setSelectedUrls([]);
+    onPolaDeleted?.(cleanUrls);
 
-    const payload = buildDeletedPolaPayload(talent, cleanUrl);
+    const payload = buildDeletedPolaPayload(talent, cleanUrls);
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
       setToast({
         type: 'success',
-        message: 'Pola excluída com sucesso.',
+        message: `${cleanUrls.length} ${
+          cleanUrls.length === 1 ? 'pola excluída' : 'polas excluídas'
+        } com sucesso.`,
       });
     } catch (err) {
-      console.error('Erro ao excluir pola:', err);
-      onPolaDeleteRevert?.(cleanUrl);
+      console.error('Erro ao excluir pola(s):', err);
+      onPolaDeleteRevert?.(cleanUrls);
       setToast({
         type: 'error',
-        message: 'Não foi possível excluir esta Pola.',
+        message: 'Não foi possível excluir as Polas selecionadas.',
       });
     } finally {
       setSaving(false);
     }
   };
+
+  const bulkDestinations = useMemo(
+    () => [
+      { id: '__curated_polas__', label: 'Polas (Estúdio)' },
+      ...folders.map((f) => ({ id: f.id, label: f.name })),
+    ],
+    [folders]
+  );
 
   return (
     <div className="space-y-5">
@@ -384,17 +466,46 @@ export default function TalentPolasTab({
           </p>
         </div>
 
-        {onSharePolas && (
-          <button
-            type="button"
-            onClick={() => onSharePolas(talent)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
-          >
-            <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
-            <span>Pedir novas Polas</span>
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
+          {allPolasFlat.length > 0 && (
+            <button
+              type="button"
+              onClick={handleToggleSelectAll}
+              className="px-2.5 py-1.5 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              {allSelected ? 'Desmarcar' : 'Selecionar todas'}
+            </button>
+          )}
+          <MediaGridSizeToggle gridSize={gridSize} onChange={setGridSize} />
+          {onSharePolas && (
+            <button
+              type="button"
+              onClick={() => onSharePolas(talent)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+            >
+              <Camera className="w-3.5 h-3.5 text-[#A1A1AA]" />
+              <span>Pedir novas Polas</span>
+            </button>
+          )}
+        </div>
       </div>
+
+      <MediaBulkActionBar
+        selectedCount={selectedUrls.length}
+        destinations={bulkDestinations}
+        actionLabel="Enviar"
+        disabled={saving}
+        onClearSelection={() => setSelectedUrls([])}
+        onBulkMove={(targetId) => {
+          if (targetId === '__curated_polas__') {
+            handleSendUrlsToCuratedPolas(selectedUrls);
+          } else {
+            const folder = folders.find((f) => f.id === targetId);
+            if (folder) handleSendUrlsToFolder(selectedUrls, folder);
+          }
+        }}
+        onBulkDelete={() => setConfirmDeleteUrls([...selectedUrls])}
+      />
 
       {toast && (
         <div
@@ -445,19 +556,25 @@ export default function TalentPolasTab({
                 </p>
               )}
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className={`grid ${gridClass}`}>
                 {group.items.map((item) => {
                   const flatIdx = allPolasFlat.findIndex(
                     (p) => p.url === item.url && p.id === item.id
                   );
+                  const isSelected = selectedUrlSet.has(item.url);
                   return (
                     <div
                       key={item.id}
+                      data-media-selected={isSelected ? 'true' : undefined}
                       onContextMenu={(e) => {
                         e.preventDefault();
                         openPolaContextMenu(e.clientX, e.clientY, item);
                       }}
-                      className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden transition-colors"
+                      className={`group relative aspect-[3/4] bg-[#09090B] border rounded-xl overflow-hidden transition-all ${
+                        isSelected
+                          ? 'border-[#FAFAFA] ring-2 ring-[#FAFAFA]'
+                          : 'border-[#27272A] hover:border-zinc-500'
+                      }`}
                     >
                       <button
                         type="button"
@@ -477,7 +594,42 @@ export default function TalentPolasTab({
                         />
                       </button>
 
-                      <span className="photo-overlay-badge pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+                      <button
+                        type="button"
+                        data-card-checkbox={isSelected ? 'checked' : 'unchecked'}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          toggleSelectUrl(item.url);
+                        }}
+                        aria-label={
+                          isSelected
+                            ? `Desmarcar ${item.label}`
+                            : `Selecionar ${item.label}`
+                        }
+                        className={`absolute z-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                          isCompact
+                            ? 'top-1.5 left-1.5 w-4 h-4'
+                            : 'top-2 left-2 w-5 h-5'
+                        } ${
+                          isSelected
+                            ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B]'
+                            : 'bg-[#09090B]/75 border-white/25 text-transparent hover:border-[#FAFAFA]'
+                        }`}
+                      >
+                        <Check
+                          className={`${
+                            isCompact ? 'w-3 h-3' : 'w-3.5 h-3.5'
+                          } stroke-[2.75]`}
+                        />
+                      </button>
+
+                      <span
+                        className={`photo-overlay-badge pointer-events-none absolute rounded-md bg-black/75 border border-white/10 font-medium text-[#F4F4F5] truncate ${
+                          isCompact
+                            ? 'bottom-1.5 left-1.5 px-1.5 py-0.5 text-[9px] max-w-[82%]'
+                            : 'bottom-2 left-2 px-2 py-0.5 text-[10px]'
+                        }`}
+                      >
                         {item.label}
                       </span>
 
@@ -494,9 +646,15 @@ export default function TalentPolasTab({
                         }}
                         title="Opções da Pola"
                         aria-label="Opções da Pola"
-                        className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        className={`photo-overlay-badge absolute rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer ${
+                          isCompact
+                            ? 'top-1.5 right-1.5 p-1'
+                            : 'top-2 right-2 p-1.5'
+                        }`}
                       >
-                        <MoreHorizontal className="w-3.5 h-3.5" />
+                        <MoreHorizontal
+                          className={isCompact ? 'w-3 h-3' : 'w-3.5 h-3.5'}
+                        />
                       </button>
                     </div>
                   );
@@ -542,12 +700,12 @@ export default function TalentPolasTab({
         >
           <div
             className="relative"
-            onMouseEnter={() => setShowMoveSubmenu(true)}
-            onMouseLeave={() => setShowMoveSubmenu(false)}
+            onMouseEnter={moveSubmenu.open}
+            onMouseLeave={moveSubmenu.scheduleClose}
           >
             <button
               type="button"
-              onClick={() => setShowMoveSubmenu((prev) => !prev)}
+              onClick={moveSubmenu.togglePin}
               className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2">
@@ -557,56 +715,66 @@ export default function TalentPolasTab({
               <ChevronRight className="w-3.5 h-3.5 text-[#71717A]" />
             </button>
 
-            {showMoveSubmenu && (
+            {moveSubmenu.isOpen && (
               <div
+                onMouseEnter={moveSubmenu.cancelClose}
+                onMouseLeave={moveSubmenu.scheduleClose}
                 className={`absolute top-0 ${
-                  contextMenu.openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
-                } bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[185px] max-h-64 overflow-y-auto`}
+                  contextMenu.openSubmenuLeft
+                    ? 'right-full pr-1.5'
+                    : 'left-full pl-1.5'
+                }`}
               >
-                <button
-                  type="button"
-                  onClick={() =>
-                    handleSendRegistroToCuratedPolas(contextMenu.item.url)
-                  }
-                  className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
-                >
-                  <span className="flex items-center gap-2 min-w-0">
-                    <Camera className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
-                    <span className="truncate font-medium">Polas (Estúdio)</span>
-                  </span>
-                  {Array.isArray(talent?.curatedPolas) &&
-                    talent.curatedPolas.some((e) => {
-                      const u = typeof e === 'string' ? e.trim() : e?.url?.trim();
-                      return u === contextMenu.item.url;
-                    }) && (
-                      <Check className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
-                    )}
-                </button>
-
-                <div className="my-1 border-t border-[#27272A]" />
-
-                {folders.map((targetFolder) => {
-                  const isAssignedHere =
-                    folderMap[contextMenu.item.url] === targetFolder.id;
-                  return (
-                    <button
-                      key={targetFolder.id}
-                      type="button"
-                      onClick={() =>
-                        handleSendPolaToFolder(contextMenu.item.url, targetFolder)
-                      }
-                      className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
-                    >
-                      <span className="flex items-center gap-2 min-w-0">
-                        <Folder className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
-                        <span className="truncate">{targetFolder.name}</span>
-                      </span>
-                      {isAssignedHere && (
+                <div className="bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[185px] max-h-64 overflow-y-auto">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleSendUrlsToCuratedPolas([contextMenu.item.url])
+                    }
+                    className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <Camera className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
+                      <span className="truncate font-medium">Polas (Estúdio)</span>
+                    </span>
+                    {Array.isArray(talent?.curatedPolas) &&
+                      talent.curatedPolas.some((e) => {
+                        const u =
+                          typeof e === 'string' ? e.trim() : e?.url?.trim();
+                        return u === contextMenu.item.url;
+                      }) && (
                         <Check className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
                       )}
-                    </button>
-                  );
-                })}
+                  </button>
+
+                  <div className="my-1 border-t border-[#27272A]" />
+
+                  {folders.map((targetFolder) => {
+                    const isAssignedHere =
+                      folderMap[contextMenu.item.url] === targetFolder.id;
+                    return (
+                      <button
+                        key={targetFolder.id}
+                        type="button"
+                        onClick={() =>
+                          handleSendUrlsToFolder(
+                            [contextMenu.item.url],
+                            targetFolder
+                          )
+                        }
+                        className="w-full px-3 py-2 flex items-center justify-between gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
+                      >
+                        <span className="flex items-center gap-2 min-w-0">
+                          <Folder className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                          <span className="truncate">{targetFolder.name}</span>
+                        </span>
+                        {isAssignedHere && (
+                          <Check className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             )}
           </div>
@@ -616,10 +784,10 @@ export default function TalentPolasTab({
           <button
             type="button"
             onClick={() => {
-              const targetItem = contextMenu.item;
+              const targetUrl = contextMenu.item.url;
               setContextMenu(null);
-              setShowMoveSubmenu(false);
-              setConfirmDeleteItem(targetItem);
+              moveSubmenu.reset();
+              setConfirmDeleteUrls([targetUrl]);
             }}
             className="w-full px-3 py-2 flex items-center gap-2 text-left text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
           >
@@ -629,11 +797,11 @@ export default function TalentPolasTab({
         </div>
       )}
 
-      {/* Confirmation Modal (Delete Pola) */}
-      {confirmDeleteItem && (
+      {/* Confirmation Modal (Delete Pola / Bulk) */}
+      {confirmDeleteUrls && (
         <div
           className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
-          onClick={() => setConfirmDeleteItem(null)}
+          onClick={() => setConfirmDeleteUrls(null)}
         >
           <div
             className="w-full max-w-sm bg-[#141417] border border-[#27272A] rounded-2xl p-5 space-y-4 shadow-2xl"
@@ -645,11 +813,14 @@ export default function TalentPolasTab({
               </div>
               <div className="space-y-1">
                 <h4 className="text-sm font-semibold text-[#F4F4F5]">
-                  Excluir esta Pola?
+                  {confirmDeleteUrls.length > 1
+                    ? `Excluir ${confirmDeleteUrls.length} Polas selecionadas?`
+                    : 'Excluir esta Pola?'}
                 </h4>
                 <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                  A imagem será removida do histórico de Polas deste talento e a
-                  contagem da aba será atualizada.
+                  {confirmDeleteUrls.length > 1
+                    ? 'As imagens selecionadas serão removidas do histórico de Polas deste talento e a contagem da aba será atualizada.'
+                    : 'A imagem será removida do histórico de Polas deste talento e a contagem da aba será atualizada.'}
                 </p>
               </div>
             </div>
@@ -657,17 +828,19 @@ export default function TalentPolasTab({
             <div className="flex items-center justify-end gap-2 pt-1">
               <button
                 type="button"
-                onClick={() => setConfirmDeleteItem(null)}
+                onClick={() => setConfirmDeleteUrls(null)}
                 className="px-3.5 py-2 rounded-lg border border-[#27272A] bg-[#09090B] hover:bg-[#1C1C21] text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
               >
                 Cancelar
               </button>
               <button
                 type="button"
-                onClick={() => handleConfirmDeletePola(confirmDeleteItem)}
+                onClick={() => handleConfirmDeleteUrls(confirmDeleteUrls)}
                 className="px-3.5 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
-                Excluir Pola
+                {confirmDeleteUrls.length > 1
+                  ? `Excluir (${confirmDeleteUrls.length})`
+                  : 'Excluir Pola'}
               </button>
             </div>
           </div>

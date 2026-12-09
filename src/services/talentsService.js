@@ -186,16 +186,24 @@ async function processTalentMedia({
 
   const profileUploadPromise =
     profilePhotoFile instanceof File
-      ? uploadImageToCloudinary(profilePhotoFile)
+      ? uploadImageToCloudinary(profilePhotoFile, 'talents')
       : Promise.resolve(null);
 
   const galleryUploadPromises = galleryItemsToProcess.map(async (item) => {
+    const itemCategory = item?.category || 'Book';
+    const r2Folder =
+      itemCategory === 'Composite'
+        ? 'composites'
+        : itemCategory === 'Polaroid / Snap'
+        ? 'polas'
+        : 'talents';
+
     if (item?.file instanceof File) {
-      const url = await uploadImageToCloudinary(item.file);
+      const url = await uploadImageToCloudinary(item.file, r2Folder);
       return {
         id: item.id,
         name: item.name || item.file.name,
-        category: item.category || 'Polaroid / Snap',
+        category: itemCategory,
         sizeKB: item.sizeKB || Math.round(item.file.size / 1024),
         mimeType: item.mimeType || item.file.type || 'image/jpeg',
         previewUrl: item.previewUrl,
@@ -206,7 +214,7 @@ async function processTalentMedia({
       return {
         id: item.id,
         name: item.name || 'Imagem',
-        category: item.category || 'Polaroid / Snap',
+        category: itemCategory,
         sizeKB: item.sizeKB || 0,
         mimeType: item.mimeType || 'image/jpeg',
         previewUrl: item.previewUrl || item.url,
@@ -237,14 +245,29 @@ async function processTalentMedia({
     }
   }
 
+  if (!photoUrl) {
+    const explicitProfileItem = uploadedGalleryMedia.find(
+      (m) => m.category === 'Perfil'
+    );
+    if (explicitProfileItem?.url) {
+      photoUrl = explicitProfileItem.url;
+    }
+  }
+
   if (!photoUrl && !isEdit && uploadedGalleryMedia.length > 0) {
-    photoUrl = uploadedGalleryMedia[0].url;
+    const firstBookItem = uploadedGalleryMedia.find(
+      (m) => m.category === 'Book' || m.category === 'Perfil'
+    );
+    photoUrl = firstBookItem?.url || uploadedGalleryMedia[0].url;
   }
 
   const galleryMedia = uploadedGalleryMedia.map(
     ({ previewUrl: _unused, ...rest }) => rest
   );
-  const galleryUrls = galleryMedia.map((m) => m.url).filter(Boolean);
+  const galleryUrls = galleryMedia
+    .filter((m) => m.category === 'Book' || m.category === 'Perfil')
+    .map((m) => m.url)
+    .filter(Boolean);
 
   return { photoUrl: photoUrl || null, galleryMedia, galleryUrls };
 }
@@ -330,39 +353,83 @@ function buildTalentDocumentFields({
     ...(skills.other_skills || []),
   ];
 
+  const existingOverview = existingTalent?.overview || {};
+
+  // 1. Composite -> composites / compositeUrl / overview.compo (exclusivo da aba Compo)
+  const existingCompoEntries = [
+    ...(Array.isArray(existingTalent?.composites) ? existingTalent.composites : []),
+    ...(Array.isArray(existingOverview.compo) ? existingOverview.compo : []),
+  ];
   const compoItems = galleryMedia
     .filter((m) => m.category === 'Composite')
-    .map((m) => ({
-      id: m.id,
-      title: m.name,
-      subtitle: 'Composite',
-      url: m.url,
-      status: `${m.sizeKB} KB`,
-    }));
+    .map((m) => {
+      const preserved = existingCompoEntries.find(
+        (e) => (typeof e === 'string' ? e.trim() : e?.url?.trim()) === m.url
+      );
+      if (preserved && typeof preserved === 'object') {
+        return preserved;
+      }
+      return {
+        id: m.id,
+        title: m.name,
+        subtitle: 'Composite',
+        url: m.url,
+        status: `${m.sizeKB} KB`,
+      };
+    });
 
-  const snapItems = galleryMedia
+  // 2. Polaroid / Snap -> curatedPolas (exclusivo da aba Polas Estúdio, nunca misturado em Registro)
+  const existingCuratedList = Array.isArray(existingTalent?.curatedPolas)
+    ? existingTalent.curatedPolas
+    : [];
+  const curatedPolas = galleryMedia
     .filter((m) => m.category === 'Polaroid / Snap')
-    .map((m) => ({
-      id: m.id,
-      title: m.name,
-      subtitle: 'Polaroid / Snap',
-      url: m.url,
-      status: `${m.sizeKB} KB`,
-    }));
+    .map((m) => {
+      const preserved = existingCuratedList.find(
+        (e) => (typeof e === 'string' ? e.trim() : e?.url?.trim()) === m.url
+      );
+      if (preserved && typeof preserved === 'object') {
+        return preserved;
+      }
+      return {
+        url: m.url,
+        source: 'upload',
+        createdAt: nowIso,
+      };
+    });
+
+  // 3. Book / Portfolio -> photos + photoFolderMap['portfolio'] + overview.book
+  const bookMedia = galleryMedia.filter((m) => m.category === 'Book');
+  const photos = Array.from(
+    new Set(bookMedia.map((m) => m.url).filter(Boolean))
+  );
+  const existingFolderMap =
+    existingTalent?.photoFolderMap &&
+    typeof existingTalent.photoFolderMap === 'object'
+      ? { ...existingTalent.photoFolderMap }
+      : {};
+  const nextPhotoFolderMap = { ...existingFolderMap };
+  photos.forEach((url) => {
+    if (!nextPhotoFolderMap[url]) {
+      nextPhotoFolderMap[url] = 'portfolio';
+    }
+  });
 
   const bookItems = galleryMedia
     .filter((m) => m.category === 'Book' || m.category === 'Perfil')
     .map((m) => ({
       id: m.id,
       title: m.name,
-      subtitle: m.category,
+      subtitle: m.category === 'Book' ? 'Book / Portfolio' : m.category,
       url: m.url,
       status: `${m.sizeKB} KB`,
     }));
 
+  const primaryCompositeUrl =
+    compoItems[0]?.url || (existingTalent ? '' : null);
+
   const code =
     existingTalent?.code || `EV-${String(talentId).slice(0, 4).toUpperCase()}`;
-  const existingOverview = existingTalent?.overview || {};
   const emergencyContacts = Array.isArray(formData?.emergencyContacts)
     ? formData.emergencyContacts
     : Array.isArray(existingTalent?.emergencyContacts)
@@ -395,6 +462,17 @@ function buildTalentDocumentFields({
     status: statusLabel,
     photoUrl,
     coverUrl: photoUrl,
+    avatar: photoUrl,
+    photos,
+    photoFolderMap: nextPhotoFolderMap,
+    curatedPolas,
+    composites: compoItems,
+    ...(primaryCompositeUrl !== null
+      ? {
+          compositeUrl: primaryCompositeUrl,
+          compositeImageUrl: primaryCompositeUrl,
+        }
+      : {}),
     galleryUrls,
     galleryMedia,
     updatedAtIso: nowIso,
@@ -478,17 +556,8 @@ function buildTalentDocumentFields({
         : [],
       voos: Array.isArray(existingOverview.voos) ? existingOverview.voos : [],
       compo: compoItems,
-      book:
-        bookItems.length > 0
-          ? bookItems
-          : galleryMedia.map((m) => ({
-              id: m.id,
-              title: m.name,
-              subtitle: m.category,
-              url: m.url,
-              status: `${m.sizeKB} KB`,
-            })),
-      snaps: snapItems,
+      book: bookItems,
+      snaps: Array.isArray(existingOverview.snaps) ? existingOverview.snaps : [],
       video: Array.isArray(existingOverview.video) ? existingOverview.video : [],
       docs: Array.isArray(existingOverview.docs) ? existingOverview.docs : [],
     },

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Camera,
   Check,
   ChevronRight,
   Folder,
@@ -16,6 +17,12 @@ import {
 import { updateTalent } from '../../services/talentsService';
 import { uploadMediaToR2 } from '../../services/storageService';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
+import {
+  MediaBulkActionBar,
+  MediaGridSizeToggle,
+  useHoverSubmenu,
+  useMediaGridSize,
+} from './MediaGridControls';
 
 export const DEFAULT_PHOTO_FOLDERS = [
   { id: 'portfolio', name: 'Portfolio', isDefault: true },
@@ -264,48 +271,49 @@ export function collectTalentPhotos(talent) {
   return photos;
 }
 
-function removeUrlFromList(list, targetUrl) {
+function removeUrlsFromList(list, targetUrlSet) {
   if (!Array.isArray(list)) return list;
   return list.filter((item) => {
-    if (typeof item === 'string') return item.trim() !== targetUrl;
-    if (item && typeof item === 'object') {
-      const candidate = String(item.url || item.src || '').trim();
-      return candidate !== targetUrl;
-    }
-    return true;
+    const candidate = extractSafeUrl(item);
+    return !candidate || !targetUrlSet.has(candidate);
   });
 }
 
-function buildDeletedPhotoPayload(talent, targetUrl, nextFolderMap) {
+function buildDeletedPhotoPayload(talent, targetUrlOrList, nextFolderMap) {
+  const targetUrls = Array.isArray(targetUrlOrList)
+    ? targetUrlOrList.map(extractSafeUrl).filter(Boolean)
+    : [extractSafeUrl(targetUrlOrList)].filter(Boolean);
+  const targetSet = new Set(targetUrls);
+
   const payload = {
     photoFolderMap: nextFolderMap,
     deletedPhotoUrls: Array.from(
       new Set([
         ...(Array.isArray(talent?.deletedPhotoUrls) ? talent.deletedPhotoUrls : []),
-        targetUrl,
+        ...targetUrls,
       ])
     ),
   };
 
-  if (typeof talent?.photoUrl === 'string' && talent.photoUrl.trim() === targetUrl) {
+  if (typeof talent?.photoUrl === 'string' && targetSet.has(talent.photoUrl.trim())) {
     payload.photoUrl = '';
   }
-  if (typeof talent?.avatar === 'string' && talent.avatar.trim() === targetUrl) {
+  if (typeof talent?.avatar === 'string' && targetSet.has(talent.avatar.trim())) {
     payload.avatar = '';
   }
-  if (typeof talent?.coverUrl === 'string' && talent.coverUrl.trim() === targetUrl) {
+  if (typeof talent?.coverUrl === 'string' && targetSet.has(talent.coverUrl.trim())) {
     payload.coverUrl = '';
   }
   if (
     typeof talent?.compositeImageUrl === 'string' &&
-    talent.compositeImageUrl.trim() === targetUrl
+    targetSet.has(talent.compositeImageUrl.trim())
   ) {
     payload.compositeImageUrl = '';
   }
 
   ['galleryUrls', 'galleryMedia', 'photos', 'gallery'].forEach((key) => {
     if (Array.isArray(talent?.[key])) {
-      payload[key] = removeUrlFromList(talent[key], targetUrl);
+      payload[key] = removeUrlsFromList(talent[key], targetSet);
     }
   });
 
@@ -314,7 +322,7 @@ function buildDeletedPhotoPayload(talent, targetUrl, nextFolderMap) {
     typeof talent.overview === 'object' &&
     Array.isArray(talent.overview.book)
   ) {
-    const filteredBook = removeUrlFromList(talent.overview.book, targetUrl);
+    const filteredBook = removeUrlsFromList(talent.overview.book, targetSet);
     if (filteredBook.length !== talent.overview.book.length) {
       payload.overview = {
         ...talent.overview,
@@ -326,7 +334,15 @@ function buildDeletedPhotoPayload(talent, targetUrl, nextFolderMap) {
   return payload;
 }
 
-export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) {
+export default function TalentPhotosManager({
+  talent,
+  photos,
+  onOpenLightbox,
+  onSentToCuratedPolas,
+}) {
+  const { gridSize, setGridSize, gridClass, isCompact } = useMediaGridSize();
+  const moveSubmenu = useHoverSubmenu(200);
+
   const [folders, setFolders] = useState(() =>
     resolvePhotoFolders(talent?.photoFolders)
   );
@@ -344,6 +360,8 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
     const hasPortfolio = photos.some((p) => map[p.url] === 'portfolio');
     return hasPortfolio ? 'portfolio' : 'unselected';
   });
+  const [selectedUrls, setSelectedUrls] = useState([]);
+  const [toast, setToast] = useState(null);
 
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState('');
@@ -351,7 +369,6 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
   const [renameValue, setRenameValue] = useState('');
 
   const [contextMenu, setContextMenu] = useState(null);
-  const [showMoveSubmenu, setShowMoveSubmenu] = useState(false);
   const [confirmModal, setConfirmModal] = useState(null);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState(null);
@@ -360,6 +377,17 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
   const createInputRef = useRef(null);
   const fileInputRef = useRef(null);
   const prevTalentIdRef = useRef(talent?.id);
+
+  useEffect(() => {
+    if (!toast) return undefined;
+    const timer = setTimeout(() => setToast(null), 3200);
+    return () => clearTimeout(timer);
+  }, [toast]);
+
+  // Clear selection when switching folders
+  useEffect(() => {
+    setSelectedUrls([]);
+  }, [activeFolderId]);
 
   // Sync from Firestore talent document updates
   useEffect(() => {
@@ -374,12 +402,15 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
       prevTalentIdRef.current = talent?.id;
       setLocallyDeletedUrls(new Set());
       setLocallyUploadedPhotos([]);
+      setSelectedUrls([]);
+      setToast(null);
       setUploadProgress(null);
       setUploadError(null);
       setCreatingFolder(false);
       setNewFolderName('');
       setRenamingFolderId(null);
       setContextMenu(null);
+      moveSubmenu.reset();
       setConfirmModal(null);
       setErrorMsg(null);
       const map = talent?.photoFolderMap || {};
@@ -412,7 +443,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
         setConfirmModal(null);
       } else if (contextMenu) {
         setContextMenu(null);
-        setShowMoveSubmenu(false);
+        moveSubmenu.reset();
       } else if (renamingFolderId) {
         setRenamingFolderId(null);
       } else if (creatingFolder) {
@@ -431,12 +462,12 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
     const handlePointerDown = (event) => {
       if (menuRef.current && !menuRef.current.contains(event.target)) {
         setContextMenu(null);
-        setShowMoveSubmenu(false);
+        moveSubmenu.reset();
       }
     };
     const handleScroll = () => {
       setContextMenu(null);
-      setShowMoveSubmenu(false);
+      moveSubmenu.reset();
     };
     window.addEventListener('mousedown', handlePointerDown);
     window.addEventListener('scroll', handleScroll, true);
@@ -444,7 +475,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
       window.removeEventListener('mousedown', handlePointerDown);
       window.removeEventListener('scroll', handleScroll, true);
     };
-  }, [contextMenu]);
+  }, [contextMenu, moveSubmenu]);
 
   const validFolderIds = useMemo(
     () => new Set(folders.map((f) => f.id)),
@@ -481,6 +512,29 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
   );
 
   const activePhotos = photosByFolder[resolvedActiveFolder?.id] || [];
+  const selectedUrlSet = useMemo(() => new Set(selectedUrls), [selectedUrls]);
+  const allActiveSelected =
+    activePhotos.length > 0 &&
+    activePhotos.every((photo) => selectedUrlSet.has(photo.url));
+
+  useEffect(() => {
+    const activeSet = new Set(activePhotos.map((p) => p.url));
+    setSelectedUrls((prev) => prev.filter((u) => activeSet.has(u)));
+  }, [activePhotos]);
+
+  const toggleSelectPhotoUrl = (url) => {
+    setSelectedUrls((prev) =>
+      prev.includes(url) ? prev.filter((u) => u !== url) : [...prev, url]
+    );
+  };
+
+  const handleToggleSelectAllActive = () => {
+    if (allActiveSelected) {
+      setSelectedUrls([]);
+    } else {
+      setSelectedUrls(activePhotos.map((p) => p.url));
+    }
+  };
 
   const handleCreateFolder = async (e) => {
     e.preventDefault();
@@ -578,53 +632,122 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
     }
   };
 
-  const handleMovePhoto = async (photoUrl, targetFolderId) => {
-    if (!talent?.id || !photoUrl || !targetFolderId) return;
-    const nextMap = { ...folderMap, [photoUrl]: targetFolderId };
+  const handleMovePhotosToTarget = async (urls, targetId) => {
+    if (!talent?.id || !Array.isArray(urls) || urls.length === 0 || !targetId) {
+      return;
+    }
+
     setContextMenu(null);
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
     setErrorMsg(null);
+
+    if (targetId === '__curated_polas__') {
+      const nowIso = new Date().toISOString();
+      const existingCurated = Array.isArray(talent.curatedPolas)
+        ? [...talent.curatedPolas]
+        : [];
+      const existingUrls = new Set(
+        existingCurated.map((e) => extractSafeUrl(e)).filter(Boolean)
+      );
+      const newlyAdded = [];
+      urls.forEach((rawUrl) => {
+        const cleanUrl = extractSafeUrl(rawUrl);
+        if (cleanUrl && !existingUrls.has(cleanUrl)) {
+          existingUrls.add(cleanUrl);
+          newlyAdded.push({
+            url: cleanUrl,
+            source: 'upload',
+            createdAt: nowIso,
+          });
+        }
+      });
+
+      const nextCurated = [...existingCurated, ...newlyAdded];
+      setSaving(true);
+      try {
+        await updateTalent(talent.id, { curatedPolas: nextCurated });
+        if (newlyAdded.length > 0) {
+          onSentToCuratedPolas?.(newlyAdded);
+        }
+        setSelectedUrls([]);
+        setToast(
+          `${urls.length} ${
+            urls.length === 1 ? 'foto enviada' : 'fotos enviadas'
+          } para Polas (Estúdio).`
+        );
+      } catch (err) {
+        console.error('Erro ao enviar fotos para Polas (Estúdio):', err);
+        setErrorMsg('Não foi possível enviar para Polas (Estúdio).');
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
+
+    const targetFolder = folders.find((f) => f.id === targetId);
+    const nextMap = { ...folderMap };
+    urls.forEach((u) => {
+      nextMap[u] = targetId;
+    });
+
+    const previousMap = folderMap;
     setFolderMap(nextMap);
     setSaving(true);
     try {
       await updateTalent(talent.id, { photoFolderMap: nextMap });
+      setSelectedUrls([]);
+      setToast(
+        `${urls.length} ${
+          urls.length === 1 ? 'foto movida' : 'fotos movidas'
+        } para ${targetFolder?.name || 'a pasta'}.`
+      );
     } catch (err) {
-      console.error('Erro ao mover foto:', err);
-      setErrorMsg('Não foi possível mover a foto para a pasta selecionada.');
-      setFolderMap(folderMap);
+      console.error('Erro ao mover fotos:', err);
+      setErrorMsg('Não foi possível mover as fotos para a pasta selecionada.');
+      setFolderMap(previousMap);
     } finally {
       setSaving(false);
     }
   };
 
-  const handleConfirmDeletePhoto = async (photo) => {
-    if (!photo?.url || !talent?.id) return;
-    const targetUrl = photo.url;
+  const handleConfirmDeletePhotos = async (urlsToDelete) => {
+    const cleanList = (Array.isArray(urlsToDelete) ? urlsToDelete : [])
+      .map(extractSafeUrl)
+      .filter(Boolean);
+    if (cleanList.length === 0 || !talent?.id) return;
+
     const nextMap = { ...folderMap };
-    delete nextMap[targetUrl];
+    cleanList.forEach((u) => delete nextMap[u]);
+    const previousMap = folderMap;
 
     setConfirmModal(null);
     setContextMenu(null);
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
     setErrorMsg(null);
     setFolderMap(nextMap);
+    setSelectedUrls([]);
     setLocallyDeletedUrls((prev) => {
       const next = new Set(prev);
-      next.add(targetUrl);
+      cleanList.forEach((u) => next.add(u));
       return next;
     });
 
-    const payload = buildDeletedPhotoPayload(talent, targetUrl, nextMap);
+    const payload = buildDeletedPhotoPayload(talent, cleanList, nextMap);
     setSaving(true);
     try {
       await updateTalent(talent.id, payload);
+      setToast(
+        `${cleanList.length} ${
+          cleanList.length === 1 ? 'foto excluída' : 'fotos excluídas'
+        }.`
+      );
     } catch (err) {
-      console.error('Erro ao excluir foto:', err);
-      setErrorMsg('Não foi possível excluir a foto.');
-      setFolderMap(folderMap);
+      console.error('Erro ao excluir foto(s):', err);
+      setErrorMsg('Não foi possível excluir as fotos selecionadas.');
+      setFolderMap(previousMap);
       setLocallyDeletedUrls((prev) => {
         const next = new Set(prev);
-        next.delete(targetUrl);
+        cleanList.forEach((u) => next.delete(u));
         return next;
       });
     } finally {
@@ -756,12 +879,22 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
       currentFolderId,
       openSubmenuLeft,
     });
-    setShowMoveSubmenu(false);
+    moveSubmenu.reset();
   };
 
   const moveTargetFolders = contextMenu
     ? folders.filter((f) => f.id !== contextMenu.currentFolderId)
     : [];
+
+  const bulkMoveDestinations = useMemo(() => {
+    const folderOptions = folders
+      .filter((f) => f.id !== resolvedActiveFolder?.id)
+      .map((f) => ({ id: f.id, label: f.name }));
+    return [
+      ...folderOptions,
+      { id: '__curated_polas__', label: 'Polas (Estúdio)' },
+    ];
+  }, [folders, resolvedActiveFolder?.id]);
 
   return (
     <div className="space-y-5">
@@ -974,12 +1107,17 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
             </span>
           </div>
 
-          <div className="flex items-center gap-2.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {activePhotos.length > 0 && (
-              <span className="text-[10px] text-[#71717A] hidden md:inline">
-                Clique direito ou ⋯
-              </span>
+              <button
+                type="button"
+                onClick={handleToggleSelectAllActive}
+                className="px-2.5 py-1.5 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+              >
+                {allActiveSelected ? 'Desmarcar' : 'Selecionar todas'}
+              </button>
             )}
+            <MediaGridSizeToggle gridSize={gridSize} onChange={setGridSize} />
             <button
               type="button"
               disabled={Boolean(uploadProgress)}
@@ -1003,6 +1141,40 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
           </div>
         </div>
 
+        {toast && (
+          <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[#141417] border border-[#27272A] text-xs text-[#F4F4F5]">
+            <span className="flex items-center gap-2">
+              <Check className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+              <span>{toast}</span>
+            </span>
+            <button
+              type="button"
+              onClick={() => setToast(null)}
+              className="text-[#A1A1AA] hover:text-[#FAFAFA] cursor-pointer shrink-0"
+              aria-label="Fechar notificação"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        <MediaBulkActionBar
+          selectedCount={selectedUrls.length}
+          destinations={bulkMoveDestinations}
+          actionLabel="Mover"
+          disabled={saving}
+          onClearSelection={() => setSelectedUrls([])}
+          onBulkMove={(targetId) =>
+            handleMovePhotosToTarget(selectedUrls, targetId)
+          }
+          onBulkDelete={() =>
+            setConfirmModal({
+              type: 'delete-photos-bulk',
+              urls: [...selectedUrls],
+            })
+          }
+        />
+
         {uploadError && (
           <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-400">
             <span>{uploadError}</span>
@@ -1019,58 +1191,107 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
 
         {/* Active Folder Photo Grid */}
         {activePhotos.length > 0 ? (
-          <div className="grid grid-cols-2 gap-3">
-            {activePhotos.map((photo, idx) => (
-              <div
-                key={photo.id}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  openPhotoContextMenu(
-                    e.clientX,
-                    e.clientY,
-                    photo,
-                    resolvedActiveFolder.id
-                  );
-                }}
-                className="group relative aspect-[3/4] bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl overflow-hidden transition-colors"
-              >
-                <button
-                  type="button"
-                  onClick={() => onOpenLightbox(activePhotos, idx)}
-                  className="w-full h-full block text-left cursor-pointer"
-                >
-                  <img
-                    src={photo.url}
-                    alt={photo.label}
-                    className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                    loading="lazy"
-                  />
-                </button>
-
-                <span className="photo-overlay-badge pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
-                  {photo.tag}
-                </span>
-
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    const rect = e.currentTarget.getBoundingClientRect();
+          <div className={`grid ${gridClass}`}>
+            {activePhotos.map((photo, idx) => {
+              const isSelected = selectedUrlSet.has(photo.url);
+              return (
+                <div
+                  key={photo.id}
+                  data-media-selected={isSelected ? 'true' : undefined}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
                     openPhotoContextMenu(
-                      rect.right - 200,
-                      rect.bottom + 6,
+                      e.clientX,
+                      e.clientY,
                       photo,
                       resolvedActiveFolder.id
                     );
                   }}
-                  title="Opções da foto"
-                  aria-label="Opções da foto"
-                  className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  className={`group relative aspect-[3/4] bg-[#09090B] border rounded-xl overflow-hidden transition-all ${
+                    isSelected
+                      ? 'border-[#FAFAFA] ring-2 ring-[#FAFAFA]'
+                      : 'border-[#27272A] hover:border-zinc-500'
+                  }`}
                 >
-                  <MoreHorizontal className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+                  <button
+                    type="button"
+                    onClick={() => onOpenLightbox(activePhotos, idx)}
+                    className="w-full h-full block text-left cursor-pointer"
+                  >
+                    <img
+                      src={photo.url}
+                      alt={photo.label}
+                      className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
+                      loading="lazy"
+                    />
+                  </button>
+
+                  <button
+                    type="button"
+                    data-card-checkbox={isSelected ? 'checked' : 'unchecked'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      toggleSelectPhotoUrl(photo.url);
+                    }}
+                    aria-label={
+                      isSelected
+                        ? `Desmarcar ${photo.label}`
+                        : `Selecionar ${photo.label}`
+                    }
+                    className={`absolute z-10 rounded-md border flex items-center justify-center transition-colors cursor-pointer ${
+                      isCompact
+                        ? 'top-1.5 left-1.5 w-4 h-4'
+                        : 'top-2 left-2 w-5 h-5'
+                    } ${
+                      isSelected
+                        ? 'bg-[#FAFAFA] border-[#FAFAFA] text-[#09090B]'
+                        : 'bg-[#09090B]/75 border-white/25 text-transparent hover:border-[#FAFAFA]'
+                    }`}
+                  >
+                    <Check
+                      className={`${
+                        isCompact ? 'w-3 h-3' : 'w-3.5 h-3.5'
+                      } stroke-[2.75]`}
+                    />
+                  </button>
+
+                  <span
+                    className={`photo-overlay-badge pointer-events-none absolute rounded-md bg-black/75 border border-white/10 font-medium text-[#F4F4F5] truncate ${
+                      isCompact
+                        ? 'bottom-1.5 left-1.5 px-1.5 py-0.5 text-[9px] max-w-[82%]'
+                        : 'bottom-2 left-2 px-2 py-0.5 text-[10px]'
+                    }`}
+                  >
+                    {photo.tag}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      const rect = e.currentTarget.getBoundingClientRect();
+                      openPhotoContextMenu(
+                        rect.right - 200,
+                        rect.bottom + 6,
+                        photo,
+                        resolvedActiveFolder.id
+                      );
+                    }}
+                    title="Opções da foto"
+                    aria-label="Opções da foto"
+                    className={`photo-overlay-badge absolute rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer ${
+                      isCompact
+                        ? 'top-1.5 right-1.5 p-1'
+                        : 'top-2 right-2 p-1.5'
+                    }`}
+                  >
+                    <MoreHorizontal
+                      className={isCompact ? 'w-3 h-3' : 'w-3.5 h-3.5'}
+                    />
+                  </button>
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="bg-[#141417] border border-[#27272A] rounded-xl p-8 text-center space-y-3">
@@ -1123,12 +1344,12 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
         >
           <div
             className="relative"
-            onMouseEnter={() => setShowMoveSubmenu(true)}
-            onMouseLeave={() => setShowMoveSubmenu(false)}
+            onMouseEnter={moveSubmenu.open}
+            onMouseLeave={moveSubmenu.scheduleClose}
           >
             <button
               type="button"
-              onClick={() => setShowMoveSubmenu((prev) => !prev)}
+              onClick={moveSubmenu.togglePin}
               className="w-full px-3 py-2 flex items-center justify-between gap-3 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
             >
               <span className="flex items-center gap-2">
@@ -1138,31 +1359,50 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
               <ChevronRight className="w-3.5 h-3.5 text-[#71717A]" />
             </button>
 
-            {showMoveSubmenu && (
+            {moveSubmenu.isOpen && (
               <div
+                onMouseEnter={moveSubmenu.cancelClose}
+                onMouseLeave={moveSubmenu.scheduleClose}
                 className={`absolute top-0 ${
-                  contextMenu.openSubmenuLeft ? 'right-full mr-1' : 'left-full ml-1'
-                } bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[180px] max-h-60 overflow-y-auto`}
+                  contextMenu.openSubmenuLeft
+                    ? 'right-full pr-1.5'
+                    : 'left-full pl-1.5'
+                }`}
               >
-                {moveTargetFolders.length > 0 ? (
-                  moveTargetFolders.map((targetFolder) => (
+                <div className="bg-[#141417] border border-[#27272A] rounded-xl shadow-2xl py-1.5 min-w-[185px] max-h-64 overflow-y-auto">
+                  {moveTargetFolders.map((targetFolder) => (
                     <button
                       key={targetFolder.id}
                       type="button"
                       onClick={() =>
-                        handleMovePhoto(contextMenu.photo.url, targetFolder.id)
+                        handleMovePhotosToTarget(
+                          [contextMenu.photo.url],
+                          targetFolder.id
+                        )
                       }
                       className="w-full px-3 py-2 flex items-center gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
                     >
                       <Folder className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
                       <span className="truncate">{targetFolder.name}</span>
                     </button>
-                  ))
-                ) : (
-                  <div className="px-3 py-2 text-[#71717A]">
-                    Sem outras pastas
-                  </div>
-                )}
+                  ))}
+
+                  <div className="my-1 border-t border-[#27272A]" />
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleMovePhotosToTarget(
+                        [contextMenu.photo.url],
+                        '__curated_polas__'
+                      )
+                    }
+                    className="w-full px-3 py-2 flex items-center gap-2 text-left text-[#F4F4F5] hover:bg-[#1C1C21] transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5 text-[#A1A1AA] shrink-0" />
+                    <span className="truncate">Polas (Estúdio)</span>
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1174,7 +1414,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
             onClick={() => {
               const targetPhoto = contextMenu.photo;
               setContextMenu(null);
-              setShowMoveSubmenu(false);
+              moveSubmenu.reset();
               setConfirmModal({ type: 'delete-photo', photo: targetPhoto });
             }}
             className="w-full px-3 py-2 flex items-center gap-2 text-left text-red-400 hover:bg-red-500/10 transition-colors cursor-pointer"
@@ -1185,7 +1425,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
         </div>
       )}
 
-      {/* Confirmation Modal (Delete Photo / Delete Custom Folder) */}
+      {/* Confirmation Modal (Delete Photo / Bulk Delete / Delete Custom Folder) */}
       {confirmModal && (
         <div
           className="fixed inset-0 z-[70] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4"
@@ -1203,12 +1443,18 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
                 <h4 className="text-sm font-semibold text-[#F4F4F5]">
                   {confirmModal.type === 'delete-folder'
                     ? `Excluir pasta "${confirmModal.folder.name}"?`
+                    : confirmModal.type === 'delete-photos-bulk'
+                    ? `Excluir ${confirmModal.urls.length} ${
+                        confirmModal.urls.length === 1
+                          ? 'foto selecionada'
+                          : 'fotos selecionadas'
+                      }?`
                     : 'Excluir esta foto do talento?'}
                 </h4>
                 <p className="text-xs text-[#A1A1AA] leading-relaxed">
                   {confirmModal.type === 'delete-folder'
                     ? 'As fotos desta pasta não serão apagadas — elas serão movidas automaticamente para "Não selecionadas".'
-                    : 'A foto será removida permanentemente do perfil e das galerias deste talento.'}
+                    : 'A imagem será removida permanentemente do perfil e das galerias deste talento.'}
                 </p>
               </div>
             </div>
@@ -1226,12 +1472,16 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
                 onClick={() =>
                   confirmModal.type === 'delete-folder'
                     ? handleConfirmDeleteFolder(confirmModal.folder)
-                    : handleConfirmDeletePhoto(confirmModal.photo)
+                    : confirmModal.type === 'delete-photos-bulk'
+                    ? handleConfirmDeletePhotos(confirmModal.urls)
+                    : handleConfirmDeletePhotos([confirmModal.photo.url])
                 }
                 className="px-3.5 py-2 rounded-lg bg-red-500 hover:bg-red-600 text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 {confirmModal.type === 'delete-folder'
                   ? 'Excluir pasta'
+                  : confirmModal.type === 'delete-photos-bulk'
+                  ? `Excluir (${confirmModal.urls.length})`
                   : 'Excluir foto'}
               </button>
             </div>

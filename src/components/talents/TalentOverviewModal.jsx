@@ -641,29 +641,38 @@ export default function TalentOverviewModal({
               talent={talent}
               photos={allTalentPhotos}
               onOpenLightbox={openLightbox}
+              onSentToCuratedPolas={(entries) => {
+                const list = Array.isArray(entries) ? entries : [entries];
+                setLocallyAddedCuratedPolas((prev) => [...prev, ...list]);
+              }}
             />
           ) : activeTab === 'Polas' ? (
             <TalentCuratedPolasTab
               talent={talent}
               curatedPolas={curatedPolasList}
               onOpenLightbox={openLightbox}
-              onCuratedPolasAdded={(newEntries) =>
-                setLocallyAddedCuratedPolas((prev) => [...prev, ...newEntries])
-              }
-              onCuratedPolaDeleted={(url) =>
+              onCuratedPolasAdded={(newEntries) => {
+                const list = Array.isArray(newEntries)
+                  ? newEntries
+                  : [newEntries];
+                setLocallyAddedCuratedPolas((prev) => [...prev, ...list]);
+              }}
+              onCuratedPolaDeleted={(urlOrList) => {
+                const urls = Array.isArray(urlOrList) ? urlOrList : [urlOrList];
                 setLocallyDeletedCuratedPolaUrls((prev) => {
                   const next = new Set(prev);
-                  next.add(url);
+                  urls.forEach((u) => next.add(u));
                   return next;
-                })
-              }
-              onCuratedPolaDeleteRevert={(url) =>
+                });
+              }}
+              onCuratedPolaDeleteRevert={(urlOrList) => {
+                const urls = Array.isArray(urlOrList) ? urlOrList : [urlOrList];
                 setLocallyDeletedCuratedPolaUrls((prev) => {
                   const next = new Set(prev);
-                  next.delete(url);
+                  urls.forEach((u) => next.delete(u));
                   return next;
-                })
-              }
+                });
+              }}
             />
           ) : activeTab === 'Registro' ? (
             <TalentPolasTab
@@ -672,23 +681,26 @@ export default function TalentOverviewModal({
               allPolasFlat={allPolasFlat}
               onOpenLightbox={openLightbox}
               onSharePolas={onSharePolas}
-              onSentToCuratedPolas={(newEntry) =>
-                setLocallyAddedCuratedPolas((prev) => [...prev, newEntry])
-              }
-              onPolaDeleted={(url) =>
+              onSentToCuratedPolas={(entries) => {
+                const list = Array.isArray(entries) ? entries : [entries];
+                setLocallyAddedCuratedPolas((prev) => [...prev, ...list]);
+              }}
+              onPolaDeleted={(urlOrList) => {
+                const urls = Array.isArray(urlOrList) ? urlOrList : [urlOrList];
                 setLocallyDeletedPolaUrls((prev) => {
                   const next = new Set(prev);
-                  next.add(url);
+                  urls.forEach((u) => next.add(u));
                   return next;
-                })
-              }
-              onPolaDeleteRevert={(url) =>
+                });
+              }}
+              onPolaDeleteRevert={(urlOrList) => {
+                const urls = Array.isArray(urlOrList) ? urlOrList : [urlOrList];
                 setLocallyDeletedPolaUrls((prev) => {
                   const next = new Set(prev);
-                  next.delete(url);
+                  urls.forEach((u) => next.delete(u));
                   return next;
-                })
-              }
+                });
+              }}
             />
           ) : sectionItems.length > 0 ? (
             isMediaSection && sectionItems.some((item) => item.url) ? (

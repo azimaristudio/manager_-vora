@@ -245,36 +245,107 @@ function hydrateFormFromTalent(talent) {
   };
 }
 
-function hydrateMediaFromTalent(talent) {
-  if (!talent) return [];
+function extractSafeMediaUrl(item) {
+  if (typeof item === 'string') return item.trim();
+  if (!item || typeof item !== 'object') return '';
+  const candidate = item.url || item.src || item.imageUrl || item.compositeUrl;
+  return typeof candidate === 'string' ? candidate.trim() : '';
+}
 
-  if (Array.isArray(talent.galleryMedia) && talent.galleryMedia.length > 0) {
-    return talent.galleryMedia
-      .filter((item) => item?.url)
-      .map((item, idx) => ({
-        id: item.id || `existing-${idx}`,
-        name: item.name || `Foto ${idx + 1}`,
+function hydrateMediaFromTalent(talent) {
+  if (!talent || typeof talent !== 'object') return [];
+
+  const seenUrls = new Set();
+  const hydrated = [];
+
+  const pushItem = (rawUrl, category, meta = {}) => {
+    const cleanUrl = extractSafeMediaUrl(rawUrl);
+    if (!cleanUrl || seenUrls.has(cleanUrl)) return;
+    seenUrls.add(cleanUrl);
+    hydrated.push({
+      id: meta.id || `existing-${hydrated.length}-${cleanUrl.slice(-8)}`,
+      name: meta.name || `Foto ${hydrated.length + 1}`,
+      sizeKB: meta.sizeKB || 0,
+      mimeType: meta.mimeType || 'image/jpeg',
+      category: category || 'Book',
+      url: cleanUrl,
+      previewUrl: cleanUrl,
+    });
+  };
+
+  if (Array.isArray(talent.galleryMedia)) {
+    talent.galleryMedia.forEach((item, idx) => {
+      if (!item || typeof item !== 'object') return;
+      pushItem(item, item.category || 'Book', {
+        id: item.id || `existing-gm-${idx}`,
+        name: item.name || item.title || `Foto ${idx + 1}`,
         sizeKB: item.sizeKB || 0,
         mimeType: item.mimeType || 'image/jpeg',
-        category: item.category || 'Polaroid / Snap',
-        url: item.url,
-        previewUrl: item.url,
-      }));
+      });
+    });
   }
 
-  if (Array.isArray(talent.galleryUrls) && talent.galleryUrls.length > 0) {
-    return talent.galleryUrls.filter(Boolean).map((url, idx) => ({
-      id: `existing-${idx}`,
-      name: `Foto ${idx + 1}`,
-      sizeKB: 0,
-      mimeType: 'image/jpeg',
-      category: 'Polaroid / Snap',
-      url,
-      previewUrl: url,
-    }));
+  if (Array.isArray(talent.photos)) {
+    talent.photos.forEach((item, idx) => {
+      pushItem(item, 'Book', {
+        id: `existing-photo-${idx}`,
+        name:
+          (typeof item === 'object' && (item?.name || item?.title)) ||
+          `Portfolio ${idx + 1}`,
+      });
+    });
   }
 
-  return [];
+  if (Array.isArray(talent.curatedPolas)) {
+    talent.curatedPolas.forEach((item, idx) => {
+      pushItem(item, 'Polaroid / Snap', {
+        id: `existing-pola-${idx}`,
+        name:
+          (typeof item === 'object' && (item?.name || item?.title)) ||
+          `Pola ${idx + 1}`,
+      });
+    });
+  }
+
+  if (Array.isArray(talent.composites)) {
+    talent.composites.forEach((item, idx) => {
+      pushItem(item, 'Composite', {
+        id: (typeof item === 'object' && item?.id) || `existing-compo-${idx}`,
+        name:
+          (typeof item === 'object' && (item?.title || item?.name)) ||
+          `Composite ${idx + 1}`,
+      });
+    });
+  }
+
+  if (Array.isArray(talent.overview?.compo)) {
+    talent.overview.compo.forEach((item, idx) => {
+      pushItem(item, 'Composite', {
+        id: (typeof item === 'object' && item?.id) || `existing-ocompo-${idx}`,
+        name:
+          (typeof item === 'object' && (item?.title || item?.name)) ||
+          `Composite ${idx + 1}`,
+      });
+    });
+  }
+
+  if (talent.compositeUrl) {
+    pushItem(talent.compositeUrl, 'Composite', { name: 'Composite' });
+  }
+  if (talent.compositeImageUrl) {
+    pushItem(talent.compositeImageUrl, 'Composite', { name: 'Composite' });
+  }
+
+  if (Array.isArray(talent.galleryUrls)) {
+    talent.galleryUrls.forEach((url, idx) => {
+      pushItem(url, 'Book', {
+        id: `existing-url-${idx}`,
+        name: `Foto ${idx + 1}`,
+      });
+    });
+  }
+
+  return hydrated;
 }
 
 export default function AddTalent({
@@ -445,7 +516,7 @@ export default function AddTalent({
 
   const handleAddMediaFiles = (
     files,
-    defaultCategory = 'Polaroid / Snap',
+    defaultCategory = 'Book',
     setAsProfile = false
   ) => {
     const createdItems = files.map((file, idx) => {
@@ -488,6 +559,32 @@ export default function AddTalent({
         item.id === id ? { ...item, category: nextCategory } : item
       )
     );
+  };
+
+  const handleBulkUpdateMediaCategory = (ids, nextCategory) => {
+    const idSet = new Set(Array.isArray(ids) ? ids : []);
+    if (idSet.size === 0) return;
+    setMediaItems((prev) =>
+      prev.map((item) =>
+        idSet.has(item.id) ? { ...item, category: nextCategory } : item
+      )
+    );
+  };
+
+  const handleBulkRemoveMediaItems = (ids) => {
+    const idSet = new Set(Array.isArray(ids) ? ids : []);
+    if (idSet.size === 0) return;
+    setMediaItems((prev) => {
+      const removedProfile = prev.some(
+        (item) => idSet.has(item.id) && item.previewUrl === profilePhotoUrl
+      );
+      const remaining = prev.filter((item) => !idSet.has(item.id));
+      if (removedProfile) {
+        setProfilePhotoFile(null);
+        setProfilePhotoUrl(remaining[0]?.previewUrl || '');
+      }
+      return remaining;
+    });
   };
 
   const handleSetProfileFromGallery = (previewUrl) => {
@@ -937,7 +1034,9 @@ export default function AddTalent({
                     onClearProfilePhoto={handleClearProfilePhoto}
                     onAddMediaFiles={handleAddMediaFiles}
                     onRemoveMediaItem={handleRemoveMediaItem}
+                    onBulkRemoveMediaItems={handleBulkRemoveMediaItems}
                     onUpdateMediaCategory={handleUpdateMediaCategory}
+                    onBulkUpdateMediaCategory={handleBulkUpdateMediaCategory}
                     onSetProfilePhoto={handleSetProfileFromGallery}
                     onOpenCompoMake={() => setIsCompoMakeModalOpen(true)}
                   />
@@ -968,7 +1067,9 @@ export default function AddTalent({
                 onClearProfilePhoto={handleClearProfilePhoto}
                 onAddMediaFiles={handleAddMediaFiles}
                 onRemoveMediaItem={handleRemoveMediaItem}
+                onBulkRemoveMediaItems={handleBulkRemoveMediaItems}
                 onUpdateMediaCategory={handleUpdateMediaCategory}
+                onBulkUpdateMediaCategory={handleBulkUpdateMediaCategory}
                 onSetProfilePhoto={handleSetProfileFromGallery}
                 onOpenCompoMake={() => setIsCompoMakeModalOpen(true)}
               />
