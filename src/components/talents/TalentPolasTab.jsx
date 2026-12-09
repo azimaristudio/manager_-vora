@@ -316,13 +316,13 @@ export default function TalentPolasTab({
       }
       setToast({
         type: 'success',
-        message: 'Pola enviada para Polas Oficiais',
+        message: 'Pola enviada para Polas (Estúdio)',
       });
     } catch (err) {
-      console.error('Erro ao enviar pola para Polas Oficiais:', err);
+      console.error('Erro ao enviar pola para Polas (Estúdio):', err);
       setToast({
         type: 'error',
-        message: 'Não foi possível enviar a Pola para Polas Oficiais.',
+        message: 'Não foi possível enviar a Pola para Polas (Estúdio).',
       });
     } finally {
       setSaving(false);
@@ -477,7 +477,7 @@ export default function TalentPolasTab({
                         />
                       </button>
 
-                      <span className="pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+                      <span className="photo-overlay-badge pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
                         {item.label}
                       </span>
 
@@ -494,7 +494,7 @@ export default function TalentPolasTab({
                         }}
                         title="Opções da Pola"
                         aria-label="Opções da Pola"
-                        className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                        className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                       >
                         <MoreHorizontal className="w-3.5 h-3.5" />
                       </button>
@@ -572,7 +572,7 @@ export default function TalentPolasTab({
                 >
                   <span className="flex items-center gap-2 min-w-0">
                     <Camera className="w-3.5 h-3.5 text-[#FAFAFA] shrink-0" />
-                    <span className="truncate font-medium">Polas Oficiais</span>
+                    <span className="truncate font-medium">Polas (Estúdio)</span>
                   </span>
                   {Array.isArray(talent?.curatedPolas) &&
                     talent.curatedPolas.some((e) => {

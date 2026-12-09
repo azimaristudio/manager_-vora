@@ -17,9 +17,8 @@ import { uploadMediaToR2 } from '../../services/storageService';
 import { resolvePhotoFolders } from './TalentPhotosManager';
 
 const SOURCE_LABEL_MAP = {
-  compomake: 'CompoMake',
   registro: 'Registro',
-  upload: 'Pola Oficial',
+  upload: 'Estúdio',
 };
 
 export function extractCuratedPolas(
@@ -54,7 +53,7 @@ export function extractCuratedPolas(
         : 'upload';
     const createdAt =
       entry && typeof entry === 'object' ? entry.createdAt || '' : '';
-    const tag = SOURCE_LABEL_MAP[source] || 'Pola Oficial';
+    const tag = SOURCE_LABEL_MAP[source] || 'Estúdio';
 
     normalized.push({
       id: `curated-${idx}-${cleanUrl.slice(-10)}`,
@@ -244,12 +243,12 @@ export default function TalentCuratedPolasTab({
             type: 'success',
             message: `${newlyAdded.length} ${
               newlyAdded.length === 1
-                ? 'pola oficial adicionada'
-                : 'polas oficiais adicionadas'
+                ? 'pola de estúdio adicionada'
+                : 'polas de estúdio adicionadas'
             }.`,
           });
         } catch (err) {
-          console.error('Erro ao salvar Polas Oficiais:', err);
+          console.error('Erro ao salvar Polas (Estúdio):', err);
           setUploadError(
             'As imagens foram enviadas ao armazenamento, mas não foi possível salvar na ficha do talento.'
           );
@@ -358,14 +357,14 @@ export default function TalentCuratedPolasTab({
       await updateTalent(talent.id, { curatedPolas: nextCurated });
       setToast({
         type: 'success',
-        message: 'Pola oficial removida.',
+        message: 'Pola de estúdio removida.',
       });
     } catch (err) {
-      console.error('Erro ao excluir pola oficial:', err);
+      console.error('Erro ao excluir pola de estúdio:', err);
       onCuratedPolaDeleteRevert?.(cleanUrl);
       setToast({
         type: 'error',
-        message: 'Não foi possível excluir esta Pola oficial.',
+        message: 'Não foi possível excluir esta Pola de estúdio.',
       });
     } finally {
       setSaving(false);
@@ -387,7 +386,7 @@ export default function TalentCuratedPolasTab({
         <div>
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold text-[#F4F4F5]">
-              Polas Oficiais
+              Polas (Estúdio)
             </h3>
             {saving && (
               <span className="inline-flex items-center gap-1 text-[11px] text-[#A1A1AA]">
@@ -400,10 +399,10 @@ export default function TalentCuratedPolasTab({
             {curatedPolas.length > 0
               ? `${curatedPolas.length} ${
                   curatedPolas.length === 1
-                    ? 'pola oficial selecionada'
-                    : 'polas oficiais selecionadas'
+                    ? 'pola de estúdio pronta para clientes'
+                    : 'polas de estúdio prontas para clientes'
                 }`
-              : 'Seleção oficial vinda do CompoMake ou enviada pela equipe'}
+              : 'Polas oficiais prontas para envio a clientes'}
           </p>
         </div>
 
@@ -492,7 +491,7 @@ export default function TalentCuratedPolasTab({
                 />
               </button>
 
-              <span className="pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+              <span className="photo-overlay-badge pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
                 {item.tag}
               </span>
 
@@ -503,9 +502,9 @@ export default function TalentCuratedPolasTab({
                   const rect = e.currentTarget.getBoundingClientRect();
                   openCardContextMenu(rect.right - 190, rect.bottom + 6, item);
                 }}
-                title="Opções da Pola Oficial"
-                aria-label="Opções da Pola Oficial"
-                className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                title="Opções da Pola"
+                aria-label="Opções da Pola"
+                className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
               >
                 <MoreHorizontal className="w-3.5 h-3.5" />
               </button>
@@ -519,11 +518,11 @@ export default function TalentCuratedPolasTab({
           </div>
           <div className="space-y-1 max-w-sm mx-auto">
             <h4 className="text-sm font-semibold text-[#F4F4F5]">
-              Polas Oficiais — Sem registros
+              Polas (Estúdio) — Sem registros
             </h4>
             <p className="text-xs text-[#A1A1AA] leading-relaxed">
-              Nenhuma pola oficial adicionada ainda — crie no CompoMake ou envie
-              diretamente aqui
+              Nenhuma pola de estúdio adicionada ainda. Envie fotos diretamente
+              aqui para disponibilizá-las nos pacotes de clientes.
             </p>
           </div>
           <div>
@@ -642,10 +641,10 @@ export default function TalentCuratedPolasTab({
               </div>
               <div className="space-y-1">
                 <h4 className="text-sm font-semibold text-[#F4F4F5]">
-                  Remover esta Pola oficial?
+                  Remover esta Pola de estúdio?
                 </h4>
                 <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                  A imagem será removida da aba Polas Oficiais deste talento.
+                  A imagem será removida da aba Polas (Estúdio) deste talento.
                 </p>
               </div>
             </div>

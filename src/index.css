@@ -210,9 +210,9 @@ html[data-theme='light']
 }
 
 html[data-theme='light']
-  .bg-\[\#1C1C21\]:not(.theme-dark-preserve):not(.theme-dark-preserve *),
+  .bg-\[\#1C1C21\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-drawer-tab]),
 html[data-theme='light']
-  .bg-\[\#27272A\]:not(.theme-dark-preserve):not(.theme-dark-preserve *),
+  .bg-\[\#27272A\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-drawer-tab]),
 html[data-theme='light']
   .bg-\[\#27272A\]\/60:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
@@ -230,7 +230,7 @@ html[data-theme='light']
 }
 
 html[data-theme='light']
-  .hover\:bg-\[\#141417\]:hover:not(.theme-dark-preserve):not(.theme-dark-preserve *),
+  .hover\:bg-\[\#141417\]:hover:not(.theme-dark-preserve):not(.theme-dark-preserve *):not(.photo-overlay-badge),
 html[data-theme='light']
   .hover\:bg-\[\#1C1C21\]:hover:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
@@ -268,7 +268,7 @@ html[data-theme='light']
 
 /* Borders & Dividers */
 html[data-theme='light']
-  .border-\[\#27272A\]:not(.theme-dark-preserve):not(.theme-dark-preserve *),
+  .border-\[\#27272A\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-drawer-tab]):not([data-drawer-footer-btn]),
 html[data-theme='light']
   .border-b-\[\#27272A\]:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
@@ -321,9 +321,9 @@ html[data-theme='light']
 html[data-theme='light']
   .text-\[\#FAFAFA\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-theme-control='true']):not([data-theme-control='true'] *),
 html[data-theme='light']
-  .text-\[\#F4F4F5\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-theme-control='true']):not([data-theme-control='true'] *),
+  .text-\[\#F4F4F5\]:not(.theme-dark-preserve):not(.theme-dark-preserve *):not([data-theme-control='true']):not([data-theme-control='true'] *):not(.photo-overlay-badge),
 html[data-theme='light']
-  .text-white:not(.theme-dark-preserve):not(.theme-dark-preserve *):not(.bg-red-500):not(.bg-red-600):not(.bg-black\/75),
+  .text-white:not(.theme-dark-preserve):not(.theme-dark-preserve *):not(.bg-red-500):not(.bg-red-600):not(.bg-black\/75):not([data-drawer-tab='active']):not([data-drawer-tab='active'] *),
 html[data-theme='light']
   .text-zinc-200:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
@@ -363,15 +363,38 @@ html[data-theme='light']
   color: #71717a !important;
 }
 
+/* Photo Overlay Badges (always crisp white on dark translucent pill in both Dark & Light Mode) */
+#root .photo-overlay-badge,
+html[data-theme='light'] #root .photo-overlay-badge {
+  background-color: rgba(9, 9, 11, 0.80) !important;
+  color: #FAFAFA !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+#root .photo-overlay-badge *,
+html[data-theme='light'] #root .photo-overlay-badge * {
+  color: #FAFAFA !important;
+}
+
+#root button.photo-overlay-badge:hover,
+html[data-theme='light'] #root button.photo-overlay-badge:hover {
+  background-color: rgba(9, 9, 11, 0.92) !important;
+  color: #FAFAFA !important;
+}
+
 /* Keep ONLY small overlay pills/buttons sitting directly on photos readable (never modal backdrops) */
 html[data-theme='light']
+  #root
   :is(span, button).bg-black\/75:not(.theme-dark-preserve):not(.theme-dark-preserve *),
 html[data-theme='light']
+  #root
   :is(span, button).bg-black\/75:not(.theme-dark-preserve):not(.theme-dark-preserve *)
   *,
 html[data-theme='light']
+  #root
   [data-photo-overlay='true']:not(.theme-dark-preserve),
 html[data-theme='light']
+  #root
   [data-photo-overlay='true']:not(.theme-dark-preserve)
   * {
   color: #fafafa !important;
@@ -403,22 +426,26 @@ html[data-theme='light'] [data-filter-checkbox='true']:checked {
   background-size: 10px 10px;
 }
 
-html[data-theme='light'] [data-filter-preset='active'] {
+html[data-theme='light'] #root [data-filter-preset='active'],
+html[data-theme='light'] [data-filter-preset='active']:not(.theme-dark-preserve) {
   background-color: #09090b !important;
   border-color: #09090b !important;
   color: #ffffff !important;
 }
 
+html[data-theme='light'] #root [data-filter-preset='active'] *,
 html[data-theme='light'] [data-filter-preset='active'] * {
   color: #ffffff !important;
 }
 
-html[data-theme='light'] [data-filter-preset='inactive'] {
+html[data-theme='light'] #root [data-filter-preset='inactive'],
+html[data-theme='light'] [data-filter-preset='inactive']:not(.theme-dark-preserve) {
   background-color: #ffffff !important;
   border-color: #e4e4e7 !important;
   color: #3f3f46 !important;
 }
 
+html[data-theme='light'] #root [data-filter-preset='inactive']:hover,
 html[data-theme='light'] [data-filter-preset='inactive']:hover {
   background-color: #f4f4f5 !important;
   border-color: #a1a1aa !important;
@@ -475,67 +502,83 @@ html[data-theme='light'] [data-card-initials='true'] {
 }
 
 /* Talent Overview Drawer — Tabs, Header & Footer Contrast */
-html[data-theme='light'] [data-drawer-tab='active'] {
+html[data-theme='light'] #root [data-drawer-tab='active'],
+html[data-theme='light'] button[data-drawer-tab='active'] {
   background-color: #09090b !important;
   border-color: #09090b !important;
   color: #ffffff !important;
 }
 
-html[data-theme='light'] [data-drawer-tab='active'] * {
+html[data-theme='light'] #root [data-drawer-tab='active'] *,
+html[data-theme='light'] #root [data-drawer-tab='active'] span,
+html[data-theme='light'] #root [data-drawer-tab='active'] svg,
+html[data-theme='light'] button[data-drawer-tab='active'] * {
   color: #ffffff !important;
 }
 
-html[data-theme='light'] [data-drawer-tab='inactive'] {
+html[data-theme='light'] #root [data-drawer-tab='inactive'],
+html[data-theme='light'] button[data-drawer-tab='inactive'] {
   background-color: #f4f4f5 !important;
   border-color: #e4e4e7 !important;
   color: #52525b !important;
 }
 
-html[data-theme='light'] [data-drawer-tab='inactive']:hover {
+html[data-theme='light'] #root [data-drawer-tab='inactive'] *,
+html[data-theme='light'] button[data-drawer-tab='inactive'] * {
+  color: #52525b !important;
+}
+
+html[data-theme='light'] #root [data-drawer-tab='inactive']:hover,
+html[data-theme='light'] button[data-drawer-tab='inactive']:hover {
   background-color: #e4e4e7 !important;
   color: #09090b !important;
 }
 
-html[data-theme='light'] [data-drawer-code='true'] {
+html[data-theme='light'] #root [data-drawer-tab='inactive']:hover *,
+html[data-theme='light'] button[data-drawer-tab='inactive']:hover * {
+  color: #09090b !important;
+}
+
+html[data-theme='light'] #root [data-drawer-code='true'] {
   background-color: #f4f4f5 !important;
   border-color: #e4e4e7 !important;
   color: #3f3f46 !important;
 }
 
-html[data-theme='light'] [data-drawer-close='true'] {
+html[data-theme='light'] #root [data-drawer-close='true'] {
   background-color: #ffffff !important;
   border-color: #d4d4d8 !important;
   color: #52525b !important;
 }
 
-html[data-theme='light'] [data-drawer-close='true']:hover {
+html[data-theme='light'] #root [data-drawer-close='true']:hover {
   background-color: #f4f4f5 !important;
   border-color: #a1a1aa !important;
   color: #09090b !important;
 }
 
-html[data-theme='light'] [data-drawer-footer-btn='outline'] {
+html[data-theme='light'] #root [data-drawer-footer-btn='outline'] {
   background-color: #ffffff !important;
   border-color: #d4d4d8 !important;
   color: #09090b !important;
 }
 
-html[data-theme='light'] [data-drawer-footer-btn='outline']:hover {
+html[data-theme='light'] #root [data-drawer-footer-btn='outline']:hover {
   background-color: #f4f4f5 !important;
   border-color: #a1a1aa !important;
 }
 
-html[data-theme='light'] [data-drawer-footer-btn='outline'] * {
+html[data-theme='light'] #root [data-drawer-footer-btn='outline'] * {
   color: #09090b !important;
 }
 
-html[data-theme='light'] [data-drawer-footer-btn='danger'] {
+html[data-theme='light'] #root [data-drawer-footer-btn='danger'] {
   background-color: #ffffff !important;
   border-color: #d4d4d8 !important;
   color: #3f3f46 !important;
 }
 
-html[data-theme='light'] [data-drawer-footer-btn='danger']:hover {
+html[data-theme='light'] #root [data-drawer-footer-btn='danger']:hover {
   background-color: rgba(239, 68, 68, 0.08) !important;
   border-color: rgba(220, 38, 38, 0.35) !important;
   color: #dc2626 !important;

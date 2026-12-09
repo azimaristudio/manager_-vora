@@ -44,12 +44,12 @@ export const OVERVIEW_SECTIONS = [
   { id: 'Info', key: 'info', label: 'Info', icon: User },
   { id: 'Fotos', key: 'fotos', label: 'Fotos', icon: ImageIcon },
   { id: 'Polas', key: 'polas', label: 'Polas', icon: Camera },
+  { id: 'Compo', key: 'compo', label: 'Compo', icon: LayoutGrid },
   { id: 'Registro', key: 'registro', label: 'Registro', icon: ClipboardList },
   { id: 'Agenda', key: 'agenda', label: 'Agenda', icon: Calendar },
   { id: 'Atividades', key: 'atividades', label: 'Atividades', icon: Activity },
   { id: 'Contratos', key: 'contratos', label: 'Contratos', icon: FileSignature },
   { id: 'Vôos', key: 'voos', label: 'Vôos', icon: Plane },
-  { id: 'Compo', key: 'compo', label: 'Compo', icon: LayoutGrid },
   { id: 'Book', key: 'book', label: 'Book', icon: BookOpen },
   { id: 'Snaps', key: 'snaps', label: 'Snaps', icon: Camera },
   { id: 'Video', key: 'video', label: 'Video', icon: Video },
@@ -325,6 +325,73 @@ export default function TalentOverviewModal({
     [talent, locallyDeletedPolaUrls]
   );
 
+  const compoItems = useMemo(() => {
+    if (!talent || typeof talent !== 'object') return [];
+    const seen = new Set();
+    const list = [];
+
+    const extractSafeUrl = (entry) => {
+      if (typeof entry === 'string') return entry.trim();
+      if (!entry || typeof entry !== 'object') return '';
+      const candidate = entry.url || entry.imageUrl || entry.compositeUrl || entry.src;
+      return typeof candidate === 'string' ? candidate.trim() : '';
+    };
+
+    const pushCompo = (entry, fallbackTitle = 'Composite') => {
+      const url = extractSafeUrl(entry);
+      if (!url || seen.has(url)) return;
+      seen.add(url);
+      const isObj = entry && typeof entry === 'object';
+      list.push({
+        id:
+          (isObj && typeof entry.id === 'string' && entry.id) ||
+          `compo-${list.length}-${url.slice(-10)}`,
+        title:
+          (isObj &&
+            typeof (entry.title || entry.name) === 'string' &&
+            (entry.title || entry.name)) ||
+          fallbackTitle,
+        subtitle:
+          (isObj && typeof entry.subtitle === 'string' && entry.subtitle) ||
+          'Composite',
+        url,
+        status:
+          (isObj && typeof entry.status === 'string' && entry.status) ||
+          'Salvo',
+      });
+    };
+
+    if (Array.isArray(talent.overview?.compo)) {
+      talent.overview.compo.forEach((item) => pushCompo(item));
+    }
+    if (Array.isArray(talent.composites)) {
+      talent.composites.forEach((item) => pushCompo(item));
+    }
+    if (Array.isArray(talent.galleryMedia)) {
+      talent.galleryMedia.forEach((item) => {
+        const cat = String(item?.category || '').toLowerCase();
+        if (cat.includes('composite')) pushCompo(item);
+      });
+    }
+    if (typeof talent.compositeUrl === 'string' && talent.compositeUrl.trim()) {
+      pushCompo(talent.compositeUrl);
+    }
+    if (
+      typeof talent.compositeImageUrl === 'string' &&
+      talent.compositeImageUrl.trim()
+    ) {
+      pushCompo(talent.compositeImageUrl);
+    }
+    if (
+      typeof talent.compositeData?.compositeImageUrl === 'string' &&
+      talent.compositeData.compositeImageUrl.trim()
+    ) {
+      pushCompo(talent.compositeData.compositeImageUrl);
+    }
+
+    return list;
+  }, [talent]);
+
   if (!talent) return null;
 
   const photoSrc = talent.photoUrl || talent.coverUrl || null;
@@ -505,17 +572,23 @@ export default function TalentOverviewModal({
     : '';
 
   const sectionItems =
-    currentSection.key === 'book' &&
-    (!Array.isArray(overview.book) || overview.book.length === 0) &&
-    Array.isArray(talent.galleryMedia) &&
-    talent.galleryMedia.length > 0
-      ? talent.galleryMedia.map((m) => ({
-          id: m.id,
-          title: m.name,
-          subtitle: m.category || 'Book',
-          url: m.url,
-          status: m.sizeKB ? `${m.sizeKB} KB` : undefined,
-        }))
+    currentSection.key === 'compo'
+      ? compoItems
+      : currentSection.key === 'book' &&
+        (!Array.isArray(overview.book) || overview.book.length === 0) &&
+        Array.isArray(talent.galleryMedia) &&
+        talent.galleryMedia.length > 0
+      ? talent.galleryMedia
+          .filter(
+            (m) => !String(m?.category || '').toLowerCase().includes('composite')
+          )
+          .map((m) => ({
+            id: m.id,
+            title: m.name,
+            subtitle: m.category || 'Book',
+            url: m.url,
+            status: m.sizeKB ? `${m.sizeKB} KB` : undefined,
+          }))
       : Array.isArray(overview[currentSection.key])
       ? overview[currentSection.key]
       : [];
@@ -661,6 +734,8 @@ export default function TalentOverviewModal({
                 ? allTalentPhotos.length
                 : sec.id === 'Polas'
                 ? curatedPolasList.length
+                : sec.id === 'Compo'
+                ? compoItems.length
                 : sec.id === 'Registro'
                 ? allPolasFlat.length
                 : 0;

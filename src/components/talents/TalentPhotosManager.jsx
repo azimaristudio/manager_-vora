@@ -69,25 +69,68 @@ export function resolvePhotoFolders(rawFolders) {
 
 /**
  * Collects and deduplicates talent portfolio/book/profile photo URLs for the Fotos tab,
- * without auto-mixing raw weekly Polas (`polas`, `polaHistory`, `registroPolas`)
- * or curated `curatedPolas`, while excluding `deletedPhotoUrls`.
+ * excluding Composites (`compositeUrl`, `composites`, `overview.compo`, '/composites/'),
+ * raw weekly Polas (`polas`, `polaHistory`, `registroPolas`), curated `curatedPolas`,
+ * and `deletedPhotoUrls`.
  */
+function extractSafeUrl(item) {
+  if (typeof item === 'string') return item.trim();
+  if (!item || typeof item !== 'object') return '';
+  const candidate = item.url || item.src || item.imageUrl || item.compositeUrl;
+  return typeof candidate === 'string' ? candidate.trim() : '';
+}
+
 export function collectTalentPhotos(talent) {
-  if (!talent) return [];
+  if (!talent || typeof talent !== 'object') return [];
 
   const deletedSet = new Set(
     Array.isArray(talent.deletedPhotoUrls)
       ? talent.deletedPhotoUrls
-          .filter((u) => typeof u === 'string' && u.trim())
-          .map((u) => u.trim())
+          .map(extractSafeUrl)
+          .filter(Boolean)
       : []
   );
+
+  const compositeUrls = new Set();
+  const trackComposite = (item) => {
+    const clean = extractSafeUrl(item);
+    if (clean) compositeUrls.add(clean);
+  };
+  trackComposite(talent.compositeUrl);
+  trackComposite(talent.compositeImageUrl);
+  trackComposite(talent.compositeData?.compositeImageUrl);
+  trackComposite(talent.lastComposite?.compositeImageUrl);
+  if (Array.isArray(talent.composites)) {
+    talent.composites.forEach(trackComposite);
+  }
+  if (Array.isArray(talent.overview?.compo)) {
+    talent.overview.compo.forEach(trackComposite);
+  }
+  if (Array.isArray(talent.galleryMedia)) {
+    talent.galleryMedia.forEach((m) => {
+      if (!m || typeof m !== 'object') return;
+      const cat = String(m.category || '').toLowerCase();
+      const id = String(m.id || '').toLowerCase();
+      const name = String(m.name || '').toLowerCase();
+      if (
+        cat.includes('composite') ||
+        id.startsWith('compo-') ||
+        name.startsWith('composite_')
+      ) {
+        trackComposite(m);
+      }
+    });
+  }
+
+  const isCompositeUrl = (cleanUrl) =>
+    compositeUrls.has(cleanUrl) ||
+    cleanUrl.toLowerCase().includes('/composites/');
 
   const explicitFotosUrls = new Set();
   if (Array.isArray(talent.photos)) {
     talent.photos.forEach((item) => {
-      const u = typeof item === 'string' ? item : item?.url || item?.src;
-      if (typeof u === 'string' && u.trim()) explicitFotosUrls.add(u.trim());
+      const u = extractSafeUrl(item);
+      if (u) explicitFotosUrls.add(u);
     });
   }
   if (talent.photoFolderMap && typeof talent.photoFolderMap === 'object') {
@@ -97,23 +140,21 @@ export function collectTalentPhotos(talent) {
   }
 
   const rawRegistroUrls = new Set();
-  const trackRegistro = (url) => {
-    if (typeof url === 'string' && url.trim()) rawRegistroUrls.add(url.trim());
+  const trackRegistro = (item) => {
+    const clean = extractSafeUrl(item);
+    if (clean) rawRegistroUrls.add(clean);
   };
   if (Array.isArray(talent.polaHistory)) {
     talent.polaHistory.forEach((entry) => {
-      if (entry?.slots && typeof entry.slots === 'object') {
+      if (!entry || typeof entry !== 'object') return;
+      if (entry.slots && typeof entry.slots === 'object') {
         Object.values(entry.slots).forEach(trackRegistro);
       }
-      if (Array.isArray(entry?.polas)) {
-        entry.polas.forEach((u) =>
-          trackRegistro(typeof u === 'string' ? u : u?.url)
-        );
+      if (Array.isArray(entry.polas)) {
+        entry.polas.forEach(trackRegistro);
       }
-      if (Array.isArray(entry?.urls)) {
-        entry.urls.forEach((u) =>
-          trackRegistro(typeof u === 'string' ? u : u?.url)
-        );
+      if (Array.isArray(entry.urls)) {
+        entry.urls.forEach(trackRegistro);
       }
     });
   }
@@ -121,23 +162,25 @@ export function collectTalentPhotos(talent) {
     Object.values(talent.polaSlots).forEach(trackRegistro);
   }
   if (Array.isArray(talent.polas)) {
-    talent.polas.forEach((p) =>
-      trackRegistro(typeof p === 'string' ? p : p?.url)
-    );
+    talent.polas.forEach(trackRegistro);
   }
   if (Array.isArray(talent.registroPolas)) {
-    talent.registroPolas.forEach((p) =>
-      trackRegistro(typeof p === 'string' ? p : p?.url)
-    );
+    talent.registroPolas.forEach(trackRegistro);
   }
 
   const seen = new Set();
   const photos = [];
 
-  const addPhoto = (url, tag, label) => {
-    if (typeof url !== 'string') return;
-    const clean = url.trim();
-    if (!clean || seen.has(clean) || deletedSet.has(clean)) return;
+  const addPhoto = (rawUrl, tag, label) => {
+    const clean = extractSafeUrl(rawUrl);
+    if (
+      !clean ||
+      seen.has(clean) ||
+      deletedSet.has(clean) ||
+      isCompositeUrl(clean)
+    ) {
+      return;
+    }
     seen.add(clean);
     photos.push({
       id: `${tag}-${photos.length}-${clean.slice(-12)}`,
@@ -159,7 +202,7 @@ export function collectTalentPhotos(talent) {
         const typeStr = String(item.type || item.resourceType || '').toLowerCase();
         if (typeStr.includes('video')) return;
         addPhoto(
-          item.url || item.src,
+          extractSafeUrl(item),
           'Galeria',
           item.title || item.name || item.label || `Foto da Galeria ${idx + 1}`
         );
@@ -175,7 +218,7 @@ export function collectTalentPhotos(talent) {
         const typeStr = String(item.type || item.resourceType || '').toLowerCase();
         if (typeStr.includes('video')) return;
         addPhoto(
-          item.url || item.src,
+          extractSafeUrl(item),
           'Galeria',
           item.title || item.name || item.label || `Foto da Galeria ${idx + 1}`
         );
@@ -185,24 +228,24 @@ export function collectTalentPhotos(talent) {
 
   if (Array.isArray(talent.galleryMedia)) {
     talent.galleryMedia.forEach((m) => {
-      const cat = String(m?.category || '').toLowerCase();
-      const typeStr = String(m?.type || m?.resourceType || '').toLowerCase();
-      const url = typeof m?.url === 'string' ? m.url.trim() : '';
-      if (!url || typeStr.includes('video')) return;
+      if (!m || typeof m !== 'object') return;
+      const cat = String(m.category || '').toLowerCase();
+      const typeStr = String(m.type || m.resourceType || '').toLowerCase();
+      const url = extractSafeUrl(m);
+      if (!url || typeStr.includes('video') || cat.includes('composite')) return;
       const isRegistroPola =
         cat.includes('polaroid') ||
         cat.includes('snap') ||
-        String(m?.id || '').startsWith('pola-') ||
+        String(m.id || '').startsWith('pola-') ||
         rawRegistroUrls.has(url);
       if (isRegistroPola && !explicitFotosUrls.has(url)) return;
-      const tag = cat.includes('composite') ? 'Composite' : 'Galeria';
-      addPhoto(url, tag, m?.name || tag);
+      addPhoto(url, 'Galeria', m.name || 'Galeria');
     });
   }
 
   if (Array.isArray(talent.galleryUrls)) {
     talent.galleryUrls.forEach((rawUrl) => {
-      const url = typeof rawUrl === 'string' ? rawUrl.trim() : '';
+      const url = extractSafeUrl(rawUrl);
       if (!url) return;
       if (rawRegistroUrls.has(url) && !explicitFotosUrls.has(url)) return;
       addPhoto(url, 'Galeria', 'Foto da Galeria');
@@ -211,10 +254,10 @@ export function collectTalentPhotos(talent) {
 
   if (Array.isArray(talent.overview?.book)) {
     talent.overview.book.forEach((b) => {
-      const url = typeof b?.url === 'string' ? b.url.trim() : '';
+      const url = extractSafeUrl(b);
       if (!url) return;
       if (rawRegistroUrls.has(url) && !explicitFotosUrls.has(url)) return;
-      addPhoto(url, 'Galeria', b?.title || 'Book');
+      addPhoto(url, 'Galeria', (typeof b === 'object' && b?.title) || 'Book');
     });
   }
 
@@ -1004,7 +1047,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
                   />
                 </button>
 
-                <span className="pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
+                <span className="photo-overlay-badge pointer-events-none absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/10 text-[10px] font-medium text-[#F4F4F5]">
                   {photo.tag}
                 </span>
 
@@ -1022,7 +1065,7 @@ export default function TalentPhotosManager({ talent, photos, onOpenLightbox }) 
                   }}
                   title="Opções da foto"
                   aria-label="Opções da foto"
-                  className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
+                  className="photo-overlay-badge absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer"
                 >
                   <MoreHorizontal className="w-3.5 h-3.5" />
                 </button>
