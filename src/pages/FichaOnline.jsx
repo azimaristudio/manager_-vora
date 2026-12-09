@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom';
 import {
   Camera,
+  Check,
   CheckCircle2,
   ChevronDown,
   Loader2,
@@ -22,26 +23,48 @@ import {
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import ThemeToggle from '../components/ThemeToggle';
 import ProfilePhotoEditorModal from '../components/ProfilePhotoEditorModal';
+import {
+  ClearFormConfirmModal,
+  FichaReviewModal,
+} from '../components/ficha/FichaReviewModal';
 import { formatPhoneBR } from '../utils/masks';
 import {
   BODY_DETAIL_ROWS,
   normalizeMeasurementsBodyDetails,
 } from '../utils/bodyDetailsUtils';
 import {
+  getTodayIsoLocal,
+  isEmergencyContactComplete,
+  maskSensitiveValue,
+  sanitizeNameValue,
+  sanitizeSocialHandle,
+  validateBirthDateField,
+  validateCpfField,
+  validateEmailField,
+  validateNameField,
+  validatePhoneField,
+} from '../utils/fichaValidation';
+import {
   BUST_WAIST_HIPS_OPTIONS,
   CHILDREN_OPTIONS,
+  CONTACT_RELATION_OPTIONS,
   ETHNICITY_OPTIONS,
   EYES_OPTIONS,
   GENDER_OPTIONS,
   HAIR_COLOR_OPTIONS,
+  HAIR_LENGTH_OPTIONS,
+  HAIR_TYPE_OPTIONS,
   HEIGHT_OPTIONS,
   LANGUAGE_LEVEL_OPTIONS,
   LANGUAGE_OPTIONS,
   MARITAL_STATUS_OPTIONS,
   NATIONALITY_OPTIONS,
+  SHIRT_SIZE_OPTIONS,
   SHOES_OPTIONS,
   SKIN_TONE_OPTIONS,
   WEIGHT_OPTIONS,
+  extractContactRelation,
+  normalizeEthnicity,
 } from '../data/talentFormOptions';
 import {
   BRAZILIAN_STATES,
@@ -52,10 +75,20 @@ import {
 import { createPublicTalentFromFichaOnline } from '../services/talentsService';
 
 const INPUT_CLASS =
-  'w-full px-3 py-2.5 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] placeholder:text-zinc-500 outline-none transition-colors';
+  'w-full min-w-0 px-3 py-2.5 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-base sm:text-sm text-[#F4F4F5] placeholder:text-zinc-400 outline-none transition-colors';
+
+const INPUT_ERROR_CLASS =
+  'w-full min-w-0 px-3 py-2.5 bg-[#09090B] border border-red-500 focus:border-red-500 rounded-lg text-base sm:text-sm text-[#F4F4F5] placeholder:text-zinc-400 outline-none transition-colors';
 
 const SELECT_CLASS =
-  'w-full h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
+  'w-full min-w-0 h-10 px-3 pr-8 bg-[#09090B] border border-[#27272A] focus:border-zinc-400 rounded-lg text-base sm:text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
+
+const SELECT_ERROR_CLASS =
+  'w-full min-w-0 h-10 px-3 pr-8 bg-[#09090B] border border-red-500 focus:border-red-500 rounded-lg text-base sm:text-sm text-[#F4F4F5] appearance-none outline-none cursor-pointer transition-colors';
+
+const LABEL_CLASS = 'block text-sm font-medium text-zinc-200 mb-1.5';
+
+const SECTION_HELPER_CLASS = 'text-xs sm:text-sm text-zinc-300 mt-0.5';
 
 const FICHA_LANGUAGE_OPTIONS = [
   ...LANGUAGE_OPTIONS,
@@ -76,16 +109,6 @@ const MANNEQUIN_NUMBER_OPTIONS = [
   '52',
 ];
 
-const EMERGENCY_RELATION_OPTIONS = [
-  'Mãe',
-  'Pai',
-  'Cônjuge / Parceiro(a)',
-  'Irmão / Irmã',
-  'Responsável Legal',
-  'Amigo(a)',
-  'Outro',
-];
-
 const PIX_KEY_TYPE_OPTIONS = [
   'CPF / CNPJ',
   'E-mail',
@@ -95,6 +118,8 @@ const PIX_KEY_TYPE_OPTIONS = [
 
 const BANK_ACCOUNT_TYPE_OPTIONS = ['Conta Corrente', 'Conta Poupança'];
 
+const MAX_EMERGENCY_CONTACTS = 3;
+
 const createEmptyEmergencyContact = (id = 1) => ({
   id,
   relation: '',
@@ -103,7 +128,7 @@ const createEmptyEmergencyContact = (id = 1) => ({
 });
 
 const INITIAL_PAYMENT_INFO = {
-  method: 'pix',
+  method: 'both',
   keyType: 'CPF / CNPJ',
   pixKey: '',
   pixHolderName: '',
@@ -128,15 +153,23 @@ function formatCpfMask(raw) {
   )}-${digits.slice(9, 11)}`;
 }
 
+function lookupLabelByValue(options, value) {
+  if (!value) return '';
+  const match = options.find((opt) => String(opt.value) === String(value));
+  return match ? match.label : String(value);
+}
+
 export default function FichaOnline() {
   const [searchParams] = useSearchParams();
   const unit = searchParams.get('unidade')?.trim() || 'ÉVORA MODELS';
+  const todayIso = useMemo(() => getTodayIsoLocal(), []);
 
   const profileInputRef = useRef(null);
   const streetNumberRef = useRef(null);
   const lastFetchedCepRef = useRef('');
   const cepAbortRef = useRef(null);
   const createdObjectUrlsRef = useRef([]);
+  const nameHintTimersRef = useRef({});
 
   // Dados Pessoais
   const [stageName, setStageName] = useState('');
@@ -145,9 +178,11 @@ export default function FichaOnline() {
   const [gender, setGender] = useState('woman');
   const [ethnicity, setEthnicity] = useState('');
   const [nationality, setNationality] = useState('BR');
+  const [birthCity, setBirthCity] = useState('');
   const [languages, setLanguages] = useState([
     { id: 1, language: 'PT', level: 'native' },
   ]);
+  const [languageWarning, setLanguageWarning] = useState('');
 
   // Residência e Endereço
   const [zipCode, setZipCode] = useState('');
@@ -176,9 +211,12 @@ export default function FichaOnline() {
   const [hips, setHips] = useState('');
   const [mannequinMode, setMannequinMode] = useState('letters');
   const [mannequin, setMannequin] = useState('');
+  const [shirt, setShirt] = useState('');
   const [shoes, setShoes] = useState('');
   const [eyes, setEyes] = useState('');
   const [hairColor, setHairColor] = useState('');
+  const [hairLength, setHairLength] = useState('');
+  const [hairType, setHairType] = useState('');
   const [skinTone, setSkinTone] = useState('');
   const [bodyDetails, setBodyDetails] = useState(() =>
     normalizeMeasurementsBodyDetails({})
@@ -186,14 +224,17 @@ export default function FichaOnline() {
   const [toplessRestriction, setToplessRestriction] = useState('no');
   const [fullNudityRestriction, setFullNudityRestriction] = useState('no');
 
-  // Informações Administrativas, Termos & DRT (opcionais)
+  // Informações Administrativas & Termos
   const [maritalStatus, setMaritalStatus] = useState('');
   const [children, setChildren] = useState('');
   const [rg, setRg] = useState('');
   const [cpf, setCpf] = useState('');
-  const [invoicesAsCompany, setInvoicesAsCompany] = useState('');
+  const [invoicesAsCompany, setInvoicesAsCompany] = useState('no');
   const [municipalRegistration, setMunicipalRegistration] = useState('');
   const [bankingDataConsent, setBankingDataConsent] = useState(false);
+
+  // DRT condicional
+  const [hasDrt, setHasDrt] = useState('no');
   const [drtActor, setDrtActor] = useState('');
   const [drtModel, setDrtModel] = useState('');
   const [drtPresenter, setDrtPresenter] = useState('');
@@ -202,11 +243,12 @@ export default function FichaOnline() {
   const [emergencyContacts, setEmergencyContacts] = useState(() => [
     createEmptyEmergencyContact(1),
   ]);
+  const [emergencyWarning, setEmergencyWarning] = useState('');
 
-  // Dados para Recebimento (Bancário / PIX)
+  // Dados Bancários / PIX (excluído do localStorage)
   const [paymentInfo, setPaymentInfo] = useState(INITIAL_PAYMENT_INFO);
 
-  // Mídia
+  // Foto de Perfil
   const [profilePhotoFile, setProfilePhotoFile] = useState(null);
   const [profilePhotoPreview, setProfilePhotoPreview] = useState('');
   const [profileEditorState, setProfileEditorState] = useState({
@@ -214,6 +256,12 @@ export default function FichaOnline() {
     imageSrc: '',
     fileName: 'foto-perfil.jpg',
   });
+
+  // Validação em tempo real & Modais
+  const [touched, setTouched] = useState({});
+  const [nameInvalidHints, setNameInvalidHints] = useState({});
+  const [isClearModalOpen, setIsClearModalOpen] = useState(false);
+  const [isReviewModalOpen, setIsReviewModalOpen] = useState(false);
 
   // Submissão
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -223,7 +271,28 @@ export default function FichaOnline() {
     total: 0,
   });
   const [submitError, setSubmitError] = useState('');
+  const [validationToast, setValidationToast] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+  const validationToastTimerRef = useRef(null);
+
+  const markFieldTouched = (key) => {
+    setTouched((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  };
+
+  const triggerNameInvalidHint = (key) => {
+    setNameInvalidHints((prev) => ({ ...prev, [key]: true }));
+    if (nameHintTimersRef.current[key]) {
+      clearTimeout(nameHintTimersRef.current[key]);
+    }
+    nameHintTimersRef.current[key] = setTimeout(() => {
+      setNameInvalidHints((prev) => {
+        if (!prev[key]) return prev;
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }, 3000);
+  };
 
   const draftData = useMemo(
     () => ({
@@ -233,6 +302,7 @@ export default function FichaOnline() {
       gender,
       ethnicity,
       nationality,
+      birthCity,
       languages,
       zipCode,
       country,
@@ -254,9 +324,12 @@ export default function FichaOnline() {
       hips,
       mannequinMode,
       mannequin,
+      shirt,
       shoes,
       eyes,
       hairColor,
+      hairLength,
+      hairType,
       skinTone,
       bodyDetails,
       toplessRestriction,
@@ -267,6 +340,7 @@ export default function FichaOnline() {
       cpf,
       invoicesAsCompany,
       municipalRegistration,
+      hasDrt,
       drtActor,
       drtModel,
       drtPresenter,
@@ -279,6 +353,7 @@ export default function FichaOnline() {
       gender,
       ethnicity,
       nationality,
+      birthCity,
       languages,
       zipCode,
       country,
@@ -300,9 +375,12 @@ export default function FichaOnline() {
       hips,
       mannequinMode,
       mannequin,
+      shirt,
       shoes,
       eyes,
       hairColor,
+      hairLength,
+      hairType,
       skinTone,
       bodyDetails,
       toplessRestriction,
@@ -313,6 +391,7 @@ export default function FichaOnline() {
       cpf,
       invoicesAsCompany,
       municipalRegistration,
+      hasDrt,
       drtActor,
       drtModel,
       drtPresenter,
@@ -322,12 +401,13 @@ export default function FichaOnline() {
 
   const applyDraftData = useCallback((restored) => {
     if (!restored || typeof restored !== 'object') return;
-    setStageName(restored.stageName ?? '');
-    setFullName(restored.fullName ?? '');
+    setStageName(sanitizeNameValue(restored.stageName ?? '').sanitized);
+    setFullName(sanitizeNameValue(restored.fullName ?? '').sanitized);
     setBirthDate(restored.birthDate ?? '');
     setGender(restored.gender ?? 'woman');
-    setEthnicity(restored.ethnicity ?? '');
+    setEthnicity(normalizeEthnicity(restored.ethnicity ?? ''));
     setNationality(restored.nationality ?? 'BR');
+    setBirthCity(sanitizeNameValue(restored.birthCity ?? '').sanitized);
     setLanguages(
       Array.isArray(restored.languages) && restored.languages.length > 0
         ? restored.languages
@@ -345,8 +425,8 @@ export default function FichaOnline() {
     setComplement(restored.complement ?? '');
     setEmail(restored.email ?? '');
     setPhone(formatPhoneBR(restored.phone ?? ''));
-    setInstagram(restored.instagram ?? '');
-    setTiktok(restored.tiktok ?? '');
+    setInstagram(sanitizeSocialHandle(restored.instagram ?? ''));
+    setTiktok(sanitizeSocialHandle(restored.tiktok ?? ''));
     setPortfolioLink(restored.portfolioLink ?? '');
     setHeight(restored.height ?? '');
     setWeight(restored.weight ?? '');
@@ -355,9 +435,12 @@ export default function FichaOnline() {
     setHips(restored.hips ?? '');
     setMannequinMode(restored.mannequinMode ?? 'letters');
     setMannequin(restored.mannequin ?? '');
+    setShirt(restored.shirt ?? '');
     setShoes(restored.shoes ?? '');
     setEyes(restored.eyes ?? '');
     setHairColor(restored.hairColor ?? '');
+    setHairLength(restored.hairLength ?? '');
+    setHairType(restored.hairType ?? '');
     setSkinTone(restored.skinTone ?? '');
     setBodyDetails(
       normalizeMeasurementsBodyDetails(
@@ -372,20 +455,32 @@ export default function FichaOnline() {
     setChildren(restored.children ?? '');
     setRg(restored.rg ?? '');
     setCpf(restored.cpf ?? '');
-    setInvoicesAsCompany(restored.invoicesAsCompany ?? '');
-    setMunicipalRegistration(restored.municipalRegistration ?? '');
-    setDrtActor(restored.drtActor ?? '');
-    setDrtModel(restored.drtModel ?? '');
-    setDrtPresenter(restored.drtPresenter ?? '');
+    const restoredPj = restored.invoicesAsCompany || 'no';
+    setInvoicesAsCompany(restoredPj);
+    setMunicipalRegistration(
+      restoredPj === 'yes' ? restored.municipalRegistration ?? '' : ''
+    );
+    const restoredActor = restored.drtActor ?? '';
+    const restoredModel = restored.drtModel ?? '';
+    const restoredPresenter = restored.drtPresenter ?? '';
+    const inferredHasDrt =
+      restored.hasDrt ||
+      (restoredActor || restoredModel || restoredPresenter ? 'yes' : 'no');
+    setHasDrt(inferredHasDrt);
+    setDrtActor(restoredActor);
+    setDrtModel(restoredModel);
+    setDrtPresenter(restoredPresenter);
     setEmergencyContacts(
       Array.isArray(restored.emergencyContacts) &&
         restored.emergencyContacts.length > 0
-        ? restored.emergencyContacts.map((item, idx) => ({
-            id: item?.id ?? idx + 1,
-            relation: item?.relation ?? '',
-            name: item?.name ?? '',
-            phone: formatPhoneBR(item?.phone ?? ''),
-          }))
+        ? restored.emergencyContacts.slice(0, MAX_EMERGENCY_CONTACTS).map(
+            (item, idx) => ({
+              id: item?.id ?? idx + 1,
+              relation: extractContactRelation(item),
+              name: sanitizeNameValue(item?.name ?? '').sanitized,
+              phone: formatPhoneBR(item?.phone ?? ''),
+            })
+          )
         : [createEmptyEmergencyContact(1)]
     );
   }, []);
@@ -400,6 +495,10 @@ export default function FichaOnline() {
   useEffect(() => {
     return () => {
       cepAbortRef.current?.abort();
+      if (validationToastTimerRef.current) {
+        clearTimeout(validationToastTimerRef.current);
+      }
+      Object.values(nameHintTimersRef.current).forEach((t) => clearTimeout(t));
       createdObjectUrlsRef.current.forEach((url) => {
         try {
           URL.revokeObjectURL(url);
@@ -409,6 +508,13 @@ export default function FichaOnline() {
       });
     };
   }, []);
+
+  const clearCepPopulatedFields = () => {
+    setStreet('');
+    setNeighborhood('');
+    setCity('');
+    setStateName('');
+  };
 
   const runCepLookup = async (rawCep, { force = false } = {}) => {
     const cleanCep = String(rawCep || '').replace(/\D/g, '');
@@ -435,7 +541,9 @@ export default function FichaOnline() {
       }, 0);
     } catch (err) {
       if (err?.name === 'AbortError') return;
-      setCepError(err?.message || 'CEP não encontrado. Preencha manualmente.');
+      lastFetchedCepRef.current = '';
+      clearCepPopulatedFields();
+      setCepError('CEP não encontrado. Verifique o número digitado.');
     } finally {
       if (cepAbortRef.current === controller) {
         setIsFetchingCep(false);
@@ -449,6 +557,9 @@ export default function FichaOnline() {
     setZipCode(masked);
     if (cepError) setCepError('');
     if (digits.length < 8) {
+      if (lastFetchedCepRef.current) {
+        clearCepPopulatedFields();
+      }
       lastFetchedCepRef.current = '';
       return;
     }
@@ -456,26 +567,59 @@ export default function FichaOnline() {
   };
 
   const handleCountryChange = (nextCountry) => {
+    if (nextCountry === country) return;
+    cepAbortRef.current?.abort();
+    lastFetchedCepRef.current = '';
     setCountry(nextCountry);
-    if (nextCountry !== 'Brasil' && country === 'Brasil') {
-      setStateName('');
-    }
+    setZipCode('');
+    setStateName('');
+    setCity('');
+    setStreet('');
+    setStreetNumber('');
+    setNeighborhood('');
+    setComplement('');
+    setCepError('');
+    setIsFetchingCep(false);
   };
 
   const handleAddLanguage = () => {
+    setLanguageWarning('');
+    const used = new Set(languages.map((l) => l.language));
+    const nextOption = FICHA_LANGUAGE_OPTIONS.find(
+      (opt) => !used.has(opt.value)
+    );
+    if (!nextOption) {
+      setLanguageWarning('Todos os idiomas disponíveis já foram adicionados.');
+      return;
+    }
     setLanguages((prev) => [
       ...prev,
-      { id: Date.now() + Math.random(), language: 'EN', level: 'intermediary' },
+      {
+        id: Date.now() + Math.random(),
+        language: nextOption.value,
+        level: 'intermediary',
+      },
     ]);
   };
 
   const handleUpdateLanguage = (id, key, value) => {
+    if (key === 'language') {
+      const isDuplicate = languages.some(
+        (item) => item.id !== id && item.language === value
+      );
+      if (isDuplicate) {
+        setLanguageWarning('Este idioma já foi selecionado.');
+        return;
+      }
+      setLanguageWarning('');
+    }
     setLanguages((prev) =>
       prev.map((item) => (item.id === id ? { ...item, [key]: value } : item))
     );
   };
 
   const handleRemoveLanguage = (id) => {
+    setLanguageWarning('');
     setLanguages((prev) =>
       prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
     );
@@ -488,6 +632,22 @@ export default function FichaOnline() {
   };
 
   const handleAddEmergencyContact = () => {
+    setEmergencyWarning('');
+    if (emergencyContacts.length >= MAX_EMERGENCY_CONTACTS) {
+      setEmergencyWarning('Máximo de 3 contatos de emergência atingido.');
+      return;
+    }
+    const lastContact = emergencyContacts[emergencyContacts.length - 1];
+    if (!isEmergencyContactComplete(lastContact)) {
+      setTouched((prev) => ({
+        ...prev,
+        [`emergency_${lastContact.id}_relation`]: true,
+        [`emergency_${lastContact.id}_name`]: true,
+        [`emergency_${lastContact.id}_phone`]: true,
+      }));
+      setEmergencyWarning('Preencha o contato atual antes de adicionar outro.');
+      return;
+    }
     setEmergencyContacts((prev) => [
       ...prev,
       createEmptyEmergencyContact(Date.now() + Math.random()),
@@ -495,7 +655,17 @@ export default function FichaOnline() {
   };
 
   const handleUpdateEmergencyContact = (id, field, value) => {
-    const nextValue = field === 'phone' ? formatPhoneBR(value) : value;
+    let nextValue = value;
+    if (field === 'phone') {
+      nextValue = formatPhoneBR(value);
+    } else if (field === 'name') {
+      const { sanitized, hadInvalidChars } = sanitizeNameValue(value);
+      nextValue = sanitized;
+      if (hadInvalidChars) {
+        triggerNameInvalidHint(`emergency_${id}_name`);
+      }
+    }
+    setEmergencyWarning('');
     setEmergencyContacts((prev) =>
       prev.map((item) =>
         item.id === id ? { ...item, [field]: nextValue } : item
@@ -504,16 +674,41 @@ export default function FichaOnline() {
   };
 
   const handleRemoveEmergencyContact = (id) => {
+    setEmergencyWarning('');
     setEmergencyContacts((prev) =>
       prev.length > 1 ? prev.filter((item) => item.id !== id) : prev
     );
   };
 
   const updatePaymentField = (field, value) => {
+    let nextValue = value;
+    if (field === 'pixHolderName' || field === 'holderName') {
+      const { sanitized, hadInvalidChars } = sanitizeNameValue(value);
+      nextValue = sanitized;
+      if (hadInvalidChars) {
+        triggerNameInvalidHint(field);
+      }
+    }
     setPaymentInfo((prev) => ({
       ...prev,
-      [field]: value,
+      [field]: nextValue,
     }));
+  };
+
+  const handleChangeInvoicesAsCompany = (nextVal) => {
+    setInvoicesAsCompany(nextVal);
+    if (nextVal !== 'yes') {
+      setMunicipalRegistration('');
+    }
+  };
+
+  const handleChangeHasDrt = (nextVal) => {
+    setHasDrt(nextVal);
+    if (nextVal !== 'yes') {
+      setDrtActor('');
+      setDrtModel('');
+      setDrtPresenter('');
+    }
   };
 
   const handleSelectProfilePhoto = (e) => {
@@ -544,6 +739,7 @@ export default function FichaOnline() {
     }
     setProfilePhotoFile(file);
     setProfilePhotoPreview(previewUrl);
+    setTouched((prev) => ({ ...prev, profilePhoto: true }));
     setProfileEditorState({
       isOpen: false,
       imageSrc: '',
@@ -554,15 +750,19 @@ export default function FichaOnline() {
   const handleClearProfilePhoto = () => {
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
+    markFieldTouched('profilePhoto');
   };
 
   const handleResetForm = () => {
+    cepAbortRef.current?.abort();
+    lastFetchedCepRef.current = '';
     setStageName('');
     setFullName('');
     setBirthDate('');
     setGender('woman');
     setEthnicity('');
     setNationality('BR');
+    setBirthCity('');
     setZipCode('');
     setCountry('Brasil');
     setStateName('');
@@ -573,8 +773,8 @@ export default function FichaOnline() {
     setComplement('');
     setIsFetchingCep(false);
     setCepError('');
-    lastFetchedCepRef.current = '';
     setLanguages([{ id: 1, language: 'PT', level: 'native' }]);
+    setLanguageWarning('');
     setEmail('');
     setPhone('');
     setInstagram('');
@@ -587,9 +787,12 @@ export default function FichaOnline() {
     setHips('');
     setMannequinMode('letters');
     setMannequin('');
+    setShirt('');
     setShoes('');
     setEyes('');
     setHairColor('');
+    setHairLength('');
+    setHairType('');
     setSkinTone('');
     setBodyDetails(normalizeMeasurementsBodyDetails({}));
     setToplessRestriction('no');
@@ -598,17 +801,24 @@ export default function FichaOnline() {
     setChildren('');
     setRg('');
     setCpf('');
-    setInvoicesAsCompany('');
+    setInvoicesAsCompany('no');
     setMunicipalRegistration('');
     setBankingDataConsent(false);
+    setHasDrt('no');
     setDrtActor('');
     setDrtModel('');
     setDrtPresenter('');
     setEmergencyContacts([createEmptyEmergencyContact(1)]);
+    setEmergencyWarning('');
     setPaymentInfo(INITIAL_PAYMENT_INFO);
     setProfilePhotoFile(null);
     setProfilePhotoPreview('');
+    setTouched({});
+    setNameInvalidHints({});
     setSubmitError('');
+    setValidationToast('');
+    setIsReviewModalOpen(false);
+    setIsClearModalOpen(false);
     setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
     setIsSubmitted(false);
     if (typeof window !== 'undefined') {
@@ -616,32 +826,600 @@ export default function FichaOnline() {
     }
   };
 
-  const handleClearDraft = () => {
+  const handleConfirmClearAll = () => {
     clearDraft();
     handleResetForm();
   };
 
-  const handleSubmit = async (e) => {
+  // Real-time validation map
+  const validationErrors = useMemo(() => {
+    const errs = {};
+
+    // 1. Dados Pessoais (todos obrigatórios)
+    const stageErr = validateNameField(stageName, { required: true });
+    if (stageErr) errs.stageName = stageErr;
+
+    const fullErr = validateNameField(fullName, { required: true });
+    if (fullErr) errs.fullName = fullErr;
+
+    const birthErr = validateBirthDateField(birthDate, { required: true });
+    if (birthErr) errs.birthDate = birthErr;
+
+    if (!String(gender || '').trim()) {
+      errs.gender = 'Campo obrigatório.';
+    }
+    if (!String(ethnicity || '').trim()) {
+      errs.ethnicity = 'Campo obrigatório.';
+    }
+    if (!String(nationality || '').trim()) {
+      errs.nationality = 'Campo obrigatório.';
+    }
+
+    const birthCityErr = validateNameField(birthCity, { required: true });
+    if (birthCityErr) errs.birthCity = birthCityErr;
+
+    const hasValidLanguage =
+      Array.isArray(languages) &&
+      languages.some(
+        (item) =>
+          Boolean(String(item?.language || '').trim()) &&
+          Boolean(String(item?.level || '').trim())
+      );
+    if (!hasValidLanguage) {
+      errs.languages = 'Informe pelo menos 1 idioma e nível de fluência.';
+    }
+
+    // 2. Residência e Endereço (apenas Complemento é opcional)
+    const cepDigits = String(zipCode || '').replace(/\D/g, '');
+    if (cepError) {
+      errs.zipCode = cepError;
+    } else if (!cepDigits) {
+      errs.zipCode = 'Campo obrigatório.';
+    } else if (country === 'Brasil' && cepDigits.length !== 8) {
+      errs.zipCode = 'Informe um CEP válido (8 dígitos).';
+    }
+
+    if (!String(country || '').trim()) errs.country = 'Campo obrigatório.';
+    if (!String(stateName || '').trim()) errs.stateName = 'Campo obrigatório.';
+    if (!String(city || '').trim()) errs.city = 'Campo obrigatório.';
+    if (!String(street || '').trim()) errs.street = 'Campo obrigatório.';
+    if (!String(streetNumber || '').trim()) errs.streetNumber = 'Campo obrigatório.';
+    if (!String(neighborhood || '').trim()) errs.neighborhood = 'Campo obrigatório.';
+
+    // 3. Contato & Redes (apenas TikTok é opcional)
+    const emailErr = validateEmailField(email);
+    if (emailErr) errs.email = emailErr;
+
+    const phoneErr = validatePhoneField(phone, { required: true });
+    if (phoneErr) errs.phone = phoneErr;
+
+    if (!sanitizeSocialHandle(instagram)) {
+      errs.instagram = 'Informe seu @ do Instagram.';
+    }
+    if (!String(portfolioLink || '').trim()) {
+      errs.portfolioLink = 'Campo obrigatório.';
+    }
+
+    // 4. Contatos de Emergência: ao menos 1 completo, sem linhas parciais
+    let completeCount = 0;
+    emergencyContacts.forEach((contact, idx) => {
+      const hasAny =
+        Boolean(String(contact.relation || '').trim()) ||
+        Boolean(String(contact.name || '').trim()) ||
+        Boolean(String(contact.phone || '').trim());
+      const isPrimary = idx === 0;
+      if (!hasAny && !isPrimary) return;
+
+      if (!String(contact.relation || '').trim()) {
+        errs[`emergency_${contact.id}_relation`] = 'Selecione a relação.';
+      }
+      const cNameErr = validateNameField(contact.name, { required: true });
+      if (cNameErr) {
+        errs[`emergency_${contact.id}_name`] = cNameErr;
+      }
+      const cPhoneErr = validatePhoneField(contact.phone, { required: true });
+      if (cPhoneErr) {
+        errs[`emergency_${contact.id}_phone`] = cPhoneErr;
+      }
+
+      if (isEmergencyContactComplete(contact)) {
+        completeCount += 1;
+      }
+    });
+    if (completeCount === 0) {
+      errs.emergencyGlobal =
+        'Preencha pelo menos 1 contato de emergência completo.';
+    }
+
+    // 5. Medidas & Características (todas obrigatórias)
+    if (!String(height || '').trim()) errs.height = 'Campo obrigatório.';
+    if (!String(weight || '').trim()) errs.weight = 'Campo obrigatório.';
+    if (!String(bust || '').trim()) errs.bust = 'Campo obrigatório.';
+    if (!String(waist || '').trim()) errs.waist = 'Campo obrigatório.';
+    if (!String(hips || '').trim()) errs.hips = 'Campo obrigatório.';
+    if (!String(shoes || '').trim()) errs.shoes = 'Campo obrigatório.';
+    if (!String(mannequin || '').trim()) errs.mannequin = 'Campo obrigatório.';
+    if (!String(shirt || '').trim()) errs.shirt = 'Campo obrigatório.';
+    if (!String(eyes || '').trim()) errs.eyes = 'Campo obrigatório.';
+    if (!String(hairColor || '').trim()) errs.hairColor = 'Campo obrigatório.';
+    if (!String(hairLength || '').trim()) errs.hairLength = 'Campo obrigatório.';
+    if (!String(hairType || '').trim()) errs.hairType = 'Campo obrigatório.';
+    if (!String(skinTone || '').trim()) errs.skinTone = 'Campo obrigatório.';
+
+    // Detalhes de corpo: Notas obrigatório somente quando 'Sim'
+    BODY_DETAIL_ROWS.forEach((row) => {
+      const flagVal = bodyDetails[row.flagField] || 'no';
+      const notesVal = String(bodyDetails[row.notesField] || '').trim();
+      if (flagVal === 'yes' && !notesVal) {
+        errs[`bodyDetail_${row.key}`] = 'Descreva os detalhes para continuar.';
+      }
+    });
+
+    // 6. Informações Administrativas (Fatura Como Empresa & Inscrição Municipal são opcionais)
+    if (!String(maritalStatus || '').trim()) {
+      errs.maritalStatus = 'Campo obrigatório.';
+    }
+    if (!String(children || '').trim()) {
+      errs.children = 'Campo obrigatório.';
+    }
+    if (!String(rg || '').trim()) {
+      errs.rg = 'Campo obrigatório.';
+    }
+    const cpfErr = validateCpfField(cpf, { required: true });
+    if (cpfErr) errs.cpf = cpfErr;
+
+    // 7. PIX & Dados Bancários (todos obrigatórios)
+    if (!String(paymentInfo.keyType || '').trim()) {
+      errs.keyType = 'Selecione o tipo de chave PIX.';
+    }
+    if (!String(paymentInfo.pixKey || '').trim()) {
+      errs.pixKey = 'Informe sua chave PIX.';
+    }
+    const pixHolderErr = validateNameField(paymentInfo.pixHolderName, {
+      required: true,
+    });
+    if (pixHolderErr) errs.pixHolderName = pixHolderErr;
+
+    if (!String(paymentInfo.bankName || '').trim()) {
+      errs.bankName = 'Informe o nome do banco.';
+    }
+    if (!String(paymentInfo.accountType || '').trim()) {
+      errs.accountType = 'Selecione o tipo de conta.';
+    }
+    if (!String(paymentInfo.agency || '').trim()) {
+      errs.agency = 'Informe a agência.';
+    }
+    if (!String(paymentInfo.accountNumber || '').trim()) {
+      errs.accountNumber = 'Informe o número da conta com dígito.';
+    }
+    const holderErr = validateNameField(paymentInfo.holderName, {
+      required: true,
+    });
+    if (holderErr) errs.holderName = holderErr;
+
+    if (!String(paymentInfo.holderDocument || '').trim()) {
+      errs.holderDocument = 'Informe o CPF ou CNPJ do titular.';
+    }
+
+    // 8. DRT condicional (obrigatório quando Possui DRT? === 'yes')
+    if (
+      hasDrt === 'yes' &&
+      !drtActor.trim() &&
+      !drtModel.trim() &&
+      !drtPresenter.trim()
+    ) {
+      errs.drtNumbers =
+        'Informe ao menos um número de registro DRT (Ator, Modelo ou Apresentador).';
+    }
+
+    // 9. Foto de Perfil (obrigatória)
+    if (!profilePhotoFile && !profilePhotoPreview) {
+      errs.profilePhoto = 'Envie sua foto de perfil para continuar.';
+    }
+
+    // 10. Termos & Consentimento LGPD (obrigatório)
+    if (!bankingDataConsent) {
+      errs.bankingDataConsent =
+        'Aceite o consentimento para armazenamento de dados bancários.';
+    }
+
+    return errs;
+  }, [
+    stageName,
+    fullName,
+    birthDate,
+    gender,
+    ethnicity,
+    nationality,
+    birthCity,
+    languages,
+    zipCode,
+    cepError,
+    country,
+    stateName,
+    city,
+    street,
+    streetNumber,
+    neighborhood,
+    email,
+    phone,
+    instagram,
+    portfolioLink,
+    emergencyContacts,
+    height,
+    weight,
+    bust,
+    waist,
+    hips,
+    shoes,
+    mannequin,
+    shirt,
+    eyes,
+    hairColor,
+    hairLength,
+    hairType,
+    skinTone,
+    bodyDetails,
+    maritalStatus,
+    children,
+    rg,
+    cpf,
+    paymentInfo,
+    hasDrt,
+    drtActor,
+    drtModel,
+    drtPresenter,
+    profilePhotoFile,
+    profilePhotoPreview,
+    bankingDataConsent,
+  ]);
+
+  const getFieldError = (key) => {
+    if (touched[key] && validationErrors[key]) {
+      return validationErrors[key];
+    }
+    if (nameInvalidHints[key]) {
+      return 'Use apenas letras (sem números ou emojis).';
+    }
+    return '';
+  };
+
+  // Section completion tracking for Sticky Progress Bar (100% dos obrigatórios válidos)
+  const progressSections = useMemo(() => {
+    const hasPersonal =
+      !validationErrors.stageName &&
+      !validationErrors.fullName &&
+      !validationErrors.birthDate &&
+      !validationErrors.gender &&
+      !validationErrors.ethnicity &&
+      !validationErrors.nationality &&
+      !validationErrors.birthCity &&
+      !validationErrors.languages;
+    const hasAddress =
+      !validationErrors.zipCode &&
+      !validationErrors.country &&
+      !validationErrors.stateName &&
+      !validationErrors.city &&
+      !validationErrors.street &&
+      !validationErrors.streetNumber &&
+      !validationErrors.neighborhood;
+    const hasContact =
+      !validationErrors.email &&
+      !validationErrors.phone &&
+      !validationErrors.instagram &&
+      !validationErrors.portfolioLink;
+    const hasEmergency =
+      !validationErrors.emergencyGlobal &&
+      !Object.keys(validationErrors).some((k) => k.startsWith('emergency_'));
+    const hasMeasurements =
+      !validationErrors.height &&
+      !validationErrors.weight &&
+      !validationErrors.bust &&
+      !validationErrors.waist &&
+      !validationErrors.hips &&
+      !validationErrors.shoes &&
+      !validationErrors.mannequin &&
+      !validationErrors.shirt &&
+      !validationErrors.eyes &&
+      !validationErrors.hairColor &&
+      !validationErrors.hairLength &&
+      !validationErrors.hairType &&
+      !validationErrors.skinTone &&
+      BODY_DETAIL_ROWS.every((row) => !validationErrors[`bodyDetail_${row.key}`]);
+    const hasAdmin =
+      !validationErrors.maritalStatus &&
+      !validationErrors.children &&
+      !validationErrors.rg &&
+      !validationErrors.cpf;
+    const hasPayment =
+      !validationErrors.keyType &&
+      !validationErrors.pixKey &&
+      !validationErrors.pixHolderName &&
+      !validationErrors.bankName &&
+      !validationErrors.accountType &&
+      !validationErrors.agency &&
+      !validationErrors.accountNumber &&
+      !validationErrors.holderName &&
+      !validationErrors.holderDocument;
+    const hasDrtSection = !validationErrors.drtNumbers;
+    const hasPhoto = !validationErrors.profilePhoto;
+    const hasTerms = !validationErrors.bankingDataConsent;
+
+    return [
+      { id: 'sec-pessoais', label: 'Dados', done: hasPersonal },
+      { id: 'sec-endereco', label: 'Endereço', done: hasAddress },
+      { id: 'sec-contato', label: 'Contato', done: hasContact },
+      { id: 'sec-emergencia', label: 'Emergência', done: hasEmergency },
+      { id: 'sec-medidas', label: 'Medidas', done: hasMeasurements },
+      { id: 'sec-admin', label: 'Admin', done: hasAdmin },
+      { id: 'sec-pagamento', label: 'Pagamento', done: hasPayment },
+      { id: 'sec-drt', label: 'DRT', done: hasDrtSection },
+      { id: 'sec-foto', label: 'Foto', done: hasPhoto },
+      { id: 'sec-termos', label: 'Termos', done: hasTerms },
+    ];
+  }, [validationErrors]);
+
+  const completedSectionCount = progressSections.filter((s) => s.done).length;
+  const completionPercent = Math.round(
+    (completedSectionCount / progressSections.length) * 100
+  );
+
+  const scrollToSection = (sectionId) => {
+    const el = document.getElementById(sectionId);
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  const cleanedEmergencyContacts = useMemo(
+    () =>
+      emergencyContacts
+        .map((item) => {
+          const rel = extractContactRelation(item);
+          return {
+            relation: rel,
+            relacao: rel,
+            name: String(item.name || '').trim(),
+            phone: formatPhoneBR(item.phone || '').trim(),
+          };
+        })
+        .filter((item) => item.relation && item.name && item.phone),
+    [emergencyContacts]
+  );
+
+  const reviewSummary = useMemo(() => {
+    const igHandle = sanitizeSocialHandle(instagram);
+    const ttHandle = sanitizeSocialHandle(tiktok);
+    const birthDateFormatted = birthDate
+      ? birthDate.split('-').reverse().join('/')
+      : 'Não informado';
+    const addressParts = [
+      street && streetNumber ? `${street}, ${streetNumber}` : street,
+      neighborhood,
+      complement,
+      city && stateName ? `${city} - ${stateName}` : city || stateName,
+      zipCode ? `CEP ${zipCode}` : '',
+      country,
+    ].filter(Boolean);
+
+    const drtParts = [
+      drtActor.trim() ? `Ator: ${drtActor.trim()}` : '',
+      drtModel.trim() ? `Modelo: ${drtModel.trim()}` : '',
+      drtPresenter.trim() ? `Apresentador: ${drtPresenter.trim()}` : '',
+    ].filter(Boolean);
+
+    return {
+      profilePhotoPreview,
+      stageName: stageName.trim(),
+      fullName: fullName.trim(),
+      birthDateFormatted,
+      birthCity: birthCity.trim(),
+      genderLabel: lookupLabelByValue(GENDER_OPTIONS, gender),
+      ethnicityLabel: normalizeEthnicity(ethnicity) || 'Não informado',
+      height: lookupLabelByValue(HEIGHT_OPTIONS, height),
+      weight: lookupLabelByValue(WEIGHT_OPTIONS, weight),
+      bust: lookupLabelByValue(BUST_WAIST_HIPS_OPTIONS, bust),
+      waist: lookupLabelByValue(BUST_WAIST_HIPS_OPTIONS, waist),
+      hips: lookupLabelByValue(BUST_WAIST_HIPS_OPTIONS, hips),
+      mannequin: mannequin || '',
+      shirt: lookupLabelByValue(SHIRT_SIZE_OPTIONS, shirt),
+      shoes: lookupLabelByValue(SHOES_OPTIONS, shoes),
+      eyes: lookupLabelByValue(EYES_OPTIONS, eyes),
+      hairColor: lookupLabelByValue(HAIR_COLOR_OPTIONS, hairColor),
+      hairLength: lookupLabelByValue(HAIR_LENGTH_OPTIONS, hairLength),
+      hairType: lookupLabelByValue(HAIR_TYPE_OPTIONS, hairType),
+      skinTone: lookupLabelByValue(SKIN_TONE_OPTIONS, skinTone),
+      fullAddress: addressParts.join(' • '),
+      email: email.trim(),
+      phone: phone.trim(),
+      instagramDisplay: igHandle ? `@${igHandle}` : 'Não informado',
+      tiktokDisplay: ttHandle ? `@${ttHandle}` : 'Não informado',
+      languagesDisplay: languages
+        .map(
+          (l) =>
+            `${lookupLabelByValue(FICHA_LANGUAGE_OPTIONS, l.language)} (${lookupLabelByValue(
+              LANGUAGE_LEVEL_OPTIONS,
+              l.level
+            )})`
+        )
+        .join(', '),
+      emergencyContacts: cleanedEmergencyContacts,
+      drtDisplay:
+        hasDrt === 'yes' && drtParts.length > 0
+          ? drtParts.join(' • ')
+          : 'Não possui',
+      pixSummary: `${paymentInfo.keyType}: ${paymentInfo.pixKey.trim()}`,
+      pixHolderName: paymentInfo.pixHolderName.trim(),
+      bankSummary: `${paymentInfo.bankName.trim()} (${paymentInfo.accountType}) • Ag ${paymentInfo.agency.trim()} / Cc ${paymentInfo.accountNumber.trim()}`,
+      bankHolderSummary: `${paymentInfo.holderName.trim()} • ${maskSensitiveValue(
+        paymentInfo.holderDocument
+      )}`,
+    };
+  }, [
+    profilePhotoPreview,
+    stageName,
+    fullName,
+    birthDate,
+    birthCity,
+    gender,
+    ethnicity,
+    height,
+    weight,
+    bust,
+    waist,
+    hips,
+    mannequin,
+    shirt,
+    shoes,
+    eyes,
+    hairColor,
+    hairLength,
+    hairType,
+    skinTone,
+    street,
+    streetNumber,
+    neighborhood,
+    complement,
+    city,
+    stateName,
+    zipCode,
+    country,
+    email,
+    phone,
+    instagram,
+    tiktok,
+    languages,
+    cleanedEmergencyContacts,
+    hasDrt,
+    drtActor,
+    drtModel,
+    drtPresenter,
+    paymentInfo,
+  ]);
+
+  const markAllFieldsTouched = () => {
+    const nextTouched = {
+      stageName: true,
+      fullName: true,
+      birthDate: true,
+      gender: true,
+      ethnicity: true,
+      nationality: true,
+      birthCity: true,
+      languages: true,
+      zipCode: true,
+      country: true,
+      stateName: true,
+      city: true,
+      street: true,
+      streetNumber: true,
+      neighborhood: true,
+      email: true,
+      phone: true,
+      instagram: true,
+      portfolioLink: true,
+      height: true,
+      weight: true,
+      bust: true,
+      waist: true,
+      hips: true,
+      shoes: true,
+      mannequin: true,
+      shirt: true,
+      eyes: true,
+      hairColor: true,
+      hairLength: true,
+      hairType: true,
+      skinTone: true,
+      maritalStatus: true,
+      children: true,
+      rg: true,
+      cpf: true,
+      keyType: true,
+      pixKey: true,
+      pixHolderName: true,
+      bankName: true,
+      accountType: true,
+      agency: true,
+      accountNumber: true,
+      holderName: true,
+      holderDocument: true,
+      drtNumbers: true,
+      profilePhoto: true,
+      bankingDataConsent: true,
+      emergencyGlobal: true,
+    };
+    BODY_DETAIL_ROWS.forEach((row) => {
+      nextTouched[`bodyDetail_${row.key}`] = true;
+    });
+    emergencyContacts.forEach((c) => {
+      nextTouched[`emergency_${c.id}_relation`] = true;
+      nextTouched[`emergency_${c.id}_name`] = true;
+      nextTouched[`emergency_${c.id}_phone`] = true;
+    });
+    setTouched(nextTouched);
+  };
+
+  const handleReviewBeforeSubmit = (e) => {
     e.preventDefault();
     if (isSubmitting) return;
 
     setSubmitError('');
+    markAllFieldsTouched();
 
-    if (
-      !stageName.trim() ||
-      !fullName.trim() ||
-      !email.trim() ||
-      !phone.trim() ||
-      !instagram.trim()
-    ) {
-      setSubmitError(
-        'Preencha os campos obrigatórios: Nome Artístico, Nome Completo, E-mail, Telefone / WhatsApp e Instagram.'
+    const errorKeys = Object.keys(validationErrors);
+    if (errorKeys.length > 0) {
+      const hasRowSpecificEmergencyErr = errorKeys.some(
+        (k) => k.startsWith('emergency_') && k !== 'emergencyGlobal'
       );
-      if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
+      const missingCount = errorKeys.filter(
+        (k) => !(k === 'emergencyGlobal' && hasRowSpecificEmergencyErr)
+      ).length;
+      const msg =
+        missingCount === 1
+          ? 'Preencha o campo obrigatório destacado para continuar.'
+          : `Preencha os ${missingCount} campos obrigatórios destacados para continuar.`;
+
+      setSubmitError(msg);
+      setValidationToast(msg);
+      if (validationToastTimerRef.current) {
+        clearTimeout(validationToastTimerRef.current);
       }
+      validationToastTimerRef.current = setTimeout(() => {
+        setValidationToast('');
+      }, 5000);
+
+      setTimeout(() => {
+        const firstInvalid = document.querySelector('[data-field-invalid="true"]');
+        if (firstInvalid) {
+          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          if (typeof firstInvalid.focus === 'function') {
+            firstInvalid.focus({ preventScroll: true });
+          }
+        } else if (typeof window !== 'undefined') {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }, 30);
       return;
     }
+
+    setValidationToast('');
+    setIsReviewModalOpen(true);
+  };
+
+  const executeSubmission = async () => {
+    if (isSubmitting) return;
+
+    setSubmitError('');
+    const [birthYear = '', birthMonth = '', birthDay = ''] = birthDate
+      ? birthDate.split('-')
+      : [];
+
+    const genderIdentity =
+      gender === 'man' ? 'Male' : gender === 'woman' ? 'Female' : 'NonBinary';
+
+    const igHandle = sanitizeSocialHandle(instagram);
+    const ttHandle = sanitizeSocialHandle(tiktok);
 
     const pixKeyType = String(paymentInfo.keyType || '').trim();
     const pixKeyVal = String(paymentInfo.pixKey || '').trim();
@@ -652,51 +1430,6 @@ export default function FichaOnline() {
     const bankAccountVal = String(paymentInfo.accountNumber || '').trim();
     const bankHolderVal = String(paymentInfo.holderName || '').trim();
     const bankDocVal = String(paymentInfo.holderDocument || '').trim();
-
-    if (
-      !pixKeyType ||
-      !pixKeyVal ||
-      !pixHolderVal ||
-      !bankNameVal ||
-      !bankAccountType ||
-      !bankAgencyVal ||
-      !bankAccountVal ||
-      !bankHolderVal ||
-      !bankDocVal
-    ) {
-      setSubmitError(
-        'Preencha todos os dados de PIX e Dados Bancários obrigatórios antes de enviar.'
-      );
-      if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      return;
-    }
-
-    if (!bankingDataConsent) {
-      setSubmitError(
-        'Você precisa concordar com o termo de consentimento para armazenamento dos dados bancários antes de enviar.'
-      );
-      if (typeof window !== 'undefined') {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      }
-      return;
-    }
-
-    const [birthYear = '', birthMonth = '', birthDay = ''] = birthDate
-      ? birthDate.split('-')
-      : [];
-
-    const genderIdentity =
-      gender === 'man' ? 'Male' : gender === 'woman' ? 'Female' : 'NonBinary';
-
-    const cleanedEmergencyContacts = emergencyContacts
-      .map((item) => ({
-        relation: String(item.relation || '').trim(),
-        name: String(item.name || '').trim(),
-        phone: formatPhoneBR(item.phone || '').trim(),
-      }))
-      .filter((item) => item.relation || item.name || item.phone);
 
     const cleanedPaymentInfo = {
       method: 'both',
@@ -752,9 +1485,9 @@ export default function FichaOnline() {
         birthDay,
         birthMonth,
         birthYear,
-        ethnicity,
+        ethnicity: normalizeEthnicity(ethnicity),
         nationality,
-        birthCity: '',
+        birthCity: birthCity.trim(),
         languages: languages.map((item, idx) => ({
           id: idx + 1,
           language: item.language,
@@ -780,8 +1513,8 @@ export default function FichaOnline() {
           },
         ],
         socials: {
-          instagram: instagram.trim(),
-          tiktok: tiktok.trim(),
+          instagram: igHandle ? `@${igHandle}` : '',
+          tiktok: ttHandle ? `@${ttHandle}` : '',
           youtube: portfolioLink.trim(),
           facebook: '',
           modelsDotCom: portfolioLink.trim(),
@@ -790,6 +1523,7 @@ export default function FichaOnline() {
         relatedContacts: cleanedEmergencyContacts.map((item, idx) => ({
           id: idx + 1,
           relation: item.relation,
+          relacao: item.relacao,
           name: item.name,
           ddi: '+55',
           phone: item.phone,
@@ -804,9 +1538,9 @@ export default function FichaOnline() {
         eyes,
         hairColor,
         hairDye: 'natural',
-        hairLength: '',
-        hairType: '',
-        shirt: '',
+        hairLength,
+        hairType,
+        shirt,
         mannequin,
         clothingSize: mannequin,
         shoes,
@@ -840,11 +1574,12 @@ export default function FichaOnline() {
         rg: rg.trim(),
         cpf: cpf.trim(),
         invoicesAsCompany,
-        municipalRegistration: municipalRegistration.trim(),
+        municipalRegistration:
+          invoicesAsCompany === 'yes' ? municipalRegistration.trim() : '',
         imageRightsAuthorized: 'unknown',
-        drtActor: drtActor.trim(),
-        drtModel: drtModel.trim(),
-        drtPresenter: drtPresenter.trim(),
+        drtActor: hasDrt === 'yes' ? drtActor.trim() : '',
+        drtModel: hasDrt === 'yes' ? drtModel.trim() : '',
+        drtPresenter: hasDrt === 'yes' ? drtPresenter.trim() : '',
       },
       bankAccounts: legacyBankAccounts,
       emergencyContacts: cleanedEmergencyContacts,
@@ -864,16 +1599,21 @@ export default function FichaOnline() {
       });
 
       clearDraft();
+      setIsReviewModalOpen(false);
       setIsSubmitted(true);
       if (typeof window !== 'undefined') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
       }
     } catch (err) {
       console.error('Erro ao enviar ficha online:', err);
+      setIsReviewModalOpen(false);
       setSubmitError(
         err?.message ||
           'Não foi possível enviar sua ficha no momento. Verifique sua conexão e tente novamente.'
       );
+      if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -900,7 +1640,7 @@ export default function FichaOnline() {
             <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#F4F4F5] tracking-tight">
               Ficha enviada com sucesso!
             </h1>
-            <p className="text-xs sm:text-sm text-[#A1A1AA] leading-relaxed">
+            <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
               Recebemos seus dados, medidas e foto de perfil. A equipe de{' '}
               <span className="text-[#F4F4F5] font-medium">{unit}</span> fará a
               análise do seu perfil e entrará em contato em breve.
@@ -928,13 +1668,53 @@ export default function FichaOnline() {
       ? 100
       : 0;
 
-  return (
-    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] px-4 py-8 sm:py-12">
-      <div className="max-w-2xl mx-auto space-y-6">
-        <div className="flex justify-end">
-          <ThemeToggle />
-        </div>
+  const selectedLanguagesSet = new Set(languages.map((l) => l.language));
 
+  return (
+    <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] pb-14">
+      {/* Sticky Top Progress Bar */}
+      <div className="sticky top-0 z-40 bg-[#09090B]/95 backdrop-blur-md border-b border-[#27272A]">
+        <div className="max-w-2xl mx-auto px-4 py-2.5 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="text-[11px] sm:text-xs font-medium text-[#F4F4F5] truncate tabular-nums">
+                Progresso da Ficha • {completedSectionCount} de{' '}
+                {progressSections.length} seções preenchidas ({completionPercent}
+                %)
+              </p>
+            </div>
+            <ThemeToggle />
+          </div>
+
+          <div className="h-1.5 w-full rounded-full bg-[#141417] border border-[#27272A] overflow-hidden">
+            <div
+              className="h-full bg-[#FAFAFA] transition-all duration-300"
+              style={{ width: `${Math.max(4, completionPercent)}%` }}
+            />
+          </div>
+
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+            {progressSections.map((sec) => (
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => scrollToSection(sec.id)}
+                data-filter-preset={sec.done ? 'active' : 'inactive'}
+                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                  sec.done
+                    ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
+                    : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500'
+                }`}
+              >
+                {sec.done && <Check className="w-3 h-3 shrink-0" />}
+                <span>{sec.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="max-w-2xl mx-auto px-4 pt-6 sm:pt-8 space-y-6">
         {/* Editorial Header */}
         <header className="text-center space-y-2 pb-2">
           <img
@@ -942,21 +1722,21 @@ export default function FichaOnline() {
             alt="Pose Manager"
             className="w-[160px] h-auto mx-auto mb-3 select-none"
           />
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141417] border border-[#27272A] text-[11px] font-medium uppercase tracking-widest text-[#A1A1AA]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#141417] border border-[#27272A] text-[11px] font-medium uppercase tracking-widest text-zinc-300">
             <Sparkles className="w-3 h-3 text-[#F4F4F5]" />
             <span>{unit}</span>
           </span>
           <h1 className="font-serif text-2xl sm:text-3xl font-medium text-[#F4F4F5] tracking-tight pt-1">
             Ficha de Cadastro de Talento
           </h1>
-          <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto leading-relaxed">
+          <p className="text-xs sm:text-sm text-zinc-300 max-w-md mx-auto leading-relaxed">
             Preencha suas informações, medidas e envie sua foto de perfil para
             avaliação da agência.
           </p>
         </header>
 
         {(hasRestoredDraft || lastSavedAt) && (
-          <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[#A1A1AA]">
+          <div className="bg-[#141417] border border-[#27272A] rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-300">
             <div className="flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" />
               <span className="text-[#F4F4F5] font-medium">
@@ -965,15 +1745,15 @@ export default function FichaOnline() {
                   : `Rascunho salvo às ${formatDraftTime(lastSavedAt)}`}
               </span>
               {hasRestoredDraft && lastSavedAt && (
-                <span className="text-[#71717A] hidden sm:inline">
+                <span className="text-zinc-400 hidden sm:inline">
                   • salvo às {formatDraftTime(lastSavedAt)}
                 </span>
               )}
             </div>
             <button
               type="button"
-              onClick={handleClearDraft}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#27272A] bg-[#09090B] hover:bg-[#1C1C21] text-[11px] font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+              onClick={() => setIsClearModalOpen(true)}
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-[#27272A] bg-[#09090B] hover:bg-[#1C1C21] text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
             >
               <RotateCcw className="w-3 h-3" />
               <span>Limpar</span>
@@ -982,20 +1762,23 @@ export default function FichaOnline() {
         )}
 
         {submitError && (
-          <div className="bg-[#141417] border border-red-500/30 rounded-2xl p-4 flex items-start gap-3 text-xs text-red-400 animate-content-fade">
+          <div className="bg-[#141417] border border-red-500/40 rounded-2xl p-4 flex items-start gap-3 text-xs sm:text-sm text-red-400 animate-content-fade">
             <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
             <span className="leading-relaxed">{submitError}</span>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="space-y-5">
-          {/* Card 1: Dados Pessoais */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+        <form noValidate onSubmit={handleReviewBeforeSubmit} className="space-y-5">
+          {/* 1. Dados Pessoais */}
+          <section
+            id="sec-pessoais"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                 Dados Pessoais
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-0.5">
+              <p className={SECTION_HELPER_CLASS}>
                 Identificação básica e idiomas falados
               </p>
             </div>
@@ -1003,50 +1786,102 @@ export default function FichaOnline() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Nome Artístico <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('stageName'))}
                     value={stageName}
-                    onChange={(e) => setStageName(e.target.value)}
+                    onChange={(e) => {
+                      const { sanitized, hadInvalidChars } = sanitizeNameValue(
+                        e.target.value
+                      );
+                      setStageName(sanitized);
+                      if (hadInvalidChars) triggerNameInvalidHint('stageName');
+                    }}
+                    onBlur={() => markFieldTouched('stageName')}
                     placeholder="Como deseja ser chamado(a)"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('stageName')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('stageName') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('stageName')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Nome Completo <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('fullName'))}
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      const { sanitized, hadInvalidChars } = sanitizeNameValue(
+                        e.target.value
+                      );
+                      setFullName(sanitized);
+                      if (hadInvalidChars) triggerNameInvalidHint('fullName');
+                    }}
+                    onBlur={() => markFieldTouched('fullName')}
                     placeholder="Nome civil completo"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('fullName')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('fullName') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('fullName')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Data de Nascimento
+                <div className="min-w-0 w-full overflow-hidden">
+                  <label className={LABEL_CLASS}>
+                    Data de Nascimento <span className="text-red-400">*</span>
                   </label>
-                  <input
-                    type="date"
-                    value={birthDate}
-                    onChange={(e) => setBirthDate(e.target.value)}
-                    className={`${INPUT_CLASS} h-10 [color-scheme:dark]`}
-                  />
+                  <div className="min-w-0 w-full overflow-hidden">
+                    <input
+                      type="date"
+                      max={todayIso}
+                      min="1920-01-01"
+                      data-field-invalid={Boolean(getFieldError('birthDate'))}
+                      value={birthDate}
+                      onChange={(e) => {
+                        setBirthDate(e.target.value);
+                        markFieldTouched('birthDate');
+                      }}
+                      onBlur={() => markFieldTouched('birthDate')}
+                      className={`${
+                        getFieldError('birthDate')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      } block w-full min-w-0 max-w-full box-border appearance-none h-10`}
+                    />
+                  </div>
+                  {getFieldError('birthDate') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('birthDate')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Gênero
+                  <label className={LABEL_CLASS}>
+                    Gênero <span className="text-red-400">*</span>
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {GENDER_OPTIONS.map((opt) => {
@@ -1056,10 +1891,11 @@ export default function FichaOnline() {
                           key={opt.value}
                           type="button"
                           onClick={() => setGender(opt.value)}
-                          className={`h-10 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
+                          data-filter-preset={active ? 'active' : 'inactive'}
+                          className={`h-10 rounded-lg text-xs border transition-colors cursor-pointer ${
                             active
-                              ? 'bg-[#27272A] text-white border-zinc-500'
-                              : 'bg-[#09090B] text-zinc-400 border-[#27272A] hover:text-[#F4F4F5]'
+                              ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
+                              : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500 font-medium'
                           }`}
                         >
                           {opt.label}
@@ -1070,37 +1906,60 @@ export default function FichaOnline() {
                 </div>
               </div>
 
+              <div>
+                <label className={LABEL_CLASS}>
+                  Etnia <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    data-field-invalid={Boolean(getFieldError('ethnicity'))}
+                    value={ethnicity}
+                    onChange={(e) => {
+                      setEthnicity(e.target.value);
+                      markFieldTouched('ethnicity');
+                    }}
+                    onBlur={() => markFieldTouched('ethnicity')}
+                    className={
+                      getFieldError('ethnicity')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
+                  >
+                    <option value="">Selecione</option>
+                    {ETHNICITY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                {getFieldError('ethnicity') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('ethnicity')}
+                  </p>
+                )}
+              </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Etnia
+                  <label className={LABEL_CLASS}>
+                    Nacionalidade <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <select
-                      value={ethnicity}
-                      onChange={(e) => setEthnicity(e.target.value)}
-                      className={SELECT_CLASS}
-                    >
-                      <option value="">Selecione</option>
-                      {ETHNICITY_OPTIONS.map((opt) => (
-                        <option key={opt.value} value={opt.value}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </select>
-                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Nacionalidade
-                  </label>
-                  <div className="relative">
-                    <select
+                      data-field-invalid={Boolean(getFieldError('nationality'))}
                       value={nationality}
-                      onChange={(e) => setNationality(e.target.value)}
-                      className={SELECT_CLASS}
+                      onChange={(e) => {
+                        setNationality(e.target.value);
+                        markFieldTouched('nationality');
+                      }}
+                      onBlur={() => markFieldTouched('nationality')}
+                      className={
+                        getFieldError('nationality')
+                          ? SELECT_ERROR_CLASS
+                          : SELECT_CLASS
+                      }
                     >
                       {NATIONALITY_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
@@ -1110,23 +1969,66 @@ export default function FichaOnline() {
                     </select>
                     <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
+                  {getFieldError('nationality') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('nationality')}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Cidade de Nascimento{' '}
+                    <span className="text-red-400">*</span>
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    data-field-invalid={Boolean(getFieldError('birthCity'))}
+                    value={birthCity}
+                    onChange={(e) => {
+                      const { sanitized, hadInvalidChars } = sanitizeNameValue(
+                        e.target.value
+                      );
+                      setBirthCity(sanitized);
+                      if (hadInvalidChars) triggerNameInvalidHint('birthCity');
+                    }}
+                    onBlur={() => markFieldTouched('birthCity')}
+                    placeholder="Ex: São Paulo - SP"
+                    className={
+                      getFieldError('birthCity')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
+                  />
+                  {getFieldError('birthCity') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('birthCity')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
-                  <label className="block text-xs font-medium text-zinc-400">
-                    Idiomas &amp; Nível de fluência
+                  <label className="block text-sm font-medium text-zinc-200">
+                    Idiomas &amp; Nível de fluência{' '}
+                    <span className="text-red-400">*</span>
                   </label>
                   <button
                     type="button"
                     onClick={handleAddLanguage}
-                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-transparent border border-[#27272A] hover:border-zinc-500 hover:bg-[#27272A]/40 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
+                    disabled={languages.length >= FICHA_LANGUAGE_OPTIONS.length}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-transparent border border-[#27272A] hover:border-zinc-500 hover:bg-[#27272A]/40 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     <span>Adicionar idioma</span>
                   </button>
                 </div>
+
+                {languageWarning && (
+                  <p className="text-xs text-amber-400">{languageWarning}</p>
+                )}
 
                 <div className="space-y-2.5">
                   {languages.map((item) => (
@@ -1138,16 +2040,29 @@ export default function FichaOnline() {
                         <select
                           value={item.language}
                           onChange={(e) =>
-                            handleUpdateLanguage(item.id, 'language', e.target.value)
+                            handleUpdateLanguage(
+                              item.id,
+                              'language',
+                              e.target.value
+                            )
                           }
                           aria-label="Idioma"
                           className={SELECT_CLASS}
                         >
-                          {FICHA_LANGUAGE_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>
-                              {opt.label}
-                            </option>
-                          ))}
+                          {FICHA_LANGUAGE_OPTIONS.map((opt) => {
+                            const selectedElsewhere =
+                              opt.value !== item.language &&
+                              selectedLanguagesSet.has(opt.value);
+                            return (
+                              <option
+                                key={opt.value}
+                                value={opt.value}
+                                disabled={selectedElsewhere}
+                              >
+                                {opt.label}
+                              </option>
+                            );
+                          })}
                         </select>
                         <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                       </div>
@@ -1156,7 +2071,11 @@ export default function FichaOnline() {
                         <select
                           value={item.level}
                           onChange={(e) =>
-                            handleUpdateLanguage(item.id, 'level', e.target.value)
+                            handleUpdateLanguage(
+                              item.id,
+                              'level',
+                              e.target.value
+                            )
                           }
                           aria-label="Nível de fluência"
                           className={SELECT_CLASS}
@@ -1188,16 +2107,20 @@ export default function FichaOnline() {
             </div>
           </section>
 
-          {/* Card: Residência e Endereço */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 2. Residência e Endereço */}
+          <section
+            id="sec-endereco"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A] flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#F4F4F5] shrink-0" />
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                   Residência e Endereço
                 </h2>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
-                  Informe o CEP para preenchimento automático do endereço no Brasil
+                <p className={SECTION_HELPER_CLASS}>
+                  Informe o CEP para preenchimento automático do endereço no
+                  Brasil
                 </p>
               </div>
             </div>
@@ -1206,38 +2129,61 @@ export default function FichaOnline() {
               {/* Linha 1: CEP + País */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    CEP
+                  <label className={LABEL_CLASS}>
+                    CEP <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <input
                       type="text"
                       inputMode="numeric"
                       maxLength={9}
+                      required
+                      data-field-invalid={Boolean(
+                        cepError || getFieldError('zipCode')
+                      )}
                       value={zipCode}
                       onChange={handleCepChange}
-                      onBlur={() => runCepLookup(zipCode)}
+                      onBlur={() => {
+                        markFieldTouched('zipCode');
+                        runCepLookup(zipCode);
+                      }}
                       placeholder="00000-000"
-                      className={`${INPUT_CLASS} pr-9 tabular-nums`}
+                      className={`${
+                        cepError || getFieldError('zipCode')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      } pr-9 tabular-nums`}
                     />
                     {isFetchingCep && (
                       <Loader2 className="w-4 h-4 text-[#A1A1AA] animate-spin absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     )}
                   </div>
-                  {cepError && (
-                    <p className="text-xs text-red-400 mt-1.5">{cepError}</p>
+                  {(cepError || getFieldError('zipCode')) && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {cepError || getFieldError('zipCode')}
+                    </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    País
+                  <label className={LABEL_CLASS}>
+                    País <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <select
+                      required
+                      data-field-invalid={Boolean(getFieldError('country'))}
                       value={country}
-                      onChange={(e) => handleCountryChange(e.target.value)}
-                      className={SELECT_CLASS}
+                      onChange={(e) => {
+                        handleCountryChange(e.target.value);
+                        markFieldTouched('country');
+                      }}
+                      onBlur={() => markFieldTouched('country')}
+                      className={
+                        getFieldError('country')
+                          ? SELECT_ERROR_CLASS
+                          : SELECT_CLASS
+                      }
                     >
                       {COUNTRIES.map((countryName) => (
                         <option key={countryName} value={countryName}>
@@ -1247,21 +2193,36 @@ export default function FichaOnline() {
                     </select>
                     <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   </div>
+                  {getFieldError('country') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('country')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Linha 2: Estado + Cidade */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Estado
+                  <label className={LABEL_CLASS}>
+                    Estado <span className="text-red-400">*</span>
                   </label>
                   {country === 'Brasil' ? (
                     <div className="relative">
                       <select
+                        required
+                        data-field-invalid={Boolean(getFieldError('stateName'))}
                         value={stateName}
-                        onChange={(e) => setStateName(e.target.value)}
-                        className={SELECT_CLASS}
+                        onChange={(e) => {
+                          setStateName(e.target.value);
+                          markFieldTouched('stateName');
+                        }}
+                        onBlur={() => markFieldTouched('stateName')}
+                        className={
+                          getFieldError('stateName')
+                            ? SELECT_ERROR_CLASS
+                            : SELECT_CLASS
+                        }
                       >
                         <option value="">Selecione o estado</option>
                         {BRAZILIAN_STATES.map((st) => (
@@ -1275,76 +2236,133 @@ export default function FichaOnline() {
                   ) : (
                     <input
                       type="text"
+                      required
+                      data-field-invalid={Boolean(getFieldError('stateName'))}
                       value={stateName}
                       onChange={(e) => setStateName(e.target.value)}
+                      onBlur={() => markFieldTouched('stateName')}
                       placeholder="Estado / Província / Região"
-                      className={INPUT_CLASS}
+                      className={
+                        getFieldError('stateName')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      }
                     />
+                  )}
+                  {getFieldError('stateName') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('stateName')}
+                    </p>
                   )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Cidade
+                  <label className={LABEL_CLASS}>
+                    Cidade <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
+                    data-field-invalid={Boolean(getFieldError('city'))}
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    onBlur={() => markFieldTouched('city')}
                     placeholder="Ex: São Paulo"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('city') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('city') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('city')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Linha 3: Rua / Logradouro + Número */}
               <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
                 <div className="sm:col-span-9">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Rua / Logradouro
+                  <label className={LABEL_CLASS}>
+                    Rua / Logradouro <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
+                    data-field-invalid={Boolean(getFieldError('street'))}
                     value={street}
                     onChange={(e) => setStreet(e.target.value)}
+                    onBlur={() => markFieldTouched('street')}
                     placeholder="Rua, Avenida, Praça..."
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('street') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('street') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('street')}
+                    </p>
+                  )}
                 </div>
 
                 <div className="sm:col-span-3">
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Número
+                  <label className={LABEL_CLASS}>
+                    Número <span className="text-red-400">*</span>
                   </label>
                   <input
                     ref={streetNumberRef}
                     type="text"
+                    required
+                    data-field-invalid={Boolean(getFieldError('streetNumber'))}
                     value={streetNumber}
                     onChange={(e) => setStreetNumber(e.target.value)}
+                    onBlur={() => markFieldTouched('streetNumber')}
                     placeholder="Ex: 120"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('streetNumber')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('streetNumber') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('streetNumber')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               {/* Linha 4: Bairro + Complemento */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Bairro
+                  <label className={LABEL_CLASS}>
+                    Bairro <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
+                    required
+                    data-field-invalid={Boolean(getFieldError('neighborhood'))}
                     value={neighborhood}
                     onChange={(e) => setNeighborhood(e.target.value)}
+                    onBlur={() => markFieldTouched('neighborhood')}
                     placeholder="Ex: Jardins"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('neighborhood')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('neighborhood') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('neighborhood')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    Complemento / Referência
+                  <label className={LABEL_CLASS}>
+                    Complemento / Referência{' '}
+                    <span className="text-zinc-400 font-normal">(opcional)</span>
                   </label>
                   <input
                     type="text"
@@ -1358,13 +2376,16 @@ export default function FichaOnline() {
             </div>
           </section>
 
-          {/* Card 2: Contato & Redes */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 3. Contato & Redes */}
+          <section
+            id="sec-contato"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                 Contato &amp; Redes Sociais
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-0.5">
+              <p className={SECTION_HELPER_CLASS}>
                 Canais para retorno de castings e trabalhos
               </p>
             </div>
@@ -1372,21 +2393,30 @@ export default function FichaOnline() {
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     E-mail <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="email"
                     required
+                    data-field-invalid={Boolean(getFieldError('email'))}
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => markFieldTouched('email')}
                     placeholder="seuemail@exemplo.com"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('email') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('email') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('email')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Telefone / WhatsApp <span className="text-red-400">*</span>
                   </label>
                   <input
@@ -1394,70 +2424,121 @@ export default function FichaOnline() {
                     inputMode="numeric"
                     maxLength={15}
                     required
+                    data-field-invalid={Boolean(getFieldError('phone'))}
                     value={phone}
                     onChange={(e) => setPhone(formatPhoneBR(e.target.value))}
+                    onBlur={() => markFieldTouched('phone')}
                     placeholder="(11) 99999-9999"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('phone') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('phone') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('phone')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Instagram <span className="text-red-400">*</span>
                   </label>
-                  <input
-                    type="text"
-                    required
-                    value={instagram}
-                    onChange={(e) => setInstagram(e.target.value)}
-                    placeholder="@usuario"
-                    className={INPUT_CLASS}
-                  />
+                  <div
+                    className={`flex items-center bg-[#09090B] border rounded-lg overflow-hidden transition-colors ${
+                      getFieldError('instagram')
+                        ? 'border-red-500 focus-within:border-red-500'
+                        : 'border-[#27272A] focus-within:border-zinc-400'
+                    }`}
+                  >
+                    <span className="px-3 py-2.5 bg-[#141417] border-r border-[#27272A] text-sm font-semibold text-zinc-300 select-none shrink-0">
+                      @
+                    </span>
+                    <input
+                      type="text"
+                      required
+                      data-field-invalid={Boolean(getFieldError('instagram'))}
+                      value={instagram}
+                      onChange={(e) =>
+                        setInstagram(sanitizeSocialHandle(e.target.value))
+                      }
+                      onBlur={() => markFieldTouched('instagram')}
+                      placeholder="usuario"
+                      className="w-full min-w-0 px-3 py-2.5 bg-transparent text-base sm:text-sm text-[#F4F4F5] placeholder:text-zinc-400 outline-none"
+                    />
+                  </div>
+                  {getFieldError('instagram') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('instagram')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                    TikTok (opcional)
-                  </label>
-                  <input
-                    type="text"
-                    value={tiktok}
-                    onChange={(e) => setTiktok(e.target.value)}
-                    placeholder="@usuario"
-                    className={INPUT_CLASS}
-                  />
+                  <label className={LABEL_CLASS}>TikTok (opcional)</label>
+                  <div className="flex items-center bg-[#09090B] border border-[#27272A] focus-within:border-zinc-400 rounded-lg overflow-hidden transition-colors">
+                    <span className="px-3 py-2.5 bg-[#141417] border-r border-[#27272A] text-sm font-semibold text-zinc-300 select-none shrink-0">
+                      @
+                    </span>
+                    <input
+                      type="text"
+                      value={tiktok}
+                      onChange={(e) =>
+                        setTiktok(sanitizeSocialHandle(e.target.value))
+                      }
+                      placeholder="usuario"
+                      className="w-full min-w-0 px-3 py-2.5 bg-transparent text-base sm:text-sm text-[#F4F4F5] placeholder:text-zinc-400 outline-none"
+                    />
+                  </div>
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Portfólio / Links (opcional)
+                <label className={LABEL_CLASS}>
+                  Portfólio / Links <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
+                  required
+                  data-field-invalid={Boolean(getFieldError('portfolioLink'))}
                   value={portfolioLink}
                   onChange={(e) => setPortfolioLink(e.target.value)}
+                  onBlur={() => markFieldTouched('portfolioLink')}
                   placeholder="https://models.com/... ou link do portfólio"
-                  className={INPUT_CLASS}
+                  className={
+                    getFieldError('portfolioLink')
+                      ? INPUT_ERROR_CLASS
+                      : INPUT_CLASS
+                  }
                 />
+                {getFieldError('portfolioLink') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('portfolioLink')}
+                  </p>
+                )}
               </div>
             </div>
           </section>
 
-          {/* Card: Contatos de Emergência */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 4. Contatos de Emergência */}
+          <section
+            id="sec-emergencia"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
                 <ShieldAlert className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
                 <div>
                   <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                    Contatos de Emergência
+                    Contatos de Emergência{' '}
+                    <span className="text-red-400">*</span>
                   </h2>
-                  <p className="text-xs text-[#A1A1AA] mt-0.5">
-                    Pessoas próximas ou responsáveis caso a agência precise falar
-                    com urgência
+                  <p className={SECTION_HELPER_CLASS}>
+                    Informe ao menos 1 contato (máximo de{' '}
+                    {MAX_EMERGENCY_CONTACTS}) caso a agência precise falar com
+                    urgência
                   </p>
                 </div>
               </div>
@@ -1465,129 +2546,188 @@ export default function FichaOnline() {
               <button
                 type="button"
                 onClick={handleAddEmergencyContact}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer shrink-0"
+                disabled={emergencyContacts.length >= MAX_EMERGENCY_CONTACTS}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#09090B] border border-[#27272A] hover:border-zinc-500 disabled:opacity-40 disabled:cursor-not-allowed text-xs font-medium text-[#F4F4F5] transition-colors cursor-pointer shrink-0"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Adicionar contato</span>
               </button>
             </div>
 
-            <div className="space-y-3">
-              {emergencyContacts.map((contact, idx) => (
-                <div
-                  key={contact.id}
-                  className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 space-y-3"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-[#71717A]">
-                      Contato #{idx + 1}
-                    </span>
-                    {emergencyContacts.length > 1 && (
-                      <button
-                        type="button"
-                        onClick={() => handleRemoveEmergencyContact(contact.id)}
-                        className="inline-flex items-center gap-1 text-[11px] text-[#A1A1AA] hover:text-red-400 transition-colors cursor-pointer"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                        <span>Remover</span>
-                      </button>
-                    )}
-                  </div>
+            {emergencyWarning && (
+              <p className="text-xs text-amber-400">{emergencyWarning}</p>
+            )}
 
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                        Relação
-                      </label>
-                      <div className="relative">
-                        <select
-                          value={contact.relation}
+            {touched.emergencyGlobal && validationErrors.emergencyGlobal && (
+              <p className="text-xs text-red-400">
+                {validationErrors.emergencyGlobal}
+              </p>
+            )}
+
+            <div className="space-y-3">
+              {emergencyContacts.map((contact, idx) => {
+                const relKey = `emergency_${contact.id}_relation`;
+                const nameKey = `emergency_${contact.id}_name`;
+                const phoneKey = `emergency_${contact.id}_phone`;
+                const relErr = getFieldError(relKey);
+                const nameErr = getFieldError(nameKey);
+                const phoneErr = getFieldError(phoneKey);
+
+                return (
+                  <div
+                    key={contact.id}
+                    className="bg-[#09090B] border border-[#27272A] rounded-xl p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                        Contato #{idx + 1}
+                      </span>
+                      {emergencyContacts.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleRemoveEmergencyContact(contact.id)
+                          }
+                          className="inline-flex items-center gap-1 text-xs text-zinc-300 hover:text-red-400 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                          <span>Remover</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+                      <div>
+                        <label className={LABEL_CLASS}>
+                          Relação{' '}
+                          {idx === 0 && <span className="text-red-400">*</span>}
+                        </label>
+                        <div className="relative">
+                          <select
+                            data-field-invalid={Boolean(relErr)}
+                            value={contact.relation}
+                            onChange={(e) =>
+                              handleUpdateEmergencyContact(
+                                contact.id,
+                                'relation',
+                                e.target.value
+                              )
+                            }
+                            onBlur={() => markFieldTouched(relKey)}
+                            className={`${SELECT_CLASS} ${
+                              relErr ? 'border-red-500 focus:border-red-500' : ''
+                            }`}
+                          >
+                            <option value="">Selecione</option>
+                            {CONTACT_RELATION_OPTIONS.map((opt) => (
+                              <option key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </option>
+                            ))}
+                          </select>
+                          <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                        </div>
+                        {relErr && (
+                          <p className="text-xs text-red-400 mt-1.5">{relErr}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className={LABEL_CLASS}>
+                          Nome{' '}
+                          {idx === 0 && <span className="text-red-400">*</span>}
+                        </label>
+                        <input
+                          type="text"
+                          data-field-invalid={Boolean(nameErr)}
+                          value={contact.name}
                           onChange={(e) =>
                             handleUpdateEmergencyContact(
                               contact.id,
-                              'relation',
+                              'name',
                               e.target.value
                             )
                           }
-                          className={SELECT_CLASS}
-                        >
-                          <option value="">Selecione</option>
-                          {EMERGENCY_RELATION_OPTIONS.map((rel) => (
-                            <option key={rel} value={rel}>
-                              {rel}
-                            </option>
-                          ))}
-                        </select>
-                        <ChevronDown className="w-4 h-4 text-[#A1A1AA] pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2" />
+                          onBlur={() => markFieldTouched(nameKey)}
+                          placeholder="Nome completo do contato"
+                          className={nameErr ? INPUT_ERROR_CLASS : INPUT_CLASS}
+                        />
+                        {nameErr && (
+                          <p className="text-xs text-red-400 mt-1.5">
+                            {nameErr}
+                          </p>
+                        )}
+                      </div>
+
+                      <div>
+                        <label className={LABEL_CLASS}>
+                          Telefone{' '}
+                          {idx === 0 && <span className="text-red-400">*</span>}
+                        </label>
+                        <input
+                          type="tel"
+                          inputMode="numeric"
+                          maxLength={15}
+                          data-field-invalid={Boolean(phoneErr)}
+                          value={contact.phone}
+                          onChange={(e) =>
+                            handleUpdateEmergencyContact(
+                              contact.id,
+                              'phone',
+                              e.target.value
+                            )
+                          }
+                          onBlur={() => markFieldTouched(phoneKey)}
+                          placeholder="(11) 99999-9999"
+                          className={phoneErr ? INPUT_ERROR_CLASS : INPUT_CLASS}
+                        />
+                        {phoneErr && (
+                          <p className="text-xs text-red-400 mt-1.5">
+                            {phoneErr}
+                          </p>
+                        )}
                       </div>
                     </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                        Nome
-                      </label>
-                      <input
-                        type="text"
-                        value={contact.name}
-                        onChange={(e) =>
-                          handleUpdateEmergencyContact(
-                            contact.id,
-                            'name',
-                            e.target.value
-                          )
-                        }
-                        placeholder="Nome completo do contato"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                        Telefone
-                      </label>
-                      <input
-                        type="tel"
-                        inputMode="numeric"
-                        maxLength={15}
-                        value={contact.phone}
-                        onChange={(e) =>
-                          handleUpdateEmergencyContact(
-                            contact.id,
-                            'phone',
-                            e.target.value
-                          )
-                        }
-                        placeholder="(11) 99999-9999"
-                        className={INPUT_CLASS}
-                      />
-                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </section>
 
-          {/* Card 3: Medidas & Características */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 5. Medidas & Características */}
+          <section
+            id="sec-medidas"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                 Medidas &amp; Características
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-0.5">
+              <p className={SECTION_HELPER_CLASS}>
                 Medidas atualizadas e observações corporais
               </p>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Altura
+                <label className={LABEL_CLASS}>
+                  Altura <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('height'))}
                     value={height}
-                    onChange={(e) => setHeight(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setHeight(e.target.value);
+                      markFieldTouched('height');
+                    }}
+                    onBlur={() => markFieldTouched('height')}
+                    className={
+                      getFieldError('height')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {HEIGHT_OPTIONS.map((opt) => (
@@ -1598,17 +2738,32 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('height') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('height')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Peso
+                <label className={LABEL_CLASS}>
+                  Peso <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('weight'))}
                     value={weight}
-                    onChange={(e) => setWeight(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setWeight(e.target.value);
+                      markFieldTouched('weight');
+                    }}
+                    onBlur={() => markFieldTouched('weight')}
+                    className={
+                      getFieldError('weight')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {WEIGHT_OPTIONS.map((opt) => (
@@ -1619,17 +2774,30 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('weight') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('weight')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Busto / Tórax
+                <label className={LABEL_CLASS}>
+                  Busto / Tórax <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('bust'))}
                     value={bust}
-                    onChange={(e) => setBust(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setBust(e.target.value);
+                      markFieldTouched('bust');
+                    }}
+                    onBlur={() => markFieldTouched('bust')}
+                    className={
+                      getFieldError('bust') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
@@ -1640,17 +2808,30 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('bust') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('bust')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Cintura
+                <label className={LABEL_CLASS}>
+                  Cintura <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('waist'))}
                     value={waist}
-                    onChange={(e) => setWaist(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setWaist(e.target.value);
+                      markFieldTouched('waist');
+                    }}
+                    onBlur={() => markFieldTouched('waist')}
+                    className={
+                      getFieldError('waist') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
@@ -1661,17 +2842,30 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('waist') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('waist')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Quadril
+                <label className={LABEL_CLASS}>
+                  Quadril <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('hips'))}
                     value={hips}
-                    onChange={(e) => setHips(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setHips(e.target.value);
+                      markFieldTouched('hips');
+                    }}
+                    onBlur={() => markFieldTouched('hips')}
+                    className={
+                      getFieldError('hips') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {BUST_WAIST_HIPS_OPTIONS.map((opt) => (
@@ -1682,38 +2876,91 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('hips') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('hips')}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className={LABEL_CLASS}>
+                  Sapato <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('shoes'))}
+                    value={shoes}
+                    onChange={(e) => {
+                      setShoes(e.target.value);
+                      markFieldTouched('shoes');
+                    }}
+                    onBlur={() => markFieldTouched('shoes')}
+                    className={
+                      getFieldError('shoes') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
+                  >
+                    <option value="">Selecione</option>
+                    {SHOES_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                {getFieldError('shoes') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('shoes')}
+                  </p>
+                )}
               </div>
 
               <div className="col-span-2 sm:col-span-1">
                 <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-xs font-medium text-zinc-400">
-                    Manequim
+                  <label className="block text-sm font-medium text-zinc-200">
+                    Manequim <span className="text-red-400">*</span>
                   </label>
-                  <div className="inline-flex rounded-md bg-[#09090B] border border-[#27272A] p-0.5">
+                  <div className="inline-flex rounded-md bg-[#09090B] border border-[#27272A] p-0.5 gap-0.5">
                     {[
                       { value: 'letters', label: 'Letras' },
                       { value: 'numbers', label: 'Números' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => handleChangeMannequinMode(opt.value)}
-                        className={`px-2 py-0.5 rounded-[5px] text-[10px] font-medium transition-colors cursor-pointer ${
-                          mannequinMode === opt.value
-                            ? 'bg-[#27272A] text-white'
-                            : 'text-zinc-400 hover:text-[#F4F4F5]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    ].map((opt) => {
+                      const active = mannequinMode === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => handleChangeMannequinMode(opt.value)}
+                          data-filter-preset={active ? 'active' : 'inactive'}
+                          className={`px-2 py-0.5 rounded-[5px] text-[10px] transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#FAFAFA] text-[#09090B] font-semibold'
+                              : 'bg-[#141417] text-zinc-300 font-medium hover:text-[#F4F4F5]'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('mannequin'))}
                     value={mannequin}
-                    onChange={(e) => setMannequin(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setMannequin(e.target.value);
+                      markFieldTouched('mannequin');
+                    }}
+                    onBlur={() => markFieldTouched('mannequin')}
+                    className={
+                      getFieldError('mannequin')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {(mannequinMode === 'letters'
@@ -1727,20 +2974,33 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('mannequin') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('mannequin')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Sapato
+                <label className={LABEL_CLASS}>
+                  Camisa <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
-                    value={shoes}
-                    onChange={(e) => setShoes(e.target.value)}
-                    className={SELECT_CLASS}
+                    required
+                    data-field-invalid={Boolean(getFieldError('shirt'))}
+                    value={shirt}
+                    onChange={(e) => {
+                      setShirt(e.target.value);
+                      markFieldTouched('shirt');
+                    }}
+                    onBlur={() => markFieldTouched('shirt')}
+                    className={
+                      getFieldError('shirt') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
-                    {SHOES_OPTIONS.map((opt) => (
+                    {SHIRT_SIZE_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -1748,17 +3008,30 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('shirt') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('shirt')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Olhos
+                <label className={LABEL_CLASS}>
+                  Olhos <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('eyes'))}
                     value={eyes}
-                    onChange={(e) => setEyes(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setEyes(e.target.value);
+                      markFieldTouched('eyes');
+                    }}
+                    onBlur={() => markFieldTouched('eyes')}
+                    className={
+                      getFieldError('eyes') ? SELECT_ERROR_CLASS : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {EYES_OPTIONS.map((opt) => (
@@ -1769,17 +3042,32 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('eyes') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('eyes')}
+                  </p>
+                )}
               </div>
 
-              <div className="col-span-2 sm:col-span-1">
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Cabelo
+              <div>
+                <label className={LABEL_CLASS}>
+                  Cabelo <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('hairColor'))}
                     value={hairColor}
-                    onChange={(e) => setHairColor(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setHairColor(e.target.value);
+                      markFieldTouched('hairColor');
+                    }}
+                    onBlur={() => markFieldTouched('hairColor')}
+                    className={
+                      getFieldError('hairColor')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {HAIR_COLOR_OPTIONS.map((opt) => (
@@ -1790,27 +3078,35 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('hairColor') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('hairColor')}
+                  </p>
+                )}
               </div>
-            </div>
 
-            {/* Detalhes de corpo */}
-            <div className="space-y-3 pt-3 border-t border-[#27272A]">
-              <p className="text-xs font-medium text-zinc-400">
-                Detalhes de corpo
-              </p>
-
-              <div className="grid grid-cols-12 items-center gap-2">
-                <label className="col-span-12 sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
-                  Tom da Pele
+              <div>
+                <label className={LABEL_CLASS}>
+                  Tamanho do Cabelo <span className="text-red-400">*</span>
                 </label>
-                <div className="col-span-12 sm:col-span-8 relative">
+                <div className="relative">
                   <select
-                    value={skinTone}
-                    onChange={(e) => setSkinTone(e.target.value)}
-                    className={SELECT_CLASS}
+                    required
+                    data-field-invalid={Boolean(getFieldError('hairLength'))}
+                    value={hairLength}
+                    onChange={(e) => {
+                      setHairLength(e.target.value);
+                      markFieldTouched('hairLength');
+                    }}
+                    onBlur={() => markFieldTouched('hairLength')}
+                    className={
+                      getFieldError('hairLength')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
-                    {SKIN_TONE_OPTIONS.map((opt) => (
+                    {HAIR_LENGTH_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
                         {opt.label}
                       </option>
@@ -1818,89 +3114,193 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('hairLength') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('hairLength')}
+                  </p>
+                )}
+              </div>
+
+              <div className="col-span-2 sm:col-span-1">
+                <label className={LABEL_CLASS}>
+                  Tipo de Cabelo <span className="text-red-400">*</span>
+                </label>
+                <div className="relative">
+                  <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('hairType'))}
+                    value={hairType}
+                    onChange={(e) => {
+                      setHairType(e.target.value);
+                      markFieldTouched('hairType');
+                    }}
+                    onBlur={() => markFieldTouched('hairType')}
+                    className={
+                      getFieldError('hairType')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
+                  >
+                    <option value="">Selecione</option>
+                    {HAIR_TYPE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                </div>
+                {getFieldError('hairType') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('hairType')}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Detalhes de corpo (padronizado: Tom da Pele + 6 linhas Sim/Não + Notas) */}
+            <div className="space-y-3 pt-3 border-t border-[#27272A]">
+              <p className="text-sm font-medium text-zinc-200">
+                Detalhes de corpo
+              </p>
+
+              <div className="grid grid-cols-12 items-center gap-2">
+                <label className="col-span-12 sm:col-span-4 text-sm font-medium text-zinc-200">
+                  Tom da Pele <span className="text-red-400">*</span>
+                </label>
+                <div className="col-span-12 sm:col-span-8">
+                  <div className="relative">
+                    <select
+                      required
+                      data-field-invalid={Boolean(getFieldError('skinTone'))}
+                      value={skinTone}
+                      onChange={(e) => {
+                        setSkinTone(e.target.value);
+                        markFieldTouched('skinTone');
+                      }}
+                      onBlur={() => markFieldTouched('skinTone')}
+                      className={
+                        getFieldError('skinTone')
+                          ? SELECT_ERROR_CLASS
+                          : SELECT_CLASS
+                      }
+                    >
+                      <option value="">Selecione</option>
+                      {SKIN_TONE_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                  {getFieldError('skinTone') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('skinTone')}
+                    </p>
+                  )}
+                </div>
               </div>
 
               {BODY_DETAIL_ROWS.map((row) => {
                 const flagValue = bodyDetails[row.flagField] || 'no';
                 const notesValue = bodyDetails[row.notesField] || '';
+                const rowErrKey = `bodyDetail_${row.key}`;
+                const rowErr = getFieldError(rowErrKey);
 
                 return (
-                  <div
-                    key={row.key}
-                    className="grid grid-cols-12 items-center gap-2"
-                  >
-                    <label className="col-span-12 sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
-                      {row.label}
-                    </label>
-                    <div className="col-span-12 sm:col-span-8 flex items-center gap-3">
-                      <div className="w-[104px] flex items-center gap-3 shrink-0">
-                        {[
-                          { value: 'yes', label: 'Sim' },
-                          { value: 'no', label: 'Não' },
-                        ].map((opt) => (
-                          <label
-                            key={opt.value}
-                            className="inline-flex items-center gap-1.5 text-xs text-[#F4F4F5] cursor-pointer"
-                          >
-                            <input
-                              type="radio"
-                              name={`ficha_${row.flagField}`}
-                              value={opt.value}
-                              checked={flagValue === opt.value}
-                              onChange={(e) => {
-                                const nextFlag = e.target.value;
-                                setBodyDetails((prev) => ({
-                                  ...prev,
-                                  [row.flagField]: nextFlag,
-                                  ...(row.legacyField
-                                    ? {
-                                        [row.legacyField]:
-                                          nextFlag === 'yes'
-                                            ? String(
-                                                prev[row.notesField] || ''
-                                              ).trim() || 'Sim'
-                                            : '',
-                                      }
-                                    : {}),
-                                }));
-                              }}
-                              className="accent-[#FAFAFA] cursor-pointer"
-                            />
-                            <span>{opt.label}</span>
-                          </label>
-                        ))}
+                  <div key={row.key} className="space-y-1">
+                    <div className="grid grid-cols-12 items-center gap-2">
+                      <label className="col-span-12 sm:col-span-4 text-sm font-medium text-zinc-200">
+                        {row.label} <span className="text-red-400">*</span>
+                      </label>
+                      <div className="col-span-12 sm:col-span-8 flex items-center gap-3">
+                        <div className="w-[110px] flex items-center gap-3 shrink-0">
+                          {[
+                            { value: 'yes', label: 'Sim' },
+                            { value: 'no', label: 'Não' },
+                          ].map((opt) => (
+                            <label
+                              key={opt.value}
+                              className="inline-flex items-center gap-1.5 text-sm text-[#F4F4F5] cursor-pointer"
+                            >
+                              <input
+                                type="radio"
+                                name={`ficha_${row.flagField}`}
+                                value={opt.value}
+                                checked={flagValue === opt.value}
+                                onChange={(e) => {
+                                  const nextFlag = e.target.value;
+                                  setBodyDetails((prev) => ({
+                                    ...prev,
+                                    [row.flagField]: nextFlag,
+                                    ...(row.legacyField
+                                      ? {
+                                          [row.legacyField]:
+                                            nextFlag === 'yes'
+                                              ? String(
+                                                  prev[row.notesField] || ''
+                                                ).trim() || 'Sim'
+                                              : '',
+                                        }
+                                      : {}),
+                                  }));
+                                }}
+                                className="accent-[#FAFAFA] cursor-pointer"
+                              />
+                              <span>{opt.label}</span>
+                            </label>
+                          ))}
+                        </div>
+                        <input
+                          type="text"
+                          data-field-invalid={Boolean(rowErr)}
+                          value={notesValue}
+                          onChange={(e) => {
+                            const nextNotes = e.target.value;
+                            setBodyDetails((prev) => {
+                              const nextFlag =
+                                nextNotes.trim().length > 0
+                                  ? 'yes'
+                                  : prev[row.flagField] || 'no';
+                              return {
+                                ...prev,
+                                [row.notesField]: nextNotes,
+                                [row.flagField]: nextFlag,
+                                ...(row.legacyField
+                                  ? {
+                                      [row.legacyField]:
+                                        nextFlag === 'yes'
+                                          ? nextNotes.trim() || 'Sim'
+                                          : '',
+                                    }
+                                  : {}),
+                              };
+                            });
+                          }}
+                          onBlur={() => markFieldTouched(rowErrKey)}
+                          placeholder={
+                            flagValue === 'yes'
+                              ? `${row.placeholder} (obrigatório)`
+                              : row.placeholder
+                          }
+                          className={`flex-1 min-w-0 px-2.5 py-2 text-base sm:text-sm bg-[#09090B] text-[#F4F4F5] placeholder:text-zinc-400 border rounded-lg outline-none transition-opacity ${
+                            rowErr
+                              ? 'border-red-500 focus:border-red-500 opacity-100'
+                              : `border-[#27272A] focus:border-zinc-400 ${
+                                  flagValue === 'no'
+                                    ? 'opacity-60'
+                                    : 'opacity-100'
+                                }`
+                          }`}
+                        />
                       </div>
-                      <input
-                        type="text"
-                        value={notesValue}
-                        onChange={(e) => {
-                          const nextNotes = e.target.value;
-                          setBodyDetails((prev) => {
-                            const nextFlag =
-                              nextNotes.trim().length > 0
-                                ? 'yes'
-                                : prev[row.flagField] || 'no';
-                            return {
-                              ...prev,
-                              [row.notesField]: nextNotes,
-                              [row.flagField]: nextFlag,
-                              ...(row.legacyField
-                                ? {
-                                    [row.legacyField]:
-                                      nextFlag === 'yes'
-                                        ? nextNotes.trim() || 'Sim'
-                                        : '',
-                                  }
-                                : {}),
-                            };
-                          });
-                        }}
-                        placeholder={row.placeholder}
-                        className={`flex-1 min-w-0 px-2.5 py-2 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-zinc-400 outline-none transition-opacity ${
-                          flagValue === 'no' ? 'opacity-60' : 'opacity-100'
-                        }`}
-                      />
                     </div>
+                    {rowErr && (
+                      <p className="text-xs text-red-400 sm:pl-[33.333333%]">
+                        {rowErr}
+                      </p>
+                    )}
                   </div>
                 );
               })}
@@ -1908,69 +3308,85 @@ export default function FichaOnline() {
 
             {/* Restrições Fotográficas */}
             <div className="space-y-3 pt-2 border-t border-[#27272A]">
-              <p className="text-xs font-medium text-zinc-400">
-                Restrições para sessão fotográfica
+              <p className="text-sm font-medium text-zinc-200">
+                Restrições para sessão fotográfica{' '}
+                <span className="text-red-400">*</span>
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex items-center justify-between gap-3 bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5">
-                  <span className="text-xs text-[#F4F4F5]">Topless</span>
+                  <span className="text-sm text-[#F4F4F5]">
+                    Topless <span className="text-red-400">*</span>
+                  </span>
                   <div className="inline-flex gap-1.5">
                     {[
                       { value: 'no', label: 'Não' },
                       { value: 'yes', label: 'Sim' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setToplessRestriction(opt.value)}
-                        className={`px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
-                          toplessRestriction === opt.value
-                            ? 'bg-[#27272A] text-white border-zinc-500 font-medium'
-                            : 'bg-transparent text-zinc-400 border-[#27272A]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    ].map((opt) => {
+                      const active = toplessRestriction === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setToplessRestriction(opt.value)}
+                          data-filter-preset={active ? 'active' : 'inactive'}
+                          className={`px-3 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
+                              : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500 font-medium'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
 
                 <div className="flex items-center justify-between gap-3 bg-[#09090B] border border-[#27272A] rounded-xl px-3.5 py-2.5">
-                  <span className="text-xs text-[#F4F4F5]">Nudez total</span>
+                  <span className="text-sm text-[#F4F4F5]">
+                    Nudez total <span className="text-red-400">*</span>
+                  </span>
                   <div className="inline-flex gap-1.5">
                     {[
                       { value: 'no', label: 'Não' },
                       { value: 'yes', label: 'Sim' },
-                    ].map((opt) => (
-                      <button
-                        key={opt.value}
-                        type="button"
-                        onClick={() => setFullNudityRestriction(opt.value)}
-                        className={`px-2.5 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
-                          fullNudityRestriction === opt.value
-                            ? 'bg-[#27272A] text-white border-zinc-500 font-medium'
-                            : 'bg-transparent text-zinc-400 border-[#27272A]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
+                    ].map((opt) => {
+                      const active = fullNudityRestriction === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          onClick={() => setFullNudityRestriction(opt.value)}
+                          data-filter-preset={active ? 'active' : 'inactive'}
+                          className={`px-3 py-1 rounded-md text-xs border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
+                              : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500 font-medium'
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Card: Informações Administrativas */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 6. Informações Administrativas */}
+          <section
+            id="sec-admin"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <FileSpreadsheet className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                   Informações Administrativas
                 </h2>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                <p className={SECTION_HELPER_CLASS}>
                   Dados pessoais e fiscais utilizados em contratos, pagamentos e
                   obrigações legais.
                 </p>
@@ -1979,14 +3395,24 @@ export default function FichaOnline() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Estado Civil
+                <label className={LABEL_CLASS}>
+                  Estado Civil <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('maritalStatus'))}
                     value={maritalStatus}
-                    onChange={(e) => setMaritalStatus(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setMaritalStatus(e.target.value);
+                      markFieldTouched('maritalStatus');
+                    }}
+                    onBlur={() => markFieldTouched('maritalStatus')}
+                    className={
+                      getFieldError('maritalStatus')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {MARITAL_STATUS_OPTIONS.map((opt) => (
@@ -1997,17 +3423,33 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('maritalStatus') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('maritalStatus')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Filhos — Possui filhos?
+                <label className={LABEL_CLASS}>
+                  Filhos — Possui filhos?{' '}
+                  <span className="text-red-400">*</span>
                 </label>
                 <div className="relative">
                   <select
+                    required
+                    data-field-invalid={Boolean(getFieldError('children'))}
                     value={children}
-                    onChange={(e) => setChildren(e.target.value)}
-                    className={SELECT_CLASS}
+                    onChange={(e) => {
+                      setChildren(e.target.value);
+                      markFieldTouched('children');
+                    }}
+                    onBlur={() => markFieldTouched('children')}
+                    className={
+                      getFieldError('children')
+                        ? SELECT_ERROR_CLASS
+                        : SELECT_CLASS
+                    }
                   >
                     <option value="">Selecione</option>
                     {CHILDREN_OPTIONS.map((opt) => (
@@ -2018,81 +3460,116 @@ export default function FichaOnline() {
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
+                {getFieldError('children') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('children')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  RG
+                <label className={LABEL_CLASS}>
+                  RG <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
+                  required
+                  data-field-invalid={Boolean(getFieldError('rg'))}
                   value={rg}
                   onChange={(e) => setRg(e.target.value)}
+                  onBlur={() => markFieldTouched('rg')}
                   placeholder="Número do RG"
-                  className={INPUT_CLASS}
+                  className={
+                    getFieldError('rg') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                  }
                 />
+                {getFieldError('rg') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('rg')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  CPF
+                <label className={LABEL_CLASS}>
+                  CPF <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   inputMode="numeric"
                   maxLength={14}
+                  required
+                  data-field-invalid={Boolean(getFieldError('cpf'))}
                   value={cpf}
                   onChange={(e) => setCpf(formatCpfMask(e.target.value))}
+                  onBlur={() => markFieldTouched('cpf')}
                   placeholder="000.000.000-00"
-                  className={`${INPUT_CLASS} tabular-nums`}
+                  className={`${
+                    getFieldError('cpf') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                  } tabular-nums`}
                 />
+                {getFieldError('cpf') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('cpf')}
+                  </p>
+                )}
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Fatura Como Empresa
+                <label className={LABEL_CLASS}>
+                  Fatura Como Empresa{' '}
+                  <span className="text-zinc-400 font-normal">(opcional)</span>
                 </label>
                 <div className="relative">
                   <select
                     value={invoicesAsCompany}
-                    onChange={(e) => setInvoicesAsCompany(e.target.value)}
+                    onChange={(e) =>
+                      handleChangeInvoicesAsCompany(e.target.value)
+                    }
                     className={SELECT_CLASS}
                   >
-                    <option value="">Selecione</option>
-                    <option value="yes">Sim (Possui CNPJ)</option>
                     <option value="no">Não (Pessoa Física)</option>
+                    <option value="yes">Sim (Possui CNPJ)</option>
                   </select>
                   <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
-                <p className="text-[11px] text-[#A1A1AA] mt-1">
+                <p className="text-xs text-zinc-300 mt-1">
                   Emite nota fiscal como pessoa jurídica?
                 </p>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Inscrição Municipal
-                </label>
-                <input
-                  type="text"
-                  value={municipalRegistration}
-                  onChange={(e) => setMunicipalRegistration(e.target.value)}
-                  placeholder="Número da inscrição municipal (se houver)"
-                  className={INPUT_CLASS}
-                />
-              </div>
+              {invoicesAsCompany === 'yes' && (
+                <div>
+                  <label className={LABEL_CLASS}>
+                    Inscrição Municipal{' '}
+                    <span className="text-zinc-400 font-normal">
+                      (opcional)
+                    </span>
+                  </label>
+                  <input
+                    type="text"
+                    value={municipalRegistration}
+                    onChange={(e) => setMunicipalRegistration(e.target.value)}
+                    placeholder="Número da inscrição municipal (se houver)"
+                    className={INPUT_CLASS}
+                  />
+                </div>
+              )}
             </div>
           </section>
 
-          {/* Card: Dados para Recebimento (PIX & Dados Bancários) */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 7. Dados para Recebimento (PIX & Dados Bancários) */}
+          <section
+            id="sec-pagamento"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <CreditCard className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
                   Dados para Recebimento (PIX &amp; Dados Bancários)
                 </h2>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                <p className={SECTION_HELPER_CLASS}>
                   Preencha sua chave PIX e sua conta bancária para repasses de
                   cachês e trabalhos.
                 </p>
@@ -2105,23 +3582,23 @@ export default function FichaOnline() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F4F4F5]">
                   Chave PIX
                 </h3>
-                <span className="text-[11px] text-[#71717A]">
-                  Obrigatório
-                </span>
+                <span className="text-[11px] text-zinc-300">Obrigatório</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Tipo de Chave <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <select
                       required
+                      data-field-invalid={Boolean(getFieldError('keyType'))}
                       value={paymentInfo.keyType}
                       onChange={(e) =>
                         updatePaymentField('keyType', e.target.value)
                       }
+                      onBlur={() => markFieldTouched('keyType')}
                       className={SELECT_CLASS}
                     >
                       {PIX_KEY_TYPE_OPTIONS.map((type) => (
@@ -2135,37 +3612,57 @@ export default function FichaOnline() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Chave PIX <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('pixKey'))}
                     value={paymentInfo.pixKey}
                     onChange={(e) =>
                       updatePaymentField('pixKey', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('pixKey')}
                     placeholder="Informe sua chave PIX"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('pixKey') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('pixKey') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('pixKey')}
+                    </p>
+                  )}
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                <label className={LABEL_CLASS}>
                   Nome do Recebedor (Titular do PIX){' '}
                   <span className="text-red-400">*</span>
                 </label>
                 <input
                   type="text"
                   required
+                  data-field-invalid={Boolean(getFieldError('pixHolderName'))}
                   value={paymentInfo.pixHolderName}
                   onChange={(e) =>
                     updatePaymentField('pixHolderName', e.target.value)
                   }
+                  onBlur={() => markFieldTouched('pixHolderName')}
                   placeholder="Nome completo do titular que receberá o PIX"
-                  className={INPUT_CLASS}
+                  className={
+                    getFieldError('pixHolderName')
+                      ? INPUT_ERROR_CLASS
+                      : INPUT_CLASS
+                  }
                 />
+                {getFieldError('pixHolderName') && (
+                  <p className="text-xs text-red-400 mt-1.5">
+                    {getFieldError('pixHolderName')}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -2175,39 +3672,50 @@ export default function FichaOnline() {
                 <h3 className="text-xs font-semibold uppercase tracking-wider text-[#F4F4F5]">
                   Dados Bancários
                 </h3>
-                <span className="text-[11px] text-[#71717A]">
-                  Obrigatório
-                </span>
+                <span className="text-[11px] text-zinc-300">Obrigatório</span>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Banco <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('bankName'))}
                     value={paymentInfo.bankName}
                     onChange={(e) =>
                       updatePaymentField('bankName', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('bankName')}
                     placeholder="Ex: Nubank, Itaú, Bradesco..."
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('bankName')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('bankName') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('bankName')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Tipo de Conta <span className="text-red-400">*</span>
                   </label>
                   <div className="relative">
                     <select
                       required
+                      data-field-invalid={Boolean(getFieldError('accountType'))}
                       value={paymentInfo.accountType}
                       onChange={(e) =>
                         updatePaymentField('accountType', e.target.value)
                       }
+                      onBlur={() => markFieldTouched('accountType')}
                       className={SELECT_CLASS}
                     >
                       {BANK_ACCOUNT_TYPE_OPTIONS.map((type) => (
@@ -2221,181 +3729,248 @@ export default function FichaOnline() {
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Agência <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('agency'))}
                     value={paymentInfo.agency}
                     onChange={(e) =>
                       updatePaymentField('agency', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('agency')}
                     placeholder="Ex: 0001"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('agency') ? INPUT_ERROR_CLASS : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('agency') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('agency')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Conta (com dígito) <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(
+                      getFieldError('accountNumber')
+                    )}
                     value={paymentInfo.accountNumber}
                     onChange={(e) =>
                       updatePaymentField('accountNumber', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('accountNumber')}
                     placeholder="Ex: 123456-7"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('accountNumber')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('accountNumber') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('accountNumber')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     Nome do Titular <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(getFieldError('holderName'))}
                     value={paymentInfo.holderName}
                     onChange={(e) =>
                       updatePaymentField('holderName', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('holderName')}
                     placeholder="Nome completo do titular da conta"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('holderName')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('holderName') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('holderName')}
+                    </p>
+                  )}
                 </div>
 
                 <div>
-                  <label className="block text-xs font-medium text-zinc-400 mb-1.5">
+                  <label className={LABEL_CLASS}>
                     CPF / CNPJ do Titular{' '}
                     <span className="text-red-400">*</span>
                   </label>
                   <input
                     type="text"
                     required
+                    data-field-invalid={Boolean(
+                      getFieldError('holderDocument')
+                    )}
                     value={paymentInfo.holderDocument}
                     onChange={(e) =>
                       updatePaymentField('holderDocument', e.target.value)
                     }
+                    onBlur={() => markFieldTouched('holderDocument')}
                     placeholder="000.000.000-00 ou CNPJ"
-                    className={INPUT_CLASS}
+                    className={
+                      getFieldError('holderDocument')
+                        ? INPUT_ERROR_CLASS
+                        : INPUT_CLASS
+                    }
                   />
+                  {getFieldError('holderDocument') && (
+                    <p className="text-xs text-red-400 mt-1.5">
+                      {getFieldError('holderDocument')}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
           </section>
 
-          {/* Card: Termos */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
-            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
-              <FileText className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
-              <div>
-                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                  Termos
-                </h2>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
-                  Autorizações e consentimentos do talento.
-                </p>
-              </div>
-            </div>
-
-            <label className="bg-[#09090B] border border-[#27272A] hover:border-zinc-500 rounded-xl p-4 flex items-start gap-3 cursor-pointer transition-colors">
-              <input
-                type="checkbox"
-                required
-                checked={bankingDataConsent}
-                onChange={(e) => setBankingDataConsent(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer shrink-0"
-              />
-              <div className="space-y-1">
-                <span className="block text-xs font-medium text-[#F4F4F5]">
-                  Consentimento para Armazenamento de Dados Bancários{' '}
-                  <span className="text-red-400">*</span>
-                </span>
-                <p className="text-xs text-[#A1A1AA] leading-relaxed">
-                  Autorizo a Évora Models a armazenar meus dados cadastrais,
-                  chave PIX e informações bancárias de forma segura,
-                  exclusivamente para fins de agenciamento, faturamento e
-                  repasse de cachês, em conformidade com a LGPD.
-                </p>
-              </div>
-            </label>
-          </section>
-
-          {/* Card: DRT (Opcional) */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 8. DRT (Condicional) */}
+          <section
+            id="sec-drt"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <BadgeCheck className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
               <div>
                 <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                  DRT (Opcional)
+                  DRT
                 </h2>
-                <p className="text-xs text-[#A1A1AA] mt-0.5">
+                <p className={SECTION_HELPER_CLASS}>
                   Registros profissionais do talento (SATED / DRT), se possuir.
                 </p>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Ator
-                </label>
-                <input
-                  type="text"
-                  value={drtActor}
-                  onChange={(e) => setDrtActor(e.target.value)}
-                  placeholder="Nº Registro DRT de ator"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Modelo
-                </label>
-                <input
-                  type="text"
-                  value={drtModel}
-                  onChange={(e) => setDrtModel(e.target.value)}
-                  placeholder="Nº Registro SATED / DRT de modelo"
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-medium text-zinc-400 mb-1.5">
-                  Apresentador
-                </label>
-                <input
-                  type="text"
-                  value={drtPresenter}
-                  onChange={(e) => setDrtPresenter(e.target.value)}
-                  placeholder="Nº Registro DRT de apresentador"
-                  className={INPUT_CLASS}
-                />
+            <div className="flex items-center justify-between gap-3 bg-[#09090B] border border-[#27272A] rounded-xl px-4 py-3">
+              <span className="text-sm font-medium text-zinc-200">
+                Possui DRT? <span className="text-red-400">*</span>
+              </span>
+              <div className="inline-flex gap-2">
+                {[
+                  { value: 'no', label: 'Não' },
+                  { value: 'yes', label: 'Sim' },
+                ].map((opt) => {
+                  const active = hasDrt === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => handleChangeHasDrt(opt.value)}
+                      data-filter-preset={active ? 'active' : 'inactive'}
+                      className={`px-3.5 py-1.5 rounded-lg text-xs border transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
+                          : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500 font-medium'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
               </div>
             </div>
+
+            {hasDrt === 'yes' && (
+              <div className="space-y-2 animate-content-fade">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className={LABEL_CLASS}>Ator</label>
+                    <input
+                      type="text"
+                      data-field-invalid={Boolean(getFieldError('drtNumbers'))}
+                      value={drtActor}
+                      onChange={(e) => setDrtActor(e.target.value)}
+                      onBlur={() => markFieldTouched('drtNumbers')}
+                      placeholder="Nº Registro DRT de ator"
+                      className={
+                        getFieldError('drtNumbers')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={LABEL_CLASS}>Modelo</label>
+                    <input
+                      type="text"
+                      data-field-invalid={Boolean(getFieldError('drtNumbers'))}
+                      value={drtModel}
+                      onChange={(e) => setDrtModel(e.target.value)}
+                      onBlur={() => markFieldTouched('drtNumbers')}
+                      placeholder="Nº Registro SATED / DRT de modelo"
+                      className={
+                        getFieldError('drtNumbers')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className={LABEL_CLASS}>Apresentador</label>
+                    <input
+                      type="text"
+                      data-field-invalid={Boolean(getFieldError('drtNumbers'))}
+                      value={drtPresenter}
+                      onChange={(e) => setDrtPresenter(e.target.value)}
+                      onBlur={() => markFieldTouched('drtNumbers')}
+                      placeholder="Nº Registro DRT de apresentador"
+                      className={
+                        getFieldError('drtNumbers')
+                          ? INPUT_ERROR_CLASS
+                          : INPUT_CLASS
+                      }
+                    />
+                  </div>
+                </div>
+                {getFieldError('drtNumbers') && (
+                  <p className="text-xs text-red-400">
+                    {getFieldError('drtNumbers')}
+                  </p>
+                )}
+              </div>
+            )}
           </section>
 
-          {/* Card 4: Foto de Perfil */}
-          <section className="bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5">
+          {/* 9. Foto de Perfil (Obrigatória) */}
+          <section
+            id="sec-foto"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
-                Foto de Perfil
+                Foto de Perfil <span className="text-red-400">*</span>
               </h2>
-              <p className="text-xs text-[#A1A1AA] mt-0.5">
+              <p className={SECTION_HELPER_CLASS}>
                 Prefira uma foto nítida, bem iluminada e natural do seu rosto
               </p>
             </div>
 
-            {/* Foto de Perfil */}
-            <div className="space-y-2.5">
-              <label className="block text-xs font-medium text-zinc-400">
-                Foto de Perfil Principal
+            <div
+              className="space-y-2.5"
+              data-field-invalid={Boolean(getFieldError('profilePhoto'))}
+            >
+              <label className={LABEL_CLASS}>
+                Foto de Perfil Principal <span className="text-red-400">*</span>
               </label>
               <input
                 ref={profileInputRef}
@@ -2438,7 +4013,7 @@ export default function FichaOnline() {
                       <button
                         type="button"
                         onClick={handleClearProfilePhoto}
-                        className="h-9 px-3 rounded-lg bg-transparent border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-xs font-medium text-[#A1A1AA] inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
+                        className="h-9 px-3 rounded-lg bg-transparent border border-[#27272A] hover:border-red-500/30 hover:text-red-400 text-xs font-medium text-zinc-300 inline-flex items-center justify-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer"
                       >
                         <X className="w-4 h-4 shrink-0" />
                         <span>Remover</span>
@@ -2450,44 +4025,87 @@ export default function FichaOnline() {
                 <button
                   type="button"
                   onClick={() => profileInputRef.current?.click()}
-                  className="w-full bg-[#09090B] border border-dashed border-[#27272A] hover:border-zinc-500 rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer"
+                  className={`w-full bg-[#09090B] border border-dashed rounded-xl p-6 flex flex-col items-center justify-center text-center gap-2 transition-colors cursor-pointer ${
+                    getFieldError('profilePhoto')
+                      ? 'border-red-500 hover:border-red-400'
+                      : 'border-[#27272A] hover:border-zinc-500'
+                  }`}
                 >
-                  <Camera className="w-6 h-6 text-[#A1A1AA]" />
-                  <span className="text-xs font-medium text-[#F4F4F5]">
+                  <Camera className="w-6 h-6 text-zinc-300" />
+                  <span className="text-sm font-medium text-[#F4F4F5]">
                     Selecionar foto de perfil
                   </span>
-                  <span className="text-[11px] text-zinc-500">
+                  <span className="text-xs text-zinc-300">
                     Proporção 3:4 recomendada • JPG, PNG ou WEBP
                   </span>
                 </button>
               )}
+              {getFieldError('profilePhoto') && (
+                <p className="text-xs text-red-400 mt-1.5">
+                  {getFieldError('profilePhoto')}
+                </p>
+              )}
             </div>
           </section>
 
-          {/* Upload Progress + Submit Button */}
-          <div className="space-y-3 pt-1">
-            {isSubmitting && (
-              <div className="bg-[#141417] border border-[#27272A] rounded-xl p-4 space-y-2">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[#F4F4F5] font-medium">
-                    {uploadProgress.stage === 'uploading' &&
-                    uploadProgress.total > 0
-                      ? 'Enviando foto de perfil...'
-                      : 'Salvando ficha na agência...'}
-                  </span>
-                  <span className="text-[#A1A1AA] tabular-nums">
-                    {progressPercent}%
-                  </span>
-                </div>
-                <div className="h-1.5 w-full rounded-full bg-[#09090B] overflow-hidden">
-                  <div
-                    className="h-full bg-[#FAFAFA] transition-all duration-300"
-                    style={{ width: `${Math.max(8, progressPercent)}%` }}
-                  />
-                </div>
+          {/* 10. Termos & Autorização (Última Seção) */}
+          <section
+            id="sec-termos"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+          >
+            <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
+              <FileText className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
+              <div>
+                <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
+                  Termos &amp; Autorização
+                </h2>
+                <p className={SECTION_HELPER_CLASS}>
+                  Autorizações e consentimentos do talento.
+                </p>
               </div>
-            )}
+            </div>
 
+            <div data-field-invalid={Boolean(getFieldError('bankingDataConsent'))}>
+              <label
+                className={`bg-[#09090B] border rounded-xl p-4 flex items-start gap-3 cursor-pointer transition-colors ${
+                  getFieldError('bankingDataConsent')
+                    ? 'border-red-500'
+                    : 'border-[#27272A] hover:border-zinc-500'
+                }`}
+              >
+                <input
+                  type="checkbox"
+                  required
+                  checked={bankingDataConsent}
+                  onChange={(e) => {
+                    setBankingDataConsent(e.target.checked);
+                    markFieldTouched('bankingDataConsent');
+                  }}
+                  className="mt-0.5 w-4 h-4 rounded accent-[#FAFAFA] cursor-pointer shrink-0"
+                />
+                <div className="space-y-1">
+                  <span className="block text-sm font-medium text-[#F4F4F5]">
+                    Consentimento para Armazenamento de Dados Bancários{' '}
+                    <span className="text-red-400">*</span>
+                  </span>
+                  <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
+                    Autorizo a Évora Models a armazenar meus dados cadastrais,
+                    chave PIX e informações bancárias de forma segura,
+                    exclusivamente para fins de agenciamento, faturamento e
+                    repasse de cachês, em conformidade com a LGPD.
+                  </p>
+                </div>
+              </label>
+              {getFieldError('bankingDataConsent') && (
+                <p className="text-xs text-red-400 mt-1.5">
+                  {getFieldError('bankingDataConsent')}
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Review & Submit Button */}
+          <div className="space-y-3 pt-1">
             <button
               type="submit"
               disabled={isSubmitting}
@@ -2499,12 +4117,30 @@ export default function FichaOnline() {
                   <span>ENVIANDO FICHA...</span>
                 </>
               ) : (
-                <span>ENVIAR FICHA PARA AVALIAÇÃO</span>
+                <span>REVISAR E ENVIAR FICHA</span>
               )}
             </button>
           </div>
         </form>
       </div>
+
+      {/* Confirmação antes de Limpar tudo */}
+      <ClearFormConfirmModal
+        isOpen={isClearModalOpen}
+        onCancel={() => setIsClearModalOpen(false)}
+        onConfirm={handleConfirmClearAll}
+      />
+
+      {/* Modal de Revisão Pré-Envio */}
+      <FichaReviewModal
+        isOpen={isReviewModalOpen}
+        isSubmitting={isSubmitting}
+        uploadProgress={uploadProgress}
+        progressPercent={progressPercent}
+        summary={reviewSummary}
+        onBack={() => setIsReviewModalOpen(false)}
+        onConfirm={executeSubmission}
+      />
 
       {/* Editor Interativo de Foto de Perfil (3:4) */}
       <ProfilePhotoEditorModal
@@ -2521,6 +4157,26 @@ export default function FichaOnline() {
         onApply={handleApplyProfileCrop}
         onError={(msg) => setSubmitError(msg)}
       />
+
+      {validationToast && (
+        <div
+          role="alert"
+          className="fixed bottom-5 right-5 z-[60] max-w-sm rounded-xl px-4 py-3 flex items-start gap-3 bg-[#1A0D0E] border border-red-500/40 border-l-4 border-l-red-500 text-red-100 shadow-2xl theme-dark-preserve animate-content-fade"
+        >
+          <AlertCircle className="w-4 h-4 text-red-400 shrink-0 mt-0.5" />
+          <p className="text-xs font-medium text-red-100 leading-relaxed flex-1">
+            {validationToast}
+          </p>
+          <button
+            type="button"
+            onClick={() => setValidationToast('')}
+            aria-label="Fechar aviso"
+            className="text-red-300/70 hover:text-red-100 cursor-pointer shrink-0"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

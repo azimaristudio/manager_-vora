@@ -9,6 +9,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
+import { normalizeEthnicity } from '../constants/ethnicityOptions';
 
 export const ACTIVITY_ACTION_META = {
   deleted: {
@@ -200,13 +201,17 @@ export function summarizeTalentChanges(previousTalent, nextTalent) {
 
   const prevChars = {
     skinTone: previousTalent.attributes?.skinTone || '',
-    ethnicity: previousTalent.attributes?.ethnicity || '',
+    ethnicity: normalizeEthnicity(
+      previousTalent.attributes?.ethnicity || previousTalent.personal?.ethnicity || ''
+    ),
     tattoos: previousTalent.attributes?.tattoos || '',
     piercing: previousTalent.attributes?.piercing || '',
   };
   const nextChars = {
     skinTone: nextTalent.attributes?.skinTone || '',
-    ethnicity: nextTalent.attributes?.ethnicity || '',
+    ethnicity: normalizeEthnicity(
+      nextTalent.attributes?.ethnicity || nextTalent.personal?.ethnicity || ''
+    ),
     tattoos: nextTalent.attributes?.tattoos || '',
     piercing: nextTalent.attributes?.piercing || '',
   };

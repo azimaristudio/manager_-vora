@@ -36,7 +36,12 @@ import {
   logActivity,
   summarizeTalentChanges,
 } from '../services/auditLogService';
-import { CATEGORY_OPTIONS, STATUS_OPTIONS } from '../data/talentFormOptions';
+import {
+  CATEGORY_OPTIONS,
+  STATUS_OPTIONS,
+  extractContactRelation,
+  normalizeEthnicity,
+} from '../data/talentFormOptions';
 import { normalizeCountryName, normalizeStateName } from '../constants/locations';
 import { normalizeMeasurementsBodyDetails } from '../utils/bodyDetailsUtils';
 
@@ -206,6 +211,9 @@ function hydrateFormFromTalent(talent) {
       categories: resolvedCategories || INITIAL_FORM_STATE.personal.categories,
       stageName: p.stageName || talent.stageName || '',
       fullName: p.fullName || talent.fullName || '',
+      ethnicity: normalizeEthnicity(
+        p.ethnicity || talent.attributes?.ethnicity || talent.etnia || ''
+      ),
       email:
         p.email ||
         (talent.attributes?.email && talent.attributes.email !== '—'
@@ -227,10 +235,30 @@ function hydrateFormFromTalent(talent) {
         ...INITIAL_FORM_STATE.personal.socials,
         ...(p.socials || {}),
       },
-      relatedContacts:
-        Array.isArray(p.relatedContacts) && p.relatedContacts.length > 0
-          ? p.relatedContacts
-          : INITIAL_FORM_STATE.personal.relatedContacts,
+      relatedContacts: (() => {
+        const rawList =
+          Array.isArray(p.relatedContacts) && p.relatedContacts.length > 0
+            ? p.relatedContacts
+            : Array.isArray(talent.emergencyContacts) &&
+              talent.emergencyContacts.length > 0
+            ? talent.emergencyContacts
+            : [];
+        if (rawList.length === 0) {
+          return INITIAL_FORM_STATE.personal.relatedContacts;
+        }
+        return rawList.map((c, idx) => {
+          const normalizedRel = extractContactRelation(c);
+          return {
+            ...c,
+            id: c?.id ?? idx + 1,
+            relation: normalizedRel,
+            relacao: normalizedRel,
+            name: c?.name || '',
+            ddi: c?.ddi || '+55',
+            phone: c?.phone || '',
+          };
+        });
+      })(),
     },
     measurements: {
       ...INITIAL_FORM_STATE.measurements,
@@ -650,7 +678,7 @@ export default function AddTalent({
         birthDay: '14',
         birthMonth: '05',
         birthYear: '2001',
-        ethnicity: 'latin_american_light_brown',
+        ethnicity: 'Latino / Hispânico',
         nationality: 'BR',
         birthCity: 'Belo Horizonte - MG',
         languages: [
@@ -690,7 +718,8 @@ export default function AddTalent({
         relatedContacts: [
           {
             id: 1,
-            relation: 'mother',
+            relation: 'Mãe',
+            relacao: 'Mãe',
             name: 'Cláudia Valente',
             ddi: '+55',
             phone: '(31) 98877-1122',

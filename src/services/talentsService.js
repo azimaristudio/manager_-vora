@@ -31,6 +31,8 @@ import {
   SKIN_TONE_OPTIONS,
   STATUS_OPTIONS,
   TAG_OPTIONS,
+  extractContactRelation,
+  normalizeEthnicity,
 } from '../data/talentFormOptions';
 
 const MONTHS_PT = [
@@ -459,11 +461,52 @@ function buildTalentDocumentFields({
 
   const code =
     existingTalent?.code || `EV-${String(talentId).slice(0, 4).toUpperCase()}`;
-  const emergencyContacts = Array.isArray(formData?.emergencyContacts)
+  const normalizedRelatedContacts = Array.isArray(personal.relatedContacts)
+    ? personal.relatedContacts
+        .map((c, idx) => {
+          const rel = extractContactRelation(c);
+          return {
+            ...c,
+            id: c?.id ?? idx + 1,
+            relation: rel,
+            relacao: rel,
+          };
+        })
+        .filter((c) => c.relation || c.name || c.phone)
+    : [];
+
+  const normalizedEthnicity = normalizeEthnicity(personal.ethnicity || '');
+
+  const normalizedPersonal = {
+    ...personal,
+    ethnicity: normalizedEthnicity,
+    relatedContacts: normalizedRelatedContacts,
+  };
+
+  const emergencyContactsSource = Array.isArray(formData?.emergencyContacts)
     ? formData.emergencyContacts
+    : normalizedRelatedContacts.length > 0
+    ? normalizedRelatedContacts.map((c) => ({
+        id: c.id,
+        relation: c.relation,
+        relacao: c.relacao,
+        name: c.name || '',
+        phone: c.phone
+          ? `${c.ddi ? `${c.ddi} ` : ''}${c.phone}`.trim()
+          : '',
+      }))
     : Array.isArray(existingTalent?.emergencyContacts)
     ? existingTalent.emergencyContacts
     : [];
+
+  const emergencyContacts = emergencyContactsSource.map((c) => {
+    const rel = extractContactRelation(c);
+    return {
+      ...c,
+      relation: rel,
+      relacao: rel,
+    };
+  });
   const paymentInfo =
     formData?.paymentInfo !== undefined
       ? formData.paymentInfo
@@ -506,7 +549,7 @@ function buildTalentDocumentFields({
     galleryMedia,
     updatedAtIso: nowIso,
     updatedAtLabel: formatDateLabel(nowIso),
-    personal,
+    personal: normalizedPersonal,
     measurements,
     skills,
     career,
@@ -519,7 +562,7 @@ function buildTalentDocumentFields({
     attributes: {
       gender: personal.gender || '',
       genderIdentity: personal.genderIdentity || '',
-      ethnicity: personal.ethnicity || '',
+      ethnicity: normalizedEthnicity,
       skinTone: skinToneLabel || measurements.skinTone || '',
       eyes: measurements.eyes || '',
       eyesLabel: eyesLabel || '—',

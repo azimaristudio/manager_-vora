@@ -3,7 +3,8 @@ import {
   COUNTRIES,
   normalizeCountryName,
 } from '../constants/locations';
-import { ETHNICITY_OPTIONS, TAG_OPTIONS } from '../data/talentFormOptions';
+import { normalizeEthnicity } from '../constants/ethnicityOptions';
+import { TAG_OPTIONS } from '../data/talentFormOptions';
 
 export const normalizeText = (value) =>
   String(value || '')
@@ -491,17 +492,13 @@ export function matchesFilterCategory(talent, category) {
         break;
       }
       case 'ethnicity': {
-        const raw = normalizeText(
-          attrs.ethnicity || talent?.personal?.ethnicity || ''
-        );
-        if (!raw) return false;
+        const rawVal =
+          attrs.ethnicity || talent?.personal?.ethnicity || talent?.etnia || '';
+        const normalizedTalent = normalizeText(normalizeEthnicity(rawVal));
+        if (!normalizedTalent) return false;
         const matched = selectedValues.some((sel) => {
-          const normSel = normalizeText(sel);
-          if (raw === normSel) return true;
-          const opt = ETHNICITY_OPTIONS.find(
-            (o) => normalizeText(o.value) === normSel
-          );
-          return opt ? normalizeText(opt.label) === raw : false;
+          const normSel = normalizeText(normalizeEthnicity(sel));
+          return Boolean(normSel) && normalizedTalent === normSel;
         });
         if (!matched) return false;
         break;

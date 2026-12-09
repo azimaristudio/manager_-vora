@@ -357,6 +357,8 @@ html[data-theme='light']
 html[data-theme='light']
   .placeholder\:text-\[\#A1A1AA\]::placeholder,
 html[data-theme='light']
+  .placeholder\:text-zinc-400::placeholder,
+html[data-theme='light']
   .placeholder\:text-zinc-500::placeholder,
 html[data-theme='light']
   .placeholder-\[\#52525B\]::placeholder {
@@ -632,6 +634,35 @@ html[data-theme='light'] .bg-\[\#1A0D0E\] .text-red-300\/70 {
 
 html[data-theme='light'] input[type='checkbox'] {
   accent-color: #09090b;
+}
+
+/* iOS Safari date input containment */
+input[type='date'] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  -webkit-appearance: none;
+  appearance: none;
+  color-scheme: dark;
+}
+
+input[type='date']::-webkit-date-and-time-value {
+  text-align: left;
+}
+
+html[data-theme='light'] input[type='date'] {
+  color-scheme: light;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* White SVG / PNG agency logos invert cleanly in Light Mode except inside dark video/hero overlays */

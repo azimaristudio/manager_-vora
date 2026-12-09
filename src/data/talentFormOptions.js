@@ -59,18 +59,11 @@ export const SKIN_TONE_OPTIONS = [
   { value: 'retinta', label: 'Negra Retinta' },
 ];
 
-export const ETHNICITY_OPTIONS = [
-  { value: 'caucasian_european', label: 'Caucasiano / Europeu' },
-  { value: 'caucasian_blonde', label: 'Caucasiano / Loiro' },
-  { value: 'latin_american_brown', label: 'Latino Americano / Pardo' },
-  { value: 'latin_american_light_brown', label: 'Latino Americano / Moreno Claro' },
-  { value: 'latin_american_hispanic', label: 'Latino Americano / Hispano' },
-  { value: 'african', label: 'Africano / Afrodescendente' },
-  { value: 'asian', label: 'Asiático' },
-  { value: 'indigenous', label: 'Indígena Americano' },
-  { value: 'middle_east', label: 'Oriente Médio / Norte da África' },
-  { value: 'mestizo', label: 'Mestiço' },
-];
+export {
+  ETHNICITY_OPTIONS,
+  normalizeEthnicity,
+  getEthnicityLabelEn,
+} from '../constants/ethnicityOptions';
 
 export const EYES_OPTIONS = [
   { value: 'dark_brown', label: 'Castanhos Escuros' },
@@ -184,13 +177,76 @@ export const LANGUAGE_LEVEL_OPTIONS = [
 ];
 
 export const CONTACT_RELATION_OPTIONS = [
-  { value: 'mother', label: 'Mãe' },
-  { value: 'father', label: 'Pai' },
-  { value: 'legal_guardian', label: 'Responsável Legal' },
-  { value: 'spouse', label: 'Cônjuge / Parceiro(a)' },
-  { value: 'agent', label: 'Agente / Booker' },
-  { value: 'other', label: 'Outro' },
+  { value: 'Mãe', label: 'Mãe' },
+  { value: 'Pai', label: 'Pai' },
+  { value: 'Cônjuge / Parceiro(a)', label: 'Cônjuge / Parceiro(a)' },
+  { value: 'Irmão / Irmã', label: 'Irmão / Irmã' },
+  { value: 'Responsável Legal', label: 'Responsável Legal' },
+  { value: 'Amigo(a)', label: 'Amigo(a)' },
+  { value: 'Agente / Empresário(a)', label: 'Agente / Empresário(a)' },
+  { value: 'Outro', label: 'Outro' },
 ];
+
+const CONTACT_RELATION_ALIASES = {
+  mother: 'Mãe',
+  mae: 'Mãe',
+  father: 'Pai',
+  pai: 'Pai',
+  spouse: 'Cônjuge / Parceiro(a)',
+  conjuge: 'Cônjuge / Parceiro(a)',
+  parceiro: 'Cônjuge / Parceiro(a)',
+  parceira: 'Cônjuge / Parceiro(a)',
+  'conjuge / parceiro(a)': 'Cônjuge / Parceiro(a)',
+  sibling: 'Irmão / Irmã',
+  irmao: 'Irmão / Irmã',
+  irma: 'Irmão / Irmã',
+  'irmao / irma': 'Irmão / Irmã',
+  legal_guardian: 'Responsável Legal',
+  responsavel: 'Responsável Legal',
+  'responsavel legal': 'Responsável Legal',
+  friend: 'Amigo(a)',
+  amigo: 'Amigo(a)',
+  amiga: 'Amigo(a)',
+  'amigo(a)': 'Amigo(a)',
+  agent: 'Agente / Empresário(a)',
+  agente: 'Agente / Empresário(a)',
+  'agente / booker': 'Agente / Empresário(a)',
+  empresario: 'Agente / Empresário(a)',
+  empresaria: 'Agente / Empresário(a)',
+  'agente / empresario(a)': 'Agente / Empresário(a)',
+  other: 'Outro',
+  outro: 'Outro',
+};
+
+export function normalizeContactRelation(rawValue) {
+  const trimmed = String(rawValue || '').trim();
+  if (!trimmed) return '';
+
+  const canonical = trimmed
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+
+  if (CONTACT_RELATION_ALIASES[canonical]) {
+    return CONTACT_RELATION_ALIASES[canonical];
+  }
+
+  const exact = CONTACT_RELATION_OPTIONS.find(
+    (opt) => opt.value.toLowerCase() === trimmed.toLowerCase()
+  );
+  return exact ? exact.value : trimmed;
+}
+
+export function extractContactRelation(contact) {
+  if (!contact || typeof contact !== 'object') return '';
+  return normalizeContactRelation(
+    contact.relacao ||
+      contact.relation ||
+      contact.parentesco ||
+      contact.tipo ||
+      ''
+  );
+}
 
 export const SKILLS_BY_GROUP = {
   sport: [

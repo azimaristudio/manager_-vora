@@ -12,7 +12,6 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import {
-  ETHNICITY_OPTIONS,
   EYES_OPTIONS,
   GENDER_IDENTITY_OPTIONS,
   GENDER_OPTIONS,
@@ -24,6 +23,8 @@ import {
   NATIONALITY_OPTIONS,
   PRONOUN_OPTIONS,
   SKIN_TONE_OPTIONS,
+  extractContactRelation,
+  normalizeEthnicity,
 } from '../../data/talentFormOptions';
 import { formatBodyDetailDisplay } from '../../utils/bodyDetailsUtils';
 import {
@@ -280,7 +281,9 @@ export default function TalentInfoTab({
     },
     {
       label: 'Etnia',
-      value: lookupOptionLabel(ETHNICITY_OPTIONS, attrs.ethnicity || p.ethnicity),
+      value: cleanDisplay(
+        normalizeEthnicity(attrs.ethnicity || p.ethnicity || talent.etnia)
+      ),
     },
     {
       label: 'Nacionalidade',
@@ -481,10 +484,13 @@ export default function TalentInfoTab({
       talent.emergencyContacts.length > 0
     ) {
       return talent.emergencyContacts
-        .filter((c) => c && (c.name || c.phone || c.relation))
+        .filter(
+          (c) =>
+            c && (c.name || c.phone || c.relation || c.relacao || c.parentesco || c.tipo)
+        )
         .map((c, idx) => ({
           id: c.id || idx,
-          relation: c.relation || 'Contato',
+          relation: extractContactRelation(c) || 'Contato',
           name: c.name || FALLBACK,
           phone: c.phone || FALLBACK,
         }));
@@ -494,10 +500,13 @@ export default function TalentInfoTab({
       talent.personal.relatedContacts.length > 0
     ) {
       return talent.personal.relatedContacts
-        .filter((c) => c && (c.name || c.phone))
+        .filter(
+          (c) =>
+            c && (c.name || c.phone || c.relation || c.relacao || c.parentesco || c.tipo)
+        )
         .map((c, idx) => ({
           id: c.id || idx,
-          relation: c.relation || 'Contato',
+          relation: extractContactRelation(c) || 'Contato',
           name: c.name || FALLBACK,
           phone: c.phone
             ? `${c.ddi ? `${c.ddi} ` : ''}${c.phone}`.trim()

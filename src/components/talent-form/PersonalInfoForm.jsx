@@ -32,6 +32,8 @@ import {
   PHONE_COUNTRIES,
   getCountryByDdi,
   formatPhoneForCountry,
+  normalizeContactRelation,
+  normalizeEthnicity,
 } from '../../data/talentFormOptions';
 import {
   BRAZILIAN_STATES,
@@ -314,7 +316,14 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
   const addEmergencyContact = () => {
     handleField('relatedContacts', [
       ...personal.relatedContacts,
-      { id: Date.now(), relation: 'mother', name: '', ddi: '+55', phone: '' },
+      {
+        id: Date.now(),
+        relation: 'Mãe',
+        relacao: 'Mãe',
+        name: '',
+        ddi: '+55',
+        phone: '',
+      },
     ]);
   };
 
@@ -323,6 +332,10 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
       'relatedContacts',
       personal.relatedContacts.map((item) => {
         if (item.id !== id) return item;
+        if (key === 'relation' || key === 'relacao') {
+          const normalized = normalizeContactRelation(value);
+          return { ...item, relation: normalized, relacao: normalized };
+        }
         if (key === 'ddi') {
           return {
             ...item,
@@ -604,18 +617,29 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
               <label className="block text-[11px] font-medium text-[#A1A1AA]">
                 Etnia
               </label>
-              <select
-                value={personal.ethnicity}
-                onChange={(e) => handleField('ethnicity', e.target.value)}
-                className={INPUT_CLASS}
-              >
-                <option value="">Selecione</option>
-                {ETHNICITY_OPTIONS.map((opt) => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
+              {(() => {
+                const currentEthnicity = normalizeEthnicity(personal.ethnicity);
+                const hasCustomEthnicity =
+                  Boolean(currentEthnicity) &&
+                  !ETHNICITY_OPTIONS.some((opt) => opt.value === currentEthnicity);
+                return (
+                  <select
+                    value={currentEthnicity}
+                    onChange={(e) => handleField('ethnicity', e.target.value)}
+                    className={INPUT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {ETHNICITY_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                    {hasCustomEthnicity && (
+                      <option value={currentEthnicity}>{currentEthnicity}</option>
+                    )}
+                  </select>
+                );
+              })()}
             </div>
           </div>
 
@@ -1132,24 +1156,41 @@ export default function PersonalInfoForm({ formData, onNestedChange }) {
                 <label className="block text-[11px] text-[#A1A1AA]">
                   Relação
                 </label>
-                <select
-                  value={contact.relation}
-                  onChange={(e) =>
-                    updateEmergencyContact(
-                      contact.id,
-                      'relation',
-                      e.target.value
-                    )
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="">Selecione</option>
-                  {CONTACT_RELATION_OPTIONS.map((opt) => (
-                    <option key={opt.value} value={opt.value}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                {(() => {
+                  const currentRel = normalizeContactRelation(
+                    contact.relacao ||
+                      contact.relation ||
+                      contact.parentesco ||
+                      contact.tipo ||
+                      ''
+                  );
+                  const hasStandardOption = CONTACT_RELATION_OPTIONS.some(
+                    (opt) => opt.value === currentRel
+                  );
+                  return (
+                    <select
+                      value={currentRel}
+                      onChange={(e) =>
+                        updateEmergencyContact(
+                          contact.id,
+                          'relation',
+                          e.target.value
+                        )
+                      }
+                      className={INPUT_CLASS}
+                    >
+                      <option value="">Selecione</option>
+                      {CONTACT_RELATION_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                      {currentRel && !hasStandardOption && (
+                        <option value={currentRel}>{currentRel}</option>
+                      )}
+                    </select>
+                  );
+                })()}
               </div>
 
               <div className="sm:col-span-4 space-y-1">
