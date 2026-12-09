@@ -16,6 +16,10 @@ import { auth, db } from '../firebase';
 import { uploadImageToCloudinary } from './cloudinaryService';
 import { logActivity, resolveActorName } from './auditLogService';
 import {
+  BODY_DETAIL_ROWS,
+  normalizeMeasurementsBodyDetails,
+} from '../utils/bodyDetailsUtils';
+import {
   CATEGORY_OPTIONS,
   EYES_OPTIONS,
   GENDER_OPTIONS,
@@ -290,8 +294,24 @@ function buildTalentDocumentFields({
   existingTalent = null,
   nowIso,
 }) {
-  const { personal, measurements, skills, career, admin, bankAccounts } =
-    formData;
+  const {
+    personal,
+    measurements: rawMeasurements,
+    skills,
+    career,
+    admin,
+    bankAccounts,
+  } = formData;
+  const normalizedBodyDetails = normalizeMeasurementsBodyDetails(rawMeasurements);
+  BODY_DETAIL_ROWS.forEach((row) => {
+    if (normalizedBodyDetails[row.flagField] === 'no') {
+      normalizedBodyDetails[row.notesField] = '';
+    }
+  });
+  const measurements = {
+    ...(rawMeasurements || {}),
+    ...normalizedBodyDetails,
+  };
   const stageNameRaw =
     personal.stageName?.trim() || personal.fullName?.trim() || 'Novo Talento';
   const fullNameRaw = personal.fullName?.trim() || stageNameRaw;
@@ -1221,12 +1241,18 @@ export async function importTalentsBatch(talentsArray = [], onProgress) {
           mannequin: String(item.clothingSize || '').trim(),
           shoes: String(item.shoeSize || '').trim(),
           skinTone: '',
+          hasScar: 'no',
+          scarNotes: '',
           scars: '',
           hasTattoo: 'no',
           tattooNotes: '',
           hasPiercing: 'no',
           piercingNotes: '',
+          hasBirthmark: 'no',
+          birthmarkNotes: '',
           birthmarks: '',
+          hasBodyRestriction: 'no',
+          bodyRestrictionNotes: '',
           bodyRestrictions: '',
           hasFoodRestriction: 'no',
           foodRestrictionNotes: '',

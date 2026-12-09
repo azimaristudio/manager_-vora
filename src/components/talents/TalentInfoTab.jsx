@@ -25,6 +25,7 @@ import {
   PRONOUN_OPTIONS,
   SKIN_TONE_OPTIONS,
 } from '../../data/talentFormOptions';
+import { formatBodyDetailDisplay } from '../../utils/bodyDetailsUtils';
 import {
   normalizeCountryName,
   normalizeStateName,
@@ -364,32 +365,39 @@ export default function TalentInfoTab({
     m.skinTone || attrs.skinTone
   );
 
-  const scarsDisplay = (() => {
-    if (m.hasScar) {
-      return formatBooleanRestriction(m.hasScar, m.scarNotes || m.scars);
-    }
-    if (m.scars && String(m.scars).trim()) {
-      return cleanDisplay(m.scars);
-    }
-    return FALLBACK;
-  })();
-
   const bodyDetailsFields = [
     { label: 'Tom de Pele', value: cleanDisplay(skinToneDisplay) },
-    { label: 'Cicatrizes', value: scarsDisplay },
+    {
+      label: 'Cicatrizes',
+      value: formatBodyDetailDisplay(m.hasScar, m.scarNotes, m.scars),
+    },
     {
       label: 'Tatuagem',
-      value: formatBooleanRestriction(m.hasTattoo, m.tattooNotes),
+      value: formatBodyDetailDisplay(m.hasTattoo, m.tattooNotes),
     },
     {
       label: 'Piercing',
-      value: formatBooleanRestriction(m.hasPiercing, m.piercingNotes),
+      value: formatBodyDetailDisplay(m.hasPiercing, m.piercingNotes),
     },
-    { label: 'Marcas de Nascimento', value: cleanDisplay(m.birthmarks) },
-    { label: 'Restrições Corporais', value: cleanDisplay(m.bodyRestrictions) },
+    {
+      label: 'Marcas de Nascimento',
+      value: formatBodyDetailDisplay(
+        m.hasBirthmark,
+        m.birthmarkNotes,
+        m.birthmarks
+      ),
+    },
+    {
+      label: 'Restrições Corporais',
+      value: formatBodyDetailDisplay(
+        m.hasBodyRestriction,
+        m.bodyRestrictionNotes,
+        m.bodyRestrictions
+      ),
+    },
     {
       label: 'Restrições Alimentares',
-      value: formatBooleanRestriction(
+      value: formatBodyDetailDisplay(
         m.hasFoodRestriction,
         m.foodRestrictionNotes
       ),

@@ -38,6 +38,7 @@ import {
 } from '../services/auditLogService';
 import { CATEGORY_OPTIONS, STATUS_OPTIONS } from '../data/talentFormOptions';
 import { normalizeCountryName, normalizeStateName } from '../constants/locations';
+import { normalizeMeasurementsBodyDetails } from '../utils/bodyDetailsUtils';
 
 const TABS = [
   { id: 'geral', label: 'Geral', icon: User },
@@ -102,12 +103,18 @@ const INITIAL_FORM_STATE = {
     mannequin: '',
     shoes: '',
     skinTone: '',
+    hasScar: 'no',
+    scarNotes: '',
     scars: '',
     hasTattoo: 'no',
     tattooNotes: '',
     hasPiercing: 'no',
     piercingNotes: '',
+    hasBirthmark: 'no',
+    birthmarkNotes: '',
     birthmarks: '',
+    hasBodyRestriction: 'no',
+    bodyRestrictionNotes: '',
     bodyRestrictions: '',
     hasFoodRestriction: 'no',
     foodRestrictionNotes: '',
@@ -228,6 +235,7 @@ function hydrateFormFromTalent(talent) {
     measurements: {
       ...INITIAL_FORM_STATE.measurements,
       ...m,
+      ...normalizeMeasurementsBodyDetails(m),
     },
     skills: {
       sport: Array.isArray(s.sport) ? s.sport : [],
@@ -704,12 +712,18 @@ export default function AddTalent({
         mannequin: '36',
         shoes: '38',
         skinTone: 'clara',
-        scars: 'Nenhuma aparente',
+        hasScar: 'no',
+        scarNotes: '',
+        scars: '',
         hasTattoo: 'yes',
         tattooNotes: 'Minimalista de 2cm no tornozelo esquerdo',
         hasPiercing: 'no',
         piercingNotes: '',
-        birthmarks: 'Nenhuma',
+        hasBirthmark: 'no',
+        birthmarkNotes: '',
+        birthmarks: '',
+        hasBodyRestriction: 'yes',
+        bodyRestrictionNotes: 'Não aceita campanhas de cigarro/tabaco',
         bodyRestrictions: 'Não aceita campanhas de cigarro/tabaco',
         hasFoodRestriction: 'yes',
         foodRestrictionNotes: 'Vegetariana',

@@ -13,6 +13,7 @@ import {
   SHOES_OPTIONS,
   SKIN_TONE_OPTIONS,
 } from '../../data/talentFormOptions';
+import { BODY_DETAIL_ROWS } from '../../utils/bodyDetailsUtils';
 
 const SELECT_CLASS =
   'w-full px-2.5 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-colors';
@@ -177,167 +178,80 @@ export default function MeasurementsForm({ formData, onNestedChange }) {
             </div>
           </div>
 
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Cicatrizes
-            </label>
-            <div className="col-span-8">
-              <input
-                type="text"
-                value={measurements.scars}
-                onChange={(e) => handleField('scars', e.target.value)}
-                placeholder="Cicatrizes"
-                className={INPUT_CLASS}
-              />
-            </div>
-          </div>
+          {BODY_DETAIL_ROWS.map((row) => {
+            const flagValue = measurements[row.flagField] || 'no';
+            const notesValue = measurements[row.notesField] || '';
 
-          {/* Tatuagem */}
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Tatuagem
-            </label>
-            <div className="col-span-8 flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2.5 shrink-0">
-                {[
-                  { value: 'yes', label: 'Sim' },
-                  { value: 'no', label: 'Não' },
-                ].map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="inline-flex items-center gap-1 text-xs text-white cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="hasTattoo"
-                      value={opt.value}
-                      checked={measurements.hasTattoo === opt.value}
-                      onChange={(e) => handleField('hasTattoo', e.target.value)}
-                      className="accent-[#FAFAFA] cursor-pointer"
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
-              </div>
-              <input
-                type="text"
-                value={measurements.tattooNotes}
-                onChange={(e) => handleField('tattooNotes', e.target.value)}
-                placeholder="Notas Tatuagem (locais, tamanhos)"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
-              />
-            </div>
-          </div>
-
-          {/* Piercing */}
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Piercing
-            </label>
-            <div className="col-span-8 flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2.5 shrink-0">
-                {[
-                  { value: 'yes', label: 'Sim' },
-                  { value: 'no', label: 'Não' },
-                ].map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="inline-flex items-center gap-1 text-xs text-white cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="hasPiercing"
-                      value={opt.value}
-                      checked={measurements.hasPiercing === opt.value}
-                      onChange={(e) =>
-                        handleField('hasPiercing', e.target.value)
+            return (
+              <div
+                key={row.key}
+                className="grid grid-cols-12 items-center gap-2"
+              >
+                <label className="col-span-12 sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
+                  {row.label}
+                </label>
+                <div className="col-span-12 sm:col-span-8 flex items-center gap-3">
+                  <div className="w-[104px] flex items-center gap-3 shrink-0">
+                    {[
+                      { value: 'yes', label: 'Sim' },
+                      { value: 'no', label: 'Não' },
+                    ].map((opt) => (
+                      <label
+                        key={opt.value}
+                        className="inline-flex items-center gap-1.5 text-xs text-[#F4F4F5] cursor-pointer"
+                      >
+                        <input
+                          type="radio"
+                          name={row.flagField}
+                          value={opt.value}
+                          checked={flagValue === opt.value}
+                          onChange={(e) => {
+                            const nextFlag = e.target.value;
+                            handleField(row.flagField, nextFlag);
+                            if (row.legacyField) {
+                              handleField(
+                                row.legacyField,
+                                nextFlag === 'yes'
+                                  ? notesValue.trim() || 'Sim'
+                                  : ''
+                              );
+                            }
+                          }}
+                          className="accent-[#FAFAFA] cursor-pointer"
+                        />
+                        <span>{opt.label}</span>
+                      </label>
+                    ))}
+                  </div>
+                  <input
+                    type="text"
+                    value={notesValue}
+                    onChange={(e) => {
+                      const nextNotes = e.target.value;
+                      handleField(row.notesField, nextNotes);
+                      if (nextNotes.trim().length > 0 && flagValue !== 'yes') {
+                        handleField(row.flagField, 'yes');
                       }
-                      className="accent-[#FAFAFA] cursor-pointer"
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
-              </div>
-              <input
-                type="text"
-                value={measurements.piercingNotes}
-                onChange={(e) => handleField('piercingNotes', e.target.value)}
-                placeholder="Notas Piercing"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Marcas de Nascimento
-            </label>
-            <div className="col-span-8">
-              <input
-                type="text"
-                value={measurements.birthmarks}
-                onChange={(e) => handleField('birthmarks', e.target.value)}
-                placeholder="Marcas de Nascimento"
-                className={INPUT_CLASS}
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Restrições Corporais
-            </label>
-            <div className="col-span-8">
-              <input
-                type="text"
-                value={measurements.bodyRestrictions}
-                onChange={(e) => handleField('bodyRestrictions', e.target.value)}
-                placeholder="Não Aceito Fotos De Biquíni, Lingerie..."
-                className={INPUT_CLASS}
-              />
-            </div>
-          </div>
-
-          {/* Restrições Alimentares */}
-          <div className="grid grid-cols-12 items-center gap-2">
-            <label className="col-span-4 text-xs font-medium text-[#A1A1AA]">
-              Restrições Alimentares
-            </label>
-            <div className="col-span-8 flex flex-wrap items-center gap-2">
-              <div className="flex items-center gap-2.5 shrink-0">
-                {[
-                  { value: 'yes', label: 'Sim' },
-                  { value: 'no', label: 'Não' },
-                ].map((opt) => (
-                  <label
-                    key={opt.value}
-                    className="inline-flex items-center gap-1 text-xs text-white cursor-pointer"
-                  >
-                    <input
-                      type="radio"
-                      name="hasFoodRestriction"
-                      value={opt.value}
-                      checked={measurements.hasFoodRestriction === opt.value}
-                      onChange={(e) =>
-                        handleField('hasFoodRestriction', e.target.value)
+                      if (row.legacyField) {
+                        const effectiveFlag =
+                          nextNotes.trim().length > 0 ? 'yes' : flagValue;
+                        handleField(
+                          row.legacyField,
+                          effectiveFlag === 'yes'
+                            ? nextNotes.trim() || 'Sim'
+                            : ''
+                        );
                       }
-                      className="accent-[#FAFAFA] cursor-pointer"
-                    />
-                    <span>{opt.label}</span>
-                  </label>
-                ))}
+                    }}
+                    placeholder={row.placeholder}
+                    className={`flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none transition-opacity ${
+                      flagValue === 'no' ? 'opacity-60' : 'opacity-100'
+                    }`}
+                  />
+                </div>
               </div>
-              <input
-                type="text"
-                value={measurements.foodRestrictionNotes}
-                onChange={(e) =>
-                  handleField('foodRestrictionNotes', e.target.value)
-                }
-                placeholder="Notas De Restrições Alimentares"
-                className="flex-1 min-w-[120px] px-2.5 py-1.5 text-xs bg-[#09090B] text-white placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-[#FAFAFA]/45 outline-none"
-              />
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 

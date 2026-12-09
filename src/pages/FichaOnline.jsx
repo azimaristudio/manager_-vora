@@ -24,6 +24,10 @@ import ThemeToggle from '../components/ThemeToggle';
 import ProfilePhotoEditorModal from '../components/ProfilePhotoEditorModal';
 import { formatPhoneBR } from '../utils/masks';
 import {
+  BODY_DETAIL_ROWS,
+  normalizeMeasurementsBodyDetails,
+} from '../utils/bodyDetailsUtils';
+import {
   BUST_WAIST_HIPS_OPTIONS,
   CHILDREN_OPTIONS,
   ETHNICITY_OPTIONS,
@@ -36,6 +40,7 @@ import {
   MARITAL_STATUS_OPTIONS,
   NATIONALITY_OPTIONS,
   SHOES_OPTIONS,
+  SKIN_TONE_OPTIONS,
   WEIGHT_OPTIONS,
 } from '../data/talentFormOptions';
 import {
@@ -174,15 +179,12 @@ export default function FichaOnline() {
   const [shoes, setShoes] = useState('');
   const [eyes, setEyes] = useState('');
   const [hairColor, setHairColor] = useState('');
-  const [hasTattoo, setHasTattoo] = useState('no');
-  const [tattooNotes, setTattooNotes] = useState('');
-  const [hasPiercing, setHasPiercing] = useState('no');
-  const [piercingNotes, setPiercingNotes] = useState('');
-  const [hasScar, setHasScar] = useState('no');
-  const [scarNotes, setScarNotes] = useState('');
+  const [skinTone, setSkinTone] = useState('');
+  const [bodyDetails, setBodyDetails] = useState(() =>
+    normalizeMeasurementsBodyDetails({})
+  );
   const [toplessRestriction, setToplessRestriction] = useState('no');
   const [fullNudityRestriction, setFullNudityRestriction] = useState('no');
-  const [bodyRestrictions, setBodyRestrictions] = useState('');
 
   // Informações Administrativas, Termos & DRT (opcionais)
   const [maritalStatus, setMaritalStatus] = useState('');
@@ -255,15 +257,10 @@ export default function FichaOnline() {
       shoes,
       eyes,
       hairColor,
-      hasTattoo,
-      tattooNotes,
-      hasPiercing,
-      piercingNotes,
-      hasScar,
-      scarNotes,
+      skinTone,
+      bodyDetails,
       toplessRestriction,
       fullNudityRestriction,
-      bodyRestrictions,
       maritalStatus,
       children,
       rg,
@@ -306,15 +303,10 @@ export default function FichaOnline() {
       shoes,
       eyes,
       hairColor,
-      hasTattoo,
-      tattooNotes,
-      hasPiercing,
-      piercingNotes,
-      hasScar,
-      scarNotes,
+      skinTone,
+      bodyDetails,
       toplessRestriction,
       fullNudityRestriction,
-      bodyRestrictions,
       maritalStatus,
       children,
       rg,
@@ -366,15 +358,16 @@ export default function FichaOnline() {
     setShoes(restored.shoes ?? '');
     setEyes(restored.eyes ?? '');
     setHairColor(restored.hairColor ?? '');
-    setHasTattoo(restored.hasTattoo ?? 'no');
-    setTattooNotes(restored.tattooNotes ?? '');
-    setHasPiercing(restored.hasPiercing ?? 'no');
-    setPiercingNotes(restored.piercingNotes ?? '');
-    setHasScar(restored.hasScar ?? 'no');
-    setScarNotes(restored.scarNotes ?? '');
+    setSkinTone(restored.skinTone ?? '');
+    setBodyDetails(
+      normalizeMeasurementsBodyDetails(
+        restored.bodyDetails && typeof restored.bodyDetails === 'object'
+          ? restored.bodyDetails
+          : restored
+      )
+    );
     setToplessRestriction(restored.toplessRestriction ?? 'no');
     setFullNudityRestriction(restored.fullNudityRestriction ?? 'no');
-    setBodyRestrictions(restored.bodyRestrictions ?? '');
     setMaritalStatus(restored.maritalStatus ?? '');
     setChildren(restored.children ?? '');
     setRg(restored.rg ?? '');
@@ -597,15 +590,10 @@ export default function FichaOnline() {
     setShoes('');
     setEyes('');
     setHairColor('');
-    setHasTattoo('no');
-    setTattooNotes('');
-    setHasPiercing('no');
-    setPiercingNotes('');
-    setHasScar('no');
-    setScarNotes('');
+    setSkinTone('');
+    setBodyDetails(normalizeMeasurementsBodyDetails({}));
     setToplessRestriction('no');
     setFullNudityRestriction('no');
-    setBodyRestrictions('');
     setMaritalStatus('');
     setChildren('');
     setRg('');
@@ -822,18 +810,16 @@ export default function FichaOnline() {
         mannequin,
         clothingSize: mannequin,
         shoes,
-        skinTone: '',
-        scars: hasScar === 'yes' ? scarNotes.trim() || 'Sim' : '',
-        hasScar,
-        scarNotes: hasScar === 'yes' ? scarNotes.trim() : '',
-        hasTattoo,
-        tattooNotes: hasTattoo === 'yes' ? tattooNotes.trim() : '',
-        hasPiercing,
-        piercingNotes: hasPiercing === 'yes' ? piercingNotes.trim() : '',
-        birthmarks: '',
-        bodyRestrictions: bodyRestrictions.trim(),
-        hasFoodRestriction: 'no',
-        foodRestrictionNotes: '',
+        skinTone,
+        ...(() => {
+          const normalized = normalizeMeasurementsBodyDetails(bodyDetails);
+          BODY_DETAIL_ROWS.forEach((row) => {
+            if (normalized[row.flagField] === 'no') {
+              normalized[row.notesField] = '';
+            }
+          });
+          return normalized;
+        })(),
         toplessRestriction,
         fullNudityRestriction,
       },
@@ -1807,109 +1793,117 @@ export default function FichaOnline() {
               </div>
             </div>
 
-            {/* Tatuagem, Piercing & Cicatriz */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-2 border-t border-[#27272A]">
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-zinc-400">
-                  Possui tatuagem?
+            {/* Detalhes de corpo */}
+            <div className="space-y-3 pt-3 border-t border-[#27272A]">
+              <p className="text-xs font-medium text-zinc-400">
+                Detalhes de corpo
+              </p>
+
+              <div className="grid grid-cols-12 items-center gap-2">
+                <label className="col-span-12 sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
+                  Tom da Pele
                 </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'no', label: 'Não' },
-                    { value: 'yes', label: 'Sim' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setHasTattoo(opt.value)}
-                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                        hasTattoo === opt.value
-                          ? 'bg-[#27272A] text-white border-zinc-500'
-                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+                <div className="col-span-12 sm:col-span-8 relative">
+                  <select
+                    value={skinTone}
+                    onChange={(e) => setSkinTone(e.target.value)}
+                    className={SELECT_CLASS}
+                  >
+                    <option value="">Selecione</option>
+                    {SKIN_TONE_OPTIONS.map((opt) => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown className="w-4 h-4 text-[#A1A1AA] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
-                {hasTattoo === 'yes' && (
-                  <input
-                    type="text"
-                    value={tattooNotes}
-                    onChange={(e) => setTattooNotes(e.target.value)}
-                    placeholder="Locais e tamanho aproximado"
-                    className={INPUT_CLASS}
-                  />
-                )}
               </div>
 
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-zinc-400">
-                  Possui piercing?
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'no', label: 'Não' },
-                    { value: 'yes', label: 'Sim' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setHasPiercing(opt.value)}
-                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                        hasPiercing === opt.value
-                          ? 'bg-[#27272A] text-white border-zinc-500'
-                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {hasPiercing === 'yes' && (
-                  <input
-                    type="text"
-                    value={piercingNotes}
-                    onChange={(e) => setPiercingNotes(e.target.value)}
-                    placeholder="Locais"
-                    className={INPUT_CLASS}
-                  />
-                )}
-              </div>
+              {BODY_DETAIL_ROWS.map((row) => {
+                const flagValue = bodyDetails[row.flagField] || 'no';
+                const notesValue = bodyDetails[row.notesField] || '';
 
-              <div className="space-y-2">
-                <label className="block text-xs font-medium text-zinc-400">
-                  Possui cicatriz?
-                </label>
-                <div className="grid grid-cols-2 gap-2">
-                  {[
-                    { value: 'no', label: 'Não' },
-                    { value: 'yes', label: 'Sim' },
-                  ].map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setHasScar(opt.value)}
-                      className={`h-9 rounded-lg text-xs font-medium border transition-colors cursor-pointer ${
-                        hasScar === opt.value
-                          ? 'bg-[#27272A] text-white border-zinc-500'
-                          : 'bg-[#09090B] text-zinc-400 border-[#27272A]'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-                {hasScar === 'yes' && (
-                  <input
-                    type="text"
-                    value={scarNotes}
-                    onChange={(e) => setScarNotes(e.target.value)}
-                    placeholder="Descreva a cicatriz (localização, tamanho, visibilidade)..."
-                    className={INPUT_CLASS}
-                  />
-                )}
-              </div>
+                return (
+                  <div
+                    key={row.key}
+                    className="grid grid-cols-12 items-center gap-2"
+                  >
+                    <label className="col-span-12 sm:col-span-4 text-xs font-medium text-[#A1A1AA]">
+                      {row.label}
+                    </label>
+                    <div className="col-span-12 sm:col-span-8 flex items-center gap-3">
+                      <div className="w-[104px] flex items-center gap-3 shrink-0">
+                        {[
+                          { value: 'yes', label: 'Sim' },
+                          { value: 'no', label: 'Não' },
+                        ].map((opt) => (
+                          <label
+                            key={opt.value}
+                            className="inline-flex items-center gap-1.5 text-xs text-[#F4F4F5] cursor-pointer"
+                          >
+                            <input
+                              type="radio"
+                              name={`ficha_${row.flagField}`}
+                              value={opt.value}
+                              checked={flagValue === opt.value}
+                              onChange={(e) => {
+                                const nextFlag = e.target.value;
+                                setBodyDetails((prev) => ({
+                                  ...prev,
+                                  [row.flagField]: nextFlag,
+                                  ...(row.legacyField
+                                    ? {
+                                        [row.legacyField]:
+                                          nextFlag === 'yes'
+                                            ? String(
+                                                prev[row.notesField] || ''
+                                              ).trim() || 'Sim'
+                                            : '',
+                                      }
+                                    : {}),
+                                }));
+                              }}
+                              className="accent-[#FAFAFA] cursor-pointer"
+                            />
+                            <span>{opt.label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        value={notesValue}
+                        onChange={(e) => {
+                          const nextNotes = e.target.value;
+                          setBodyDetails((prev) => {
+                            const nextFlag =
+                              nextNotes.trim().length > 0
+                                ? 'yes'
+                                : prev[row.flagField] || 'no';
+                            return {
+                              ...prev,
+                              [row.notesField]: nextNotes,
+                              [row.flagField]: nextFlag,
+                              ...(row.legacyField
+                                ? {
+                                    [row.legacyField]:
+                                      nextFlag === 'yes'
+                                        ? nextNotes.trim() || 'Sim'
+                                        : '',
+                                  }
+                                : {}),
+                            };
+                          });
+                        }}
+                        placeholder={row.placeholder}
+                        className={`flex-1 min-w-0 px-2.5 py-2 text-xs bg-[#09090B] text-[#F4F4F5] placeholder:text-[#A1A1AA] border border-[#27272A] rounded-lg focus:border-zinc-400 outline-none transition-opacity ${
+                          flagValue === 'no' ? 'opacity-60' : 'opacity-100'
+                        }`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
             </div>
 
             {/* Restrições Fotográficas */}
@@ -1965,14 +1959,6 @@ export default function FichaOnline() {
                   </div>
                 </div>
               </div>
-
-              <input
-                type="text"
-                value={bodyRestrictions}
-                onChange={(e) => setBodyRestrictions(e.target.value)}
-                placeholder="Outras restrições (ex: lingerie, biquíni, marcas específicas)..."
-                className={INPUT_CLASS}
-              />
             </div>
           </section>
 
