@@ -99,6 +99,22 @@ export function buildPolasShareUrl({ talent = null, unit = 'ÉVORA MODELS' } = {
     if (rawName.trim()) {
       params.set('nome', rawName.trim());
     }
+
+    const rawGender = String(
+      talent.attributes?.gender ||
+        talent.personal?.gender ||
+        talent.genero ||
+        talent.gender ||
+        ''
+    )
+      .trim()
+      .toLowerCase();
+
+    if (rawGender.includes('masc') || rawGender === 'man') {
+      params.set('genero', 'masculino');
+    } else if (rawGender.includes('fem') || rawGender === 'woman') {
+      params.set('genero', 'feminino');
+    }
   }
 
   if (trimmedUnit && trimmedUnit.toUpperCase() !== 'ÉVORA MODELS') {

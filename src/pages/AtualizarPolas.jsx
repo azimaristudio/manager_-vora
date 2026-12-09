@@ -5,12 +5,14 @@ import {
   Camera,
   CheckCircle2,
   ChevronDown,
+  HelpCircle,
   Loader2,
   RotateCcw,
   Ruler,
   Sparkles,
   Upload,
   X,
+  ZoomIn,
 } from 'lucide-react';
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import ThemeToggle from '../components/ThemeToggle';
@@ -50,11 +52,22 @@ const MANNEQUIN_GUIDE_IMAGES = {
   ladoEsquerdo: '/manequim_esquerda.svg',
 };
 
+const MEASUREMENT_GUIDE_IMAGES = {
+  feminino: '/guia_de_medição_feminino.jpeg',
+  masculino: '/guia_de_medição_masculino.jpeg',
+};
+
 export default function AtualizarPolas() {
   const { talentId } = useParams();
   const [searchParams] = useSearchParams();
   const queryName = searchParams.get('nome')?.trim() || '';
   const unit = searchParams.get('unidade')?.trim() || 'ÉVORA MODELS';
+  const rawQueryGender = (searchParams.get('genero') || '').trim().toLowerCase();
+  const isLockedMale =
+    rawQueryGender.includes('masc') || rawQueryGender === 'man';
+  const isLockedFemale =
+    rawQueryGender.includes('fem') || rawQueryGender === 'woman';
+  const showManualGenderToggle = !isLockedMale && !isLockedFemale;
   const hasPersonalizedTarget = Boolean(talentId && queryName);
 
   const slotInputRefs = useRef({});
@@ -80,6 +93,20 @@ export default function AtualizarPolas() {
   });
   const [submitError, setSubmitError] = useState('');
   const [isSubmitted, setIsSubmitted] = useState(false);
+
+  // Guia ilustrado de medição (gênero via URL ?genero= ou seleção manual)
+  const [guideGender, setGuideGender] = useState(() =>
+    isLockedMale ? 'masculino' : 'feminino'
+  );
+  const [isGuideOpen, setIsGuideOpen] = useState(true);
+  const [isGuideLightboxOpen, setIsGuideLightboxOpen] = useState(false);
+
+  const activeGuideImage =
+    MEASUREMENT_GUIDE_IMAGES[guideGender] || MEASUREMENT_GUIDE_IMAGES.feminino;
+  const activeGuideLabel =
+    guideGender === 'masculino'
+      ? 'Guia de Medição Masculino'
+      : 'Guia de Medição Feminino';
 
   const draftStorageKey = `pose_draft_polas_${talentId || 'default'}`;
 
@@ -161,6 +188,25 @@ export default function AtualizarPolas() {
       setTalentName(queryName);
     }
   }, [queryName]);
+
+  useEffect(() => {
+    if (isLockedMale) {
+      setGuideGender('masculino');
+    } else if (isLockedFemale) {
+      setGuideGender('feminino');
+    }
+  }, [isLockedMale, isLockedFemale]);
+
+  useEffect(() => {
+    if (!isGuideLightboxOpen) return;
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setIsGuideLightboxOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isGuideLightboxOpen]);
 
   useEffect(() => {
     return () => {
@@ -475,6 +521,79 @@ export default function AtualizarPolas() {
               </div>
             </div>
 
+            {/* Banner colapsável: Guia ilustrado de medição */}
+            <div className="bg-[#09090B] border border-[#27272A] rounded-xl overflow-hidden">
+              <button
+                type="button"
+                onClick={() => setIsGuideOpen((prev) => !prev)}
+                aria-expanded={isGuideOpen}
+                className="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-[#1C1C21] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2 text-xs sm:text-sm font-medium text-[#F4F4F5]">
+                  <HelpCircle className="w-4 h-4 text-[#A1A1AA] shrink-0" />
+                  <span>Como tirar suas medidas? (Ver guia ilustrado)</span>
+                </span>
+                <ChevronDown
+                  className={`w-4 h-4 text-[#A1A1AA] shrink-0 transition-transform duration-200 ${
+                    isGuideOpen ? 'rotate-180' : ''
+                  }`}
+                />
+              </button>
+
+              {isGuideOpen && (
+                <div className="p-3 sm:p-4 border-t border-[#27272A] space-y-3">
+                  {showManualGenderToggle && (
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] uppercase tracking-wider text-[#A1A1AA]">
+                        Modelo de guia:
+                      </span>
+                      <div className="inline-flex p-1 rounded-lg bg-[#141417] border border-[#27272A] gap-1">
+                        {[
+                          { key: 'feminino', label: 'Feminino' },
+                          { key: 'masculino', label: 'Masculino' },
+                        ].map((option) => {
+                          const isActive = guideGender === option.key;
+                          return (
+                            <button
+                              key={option.key}
+                              type="button"
+                              onClick={() => setGuideGender(option.key)}
+                              data-filter-preset={isActive ? 'active' : 'inactive'}
+                              className={`px-3 py-1 rounded-md text-xs transition-colors cursor-pointer ${
+                                isActive
+                                  ? 'font-semibold bg-[#FAFAFA] text-[#09090B]'
+                                  : 'font-medium text-[#A1A1AA] hover:text-[#F4F4F5]'
+                              }`}
+                            >
+                              {option.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setIsGuideLightboxOpen(true)}
+                    className="w-full block group focus:outline-none"
+                    aria-label={`Ampliar ${activeGuideLabel}`}
+                  >
+                    <img
+                      src={activeGuideImage}
+                      alt={activeGuideLabel}
+                      className="rounded-xl border border-[#27272A] w-full max-h-[420px] object-contain bg-white cursor-zoom-in transition-opacity group-hover:opacity-95"
+                    />
+                  </button>
+
+                  <p className="text-[11px] text-[#A1A1AA] flex items-center justify-center gap-1.5">
+                    <ZoomIn className="w-3.5 h-3.5 shrink-0" />
+                    <span>Toque na imagem para ampliar</span>
+                  </p>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {[
                 { field: 'weight', label: 'Peso', options: WEIGHT_OPTIONS },
@@ -676,6 +795,72 @@ export default function AtualizarPolas() {
           </div>
         </form>
       </div>
+
+      {isGuideLightboxOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={activeGuideLabel}
+          onClick={() => setIsGuideLightboxOpen(false)}
+          className="fixed inset-0 z-[70] bg-black/90 backdrop-blur-sm theme-dark-preserve flex flex-col p-3 sm:p-6"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="flex items-center justify-between gap-3 pb-3 max-w-4xl w-full mx-auto"
+          >
+            <div className="flex items-center gap-3 flex-wrap">
+              <span className="text-xs sm:text-sm font-medium text-[#FAFAFA]">
+                {activeGuideLabel}
+              </span>
+              {showManualGenderToggle && (
+                <div className="inline-flex p-0.5 rounded-lg bg-white/10 border border-white/15 gap-1">
+                  {[
+                    { key: 'feminino', label: 'Feminino' },
+                    { key: 'masculino', label: 'Masculino' },
+                  ].map((option) => {
+                    const isActive = guideGender === option.key;
+                    return (
+                      <button
+                        key={option.key}
+                        type="button"
+                        onClick={() => setGuideGender(option.key)}
+                        className={`px-2.5 py-1 rounded-md text-[11px] transition-colors cursor-pointer ${
+                          isActive
+                            ? 'font-semibold bg-[#FAFAFA] text-[#09090B]'
+                            : 'font-medium text-zinc-300 hover:text-white'
+                        }`}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setIsGuideLightboxOpen(false)}
+              aria-label="Fechar guia ampliado"
+              className="p-2 rounded-lg bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer shrink-0"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          </div>
+
+          <div
+            onClick={() => setIsGuideLightboxOpen(false)}
+            className="flex-1 overflow-auto flex items-center justify-center"
+          >
+            <img
+              src={activeGuideImage}
+              alt={activeGuideLabel}
+              onClick={(e) => e.stopPropagation()}
+              className="max-w-full max-h-full w-auto h-auto object-contain rounded-xl bg-white shadow-2xl touch-pinch-zoom"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
