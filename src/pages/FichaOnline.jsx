@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
+  ArrowRight,
   Camera,
   Check,
   CheckCircle2,
@@ -33,16 +35,22 @@ import {
   normalizeMeasurementsBodyDetails,
 } from '../utils/bodyDetailsUtils';
 import {
+  formatBankAccountMask,
+  formatBankAgencyMask,
+  formatCpfCnpjMask,
+  formatRgMask,
   getTodayIsoLocal,
   isEmergencyContactComplete,
   maskSensitiveValue,
   sanitizeNameValue,
   sanitizeSocialHandle,
   validateBirthDateField,
+  validateCpfCnpjField,
   validateCpfField,
   validateEmailField,
   validateNameField,
   validatePhoneField,
+  validateRgField,
 } from '../utils/fichaValidation';
 import {
   BUST_WAIST_HIPS_OPTIONS,
@@ -118,6 +126,23 @@ const PIX_KEY_TYPE_OPTIONS = [
 
 const BANK_ACCOUNT_TYPE_OPTIONS = ['Conta Corrente', 'Conta Poupança'];
 
+const WIZARD_STEPS = [
+  { id: 'sec-pessoais', label: 'Dados', title: 'Dados Pessoais' },
+  { id: 'sec-endereco', label: 'Endereço', title: 'Residência e Endereço' },
+  { id: 'sec-contato', label: 'Contato', title: 'Contato & Redes Sociais' },
+  { id: 'sec-emergencia', label: 'Emergência', title: 'Contatos de Emergência' },
+  { id: 'sec-medidas', label: 'Medidas', title: 'Medidas & Características' },
+  { id: 'sec-admin', label: 'Admin', title: 'Informações Administrativas' },
+  {
+    id: 'sec-pagamento',
+    label: 'Pagamento',
+    title: 'Dados para Recebimento (PIX & Dados Bancários)',
+  },
+  { id: 'sec-drt', label: 'DRT', title: 'DRT' },
+  { id: 'sec-foto', label: 'Foto', title: 'Foto de Perfil' },
+  { id: 'sec-termos', label: 'Termos', title: 'Termos & Autorização' },
+];
+
 const MAX_EMERGENCY_CONTACTS = 3;
 
 const createEmptyEmergencyContact = (id = 1) => ({
@@ -170,6 +195,10 @@ export default function FichaOnline() {
   const cepAbortRef = useRef(null);
   const createdObjectUrlsRef = useRef([]);
   const nameHintTimersRef = useRef({});
+  const pillRefs = useRef([]);
+  const wizardCardTopRef = useRef(null);
+
+  const [currentStep, setCurrentStep] = useState(0);
 
   // Dados Pessoais
   const [stageName, setStageName] = useState('');
@@ -296,6 +325,7 @@ export default function FichaOnline() {
 
   const draftData = useMemo(
     () => ({
+      currentStep,
       stageName,
       fullName,
       birthDate,
@@ -347,6 +377,7 @@ export default function FichaOnline() {
       emergencyContacts,
     }),
     [
+      currentStep,
       stageName,
       fullName,
       birthDate,
@@ -401,6 +432,14 @@ export default function FichaOnline() {
 
   const applyDraftData = useCallback((restored) => {
     if (!restored || typeof restored !== 'object') return;
+    if (
+      typeof restored.currentStep === 'number' &&
+      Number.isInteger(restored.currentStep)
+    ) {
+      setCurrentStep(
+        Math.max(0, Math.min(WIZARD_STEPS.length - 1, restored.currentStep))
+      );
+    }
     setStageName(sanitizeNameValue(restored.stageName ?? '').sanitized);
     setFullName(sanitizeNameValue(restored.fullName ?? '').sanitized);
     setBirthDate(restored.birthDate ?? '');
@@ -442,18 +481,23 @@ export default function FichaOnline() {
     setHairLength(restored.hairLength ?? '');
     setHairType(restored.hairType ?? '');
     setSkinTone(restored.skinTone ?? '');
-    setBodyDetails(
-      normalizeMeasurementsBodyDetails(
-        restored.bodyDetails && typeof restored.bodyDetails === 'object'
-          ? restored.bodyDetails
-          : restored
-      )
+    const normalizedDetails = normalizeMeasurementsBodyDetails(
+      restored.bodyDetails && typeof restored.bodyDetails === 'object'
+        ? restored.bodyDetails
+        : restored
     );
+    BODY_DETAIL_ROWS.forEach((row) => {
+      if (normalizedDetails[row.flagField] !== 'yes') {
+        normalizedDetails[row.notesField] = '';
+        if (row.legacyField) normalizedDetails[row.legacyField] = '';
+      }
+    });
+    setBodyDetails(normalizedDetails);
     setToplessRestriction(restored.toplessRestriction ?? 'no');
     setFullNudityRestriction(restored.fullNudityRestriction ?? 'no');
     setMaritalStatus(restored.maritalStatus ?? '');
     setChildren(restored.children ?? '');
-    setRg(restored.rg ?? '');
+    setRg(formatRgMask(restored.rg ?? ''));
     setCpf(restored.cpf ?? '');
     const restoredPj = restored.invoicesAsCompany || 'no';
     setInvoicesAsCompany(restoredPj);
@@ -819,6 +863,7 @@ export default function FichaOnline() {
     setValidationToast('');
     setIsReviewModalOpen(false);
     setIsClearModalOpen(false);
+    setCurrentStep(0);
     setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
     setIsSubmitted(false);
     if (typeof window !== 'undefined') {
@@ -959,9 +1004,8 @@ export default function FichaOnline() {
     if (!String(children || '').trim()) {
       errs.children = 'Campo obrigatório.';
     }
-    if (!String(rg || '').trim()) {
-      errs.rg = 'Campo obrigatório.';
-    }
+    const rgErr = validateRgField(rg, { required: true });
+    if (rgErr) errs.rg = rgErr;
     const cpfErr = validateCpfField(cpf, { required: true });
     if (cpfErr) errs.cpf = cpfErr;
 
@@ -983,10 +1027,10 @@ export default function FichaOnline() {
     if (!String(paymentInfo.accountType || '').trim()) {
       errs.accountType = 'Selecione o tipo de conta.';
     }
-    if (!String(paymentInfo.agency || '').trim()) {
+    if (!String(paymentInfo.agency || '').replace(/\D/g, '')) {
       errs.agency = 'Informe a agência.';
     }
-    if (!String(paymentInfo.accountNumber || '').trim()) {
+    if (String(paymentInfo.accountNumber || '').replace(/\D/g, '').length < 2) {
       errs.accountNumber = 'Informe o número da conta com dígito.';
     }
     const holderErr = validateNameField(paymentInfo.holderName, {
@@ -994,9 +1038,10 @@ export default function FichaOnline() {
     });
     if (holderErr) errs.holderName = holderErr;
 
-    if (!String(paymentInfo.holderDocument || '').trim()) {
-      errs.holderDocument = 'Informe o CPF ou CNPJ do titular.';
-    }
+    const holderDocErr = validateCpfCnpjField(paymentInfo.holderDocument, {
+      required: true,
+    });
+    if (holderDocErr) errs.holderDocument = holderDocErr;
 
     // 8. DRT condicional (obrigatório quando Possui DRT? === 'yes')
     if (
@@ -1159,11 +1204,178 @@ export default function FichaOnline() {
     (completedSectionCount / progressSections.length) * 100
   );
 
-  const scrollToSection = (sectionId) => {
-    const el = document.getElementById(sectionId);
-    if (el) {
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  useEffect(() => {
+    const activePill = pillRefs.current[currentStep];
+    if (activePill && typeof activePill.scrollIntoView === 'function') {
+      activePill.scrollIntoView({
+        behavior: 'smooth',
+        inline: 'center',
+        block: 'nearest',
+      });
     }
+  }, [currentStep]);
+
+  const getStepFieldKeys = useCallback(
+    (stepIdx) => {
+      switch (stepIdx) {
+        case 0:
+          return [
+            'stageName',
+            'fullName',
+            'birthDate',
+            'gender',
+            'ethnicity',
+            'nationality',
+            'birthCity',
+            'languages',
+          ];
+        case 1:
+          return [
+            'zipCode',
+            'country',
+            'stateName',
+            'city',
+            'street',
+            'streetNumber',
+            'neighborhood',
+          ];
+        case 2:
+          return ['email', 'phone', 'instagram'];
+        case 3:
+          return [
+            'emergencyGlobal',
+            ...emergencyContacts.flatMap((c) => [
+              `emergency_${c.id}_relation`,
+              `emergency_${c.id}_name`,
+              `emergency_${c.id}_phone`,
+            ]),
+          ];
+        case 4:
+          return [
+            'height',
+            'weight',
+            'bust',
+            'waist',
+            'hips',
+            'shoes',
+            'mannequin',
+            'shirt',
+            'eyes',
+            'hairColor',
+            'hairLength',
+            'hairType',
+            'skinTone',
+            ...BODY_DETAIL_ROWS.map((row) => `bodyDetail_${row.key}`),
+          ];
+        case 5:
+          return ['maritalStatus', 'children', 'rg', 'cpf'];
+        case 6:
+          return [
+            'keyType',
+            'pixKey',
+            'pixHolderName',
+            'bankName',
+            'accountType',
+            'agency',
+            'accountNumber',
+            'holderName',
+            'holderDocument',
+          ];
+        case 7:
+          return ['drtNumbers'];
+        case 8:
+          return ['profilePhoto'];
+        case 9:
+          return ['bankingDataConsent'];
+        default:
+          return [];
+      }
+    },
+    [emergencyContacts]
+  );
+
+  const showValidationToast = (msg) => {
+    setValidationToast(msg);
+    if (validationToastTimerRef.current) {
+      clearTimeout(validationToastTimerRef.current);
+    }
+    validationToastTimerRef.current = setTimeout(() => {
+      setValidationToast('');
+    }, 5000);
+  };
+
+  const scrollToWizardTop = () => {
+    setTimeout(() => {
+      if (wizardCardTopRef.current) {
+        wizardCardTopRef.current.scrollIntoView({
+          behavior: 'smooth',
+          block: 'start',
+        });
+      } else if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 30);
+  };
+
+  const scrollToFirstInvalidField = () => {
+    setTimeout(() => {
+      const firstInvalid = document.querySelector('[data-field-invalid="true"]');
+      if (firstInvalid) {
+        firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        if (typeof firstInvalid.focus === 'function') {
+          firstInvalid.focus({ preventScroll: true });
+        }
+      } else if (typeof window !== 'undefined') {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+    }, 80);
+  };
+
+  const goToStep = (stepIdx) => {
+    const safeStep = Math.max(0, Math.min(WIZARD_STEPS.length - 1, stepIdx));
+    setSubmitError('');
+    setCurrentStep(safeStep);
+    scrollToWizardTop();
+  };
+
+  const handlePrevStep = () => {
+    if (currentStep <= 0) return;
+    setSubmitError('');
+    setCurrentStep((prev) => Math.max(0, prev - 1));
+    scrollToWizardTop();
+  };
+
+  const handleNextStep = () => {
+    const stepKeys = getStepFieldKeys(currentStep);
+    setTouched((prev) => {
+      const next = { ...prev };
+      stepKeys.forEach((k) => {
+        next[k] = true;
+      });
+      return next;
+    });
+
+    const stepErrors = stepKeys.filter((k) => Boolean(validationErrors[k]));
+    if (stepErrors.length > 0) {
+      const hasRowSpecificEmergencyErr = stepErrors.some(
+        (k) => k.startsWith('emergency_') && k !== 'emergencyGlobal'
+      );
+      const missingCount = stepErrors.filter(
+        (k) => !(k === 'emergencyGlobal' && hasRowSpecificEmergencyErr)
+      ).length;
+      const msg =
+        missingCount <= 1
+          ? 'Preencha o campo obrigatório destacado para avançar.'
+          : `Preencha os ${missingCount} campos obrigatórios destacados para avançar.`;
+      showValidationToast(msg);
+      scrollToFirstInvalidField();
+      return;
+    }
+
+    setSubmitError('');
+    setValidationToast('');
+    setCurrentStep((prev) => Math.min(WIZARD_STEPS.length - 1, prev + 1));
+    scrollToWizardTop();
   };
 
   const cleanedEmergencyContacts = useMemo(
@@ -1363,39 +1575,17 @@ export default function FichaOnline() {
     setSubmitError('');
     markAllFieldsTouched();
 
-    const errorKeys = Object.keys(validationErrors);
-    if (errorKeys.length > 0) {
-      const hasRowSpecificEmergencyErr = errorKeys.some(
-        (k) => k.startsWith('emergency_') && k !== 'emergencyGlobal'
-      );
-      const missingCount = errorKeys.filter(
-        (k) => !(k === 'emergencyGlobal' && hasRowSpecificEmergencyErr)
-      ).length;
-      const msg =
-        missingCount === 1
-          ? 'Preencha o campo obrigatório destacado para continuar.'
-          : `Preencha os ${missingCount} campos obrigatórios destacados para continuar.`;
+    const firstIncompleteStep = WIZARD_STEPS.findIndex((_, idx) =>
+      getStepFieldKeys(idx).some((k) => Boolean(validationErrors[k]))
+    );
 
+    if (firstIncompleteStep !== -1) {
+      const targetStepMeta = WIZARD_STEPS[firstIncompleteStep];
+      const msg = `Complete os campos obrigatórios em "${targetStepMeta.title}" para enviar.`;
+      setCurrentStep(firstIncompleteStep);
       setSubmitError(msg);
-      setValidationToast(msg);
-      if (validationToastTimerRef.current) {
-        clearTimeout(validationToastTimerRef.current);
-      }
-      validationToastTimerRef.current = setTimeout(() => {
-        setValidationToast('');
-      }, 5000);
-
-      setTimeout(() => {
-        const firstInvalid = document.querySelector('[data-field-invalid="true"]');
-        if (firstInvalid) {
-          firstInvalid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          if (typeof firstInvalid.focus === 'function') {
-            firstInvalid.focus({ preventScroll: true });
-          }
-        } else if (typeof window !== 'undefined') {
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        }
-      }, 30);
+      showValidationToast(msg);
+      scrollToFirstInvalidField();
       return;
     }
 
@@ -1666,20 +1856,71 @@ export default function FichaOnline() {
 
   const selectedLanguagesSet = new Set(languages.map((l) => l.language));
 
+  const renderStepFooter = () => (
+    <div className="pt-5 mt-2 border-t border-[#27272A] flex items-center justify-between gap-3">
+      {currentStep > 0 ? (
+        <button
+          type="button"
+          onClick={handlePrevStep}
+          disabled={isSubmitting}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-transparent border border-[#27272A] hover:bg-[#27272A]/60 text-xs sm:text-sm font-medium text-[#F4F4F5] transition-colors cursor-pointer disabled:opacity-50"
+        >
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span>Voltar</span>
+        </button>
+      ) : (
+        <div />
+      )}
+
+      {currentStep < WIZARD_STEPS.length - 1 ? (
+        <button
+          type="button"
+          onClick={handleNextStep}
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 text-[#09090B] text-xs sm:text-sm font-semibold shadow-md transition-colors cursor-pointer"
+        >
+          <span>Próximo</span>
+          <ArrowRight className="w-4 h-4 shrink-0" />
+        </button>
+      ) : (
+        <button
+          type="submit"
+          disabled={isSubmitting}
+          className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs sm:text-sm font-semibold uppercase tracking-wider shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
+        >
+          {isSubmitting ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+              <span>ENVIANDO FICHA...</span>
+            </>
+          ) : (
+            <span>REVISAR E ENVIAR FICHA</span>
+          )}
+        </button>
+      )}
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-[#09090B] text-[#F4F4F5] pb-14">
       {/* Sticky Top Progress Bar */}
       <div className="sticky top-0 z-40 bg-[#09090B]/95 backdrop-blur-md border-b border-[#27272A]">
         <div className="max-w-2xl mx-auto px-4 py-2.5 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[11px] sm:text-xs font-medium text-[#F4F4F5] truncate tabular-nums">
-                Progresso da Ficha • {completedSectionCount} de{' '}
-                {progressSections.length} seções preenchidas ({completionPercent}
-                %)
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1">
+              <p className="sm:hidden text-xs font-medium text-[#F4F4F5] tabular-nums whitespace-nowrap">
+                Etapa {currentStep + 1} de {WIZARD_STEPS.length} •{' '}
+                {completedSectionCount}/{progressSections.length} (
+                {completionPercent}%)
+              </p>
+              <p className="hidden sm:block text-xs font-medium text-[#F4F4F5] tabular-nums truncate">
+                Etapa {currentStep + 1} de {WIZARD_STEPS.length} —{' '}
+                {WIZARD_STEPS[currentStep]?.title} • {completedSectionCount}/
+                {progressSections.length} concluídas ({completionPercent}%)
               </p>
             </div>
-            <ThemeToggle />
+            <div className="shrink-0">
+              <ThemeToggle />
+            </div>
           </div>
 
           <div className="h-1.5 w-full rounded-full bg-[#141417] border border-[#27272A] overflow-hidden">
@@ -1689,23 +1930,36 @@ export default function FichaOnline() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
-            {progressSections.map((sec) => (
-              <button
-                key={sec.id}
-                type="button"
-                onClick={() => scrollToSection(sec.id)}
-                data-filter-preset={sec.done ? 'active' : 'inactive'}
-                className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                  sec.done
-                    ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold'
-                    : 'bg-[#141417] text-zinc-300 border-[#27272A] hover:border-zinc-500'
-                }`}
-              >
-                {sec.done && <Check className="w-3 h-3 shrink-0" />}
-                <span>{sec.label}</span>
-              </button>
-            ))}
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pt-0.5">
+            {progressSections.map((sec, idx) => {
+              const isActive = currentStep === idx;
+              const pillState = isActive
+                ? 'active'
+                : sec.done
+                ? 'completed'
+                : 'pending';
+              return (
+                <button
+                  key={sec.id}
+                  ref={(el) => {
+                    pillRefs.current[idx] = el;
+                  }}
+                  type="button"
+                  onClick={() => goToStep(idx)}
+                  data-wizard-pill={pillState}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                    isActive
+                      ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold ring-2 ring-[#FAFAFA]/30'
+                      : sec.done
+                      ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40 hover:border-emerald-400 font-medium'
+                      : 'bg-[#141417] text-zinc-400 border-[#27272A] hover:border-zinc-500 hover:text-zinc-200 font-medium'
+                  }`}
+                >
+                  {sec.done && <Check className="w-3 h-3 shrink-0" />}
+                  <span>{sec.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
@@ -1764,11 +2018,24 @@ export default function FichaOnline() {
           </div>
         )}
 
-        <form noValidate onSubmit={handleReviewBeforeSubmit} className="space-y-5">
+        <form
+          ref={wizardCardTopRef}
+          noValidate
+          onSubmit={(e) => {
+            if (currentStep < WIZARD_STEPS.length - 1) {
+              e.preventDefault();
+              handleNextStep();
+              return;
+            }
+            handleReviewBeforeSubmit(e);
+          }}
+          className="scroll-mt-32 space-y-5"
+        >
           {/* 1. Dados Pessoais */}
+          {currentStep === 0 && (
           <section
             id="sec-pessoais"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
@@ -2101,12 +2368,15 @@ export default function FichaOnline() {
                 </div>
               </div>
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 2. Residência e Endereço */}
+          {currentStep === 1 && (
           <section
             id="sec-endereco"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex items-center gap-2">
               <MapPin className="w-4 h-4 text-[#F4F4F5] shrink-0" />
@@ -2370,12 +2640,15 @@ export default function FichaOnline() {
                 </div>
               </div>
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 3. Contato & Redes */}
+          {currentStep === 2 && (
           <section
             id="sec-contato"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
@@ -2504,12 +2777,15 @@ export default function FichaOnline() {
                 />
               </div>
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 4. Contatos de Emergência */}
+          {currentStep === 3 && (
           <section
             id="sec-emergencia"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2.5">
@@ -2676,12 +2952,15 @@ export default function FichaOnline() {
                 );
               })}
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 5. Medidas & Características */}
+          {currentStep === 4 && (
           <section
             id="sec-medidas"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
@@ -2902,11 +3181,11 @@ export default function FichaOnline() {
               </div>
 
               <div className="col-span-2 sm:col-span-1">
-                <div className="flex items-center justify-between gap-2 mb-1.5">
-                  <label className="block text-sm font-medium text-zinc-200">
+                <div className="min-h-[28px] flex items-center justify-between gap-2 mb-1.5">
+                  <label className="text-sm font-medium text-zinc-200 whitespace-nowrap">
                     Manequim <span className="text-red-400">*</span>
                   </label>
-                  <div className="inline-flex rounded-md bg-[#09090B] border border-[#27272A] p-0.5 gap-0.5">
+                  <div className="inline-flex shrink-0 rounded-md bg-[#09090B] border border-[#27272A] p-0.5 gap-0.5">
                     {[
                       { value: 'letters', label: 'Letras' },
                       { value: 'numbers', label: 'Números' },
@@ -2918,7 +3197,7 @@ export default function FichaOnline() {
                           type="button"
                           onClick={() => handleChangeMannequinMode(opt.value)}
                           data-filter-preset={active ? 'active' : 'inactive'}
-                          className={`px-2 py-0.5 rounded-[5px] text-[10px] transition-colors cursor-pointer ${
+                          className={`px-1.5 py-0.5 rounded-[5px] text-[10px] leading-tight whitespace-nowrap transition-colors cursor-pointer ${
                             active
                               ? 'bg-[#FAFAFA] text-[#09090B] font-semibold'
                               : 'bg-[#141417] text-zinc-300 font-medium hover:text-[#F4F4F5]'
@@ -2966,9 +3245,11 @@ export default function FichaOnline() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>
-                  Camisa <span className="text-red-400">*</span>
-                </label>
+                <div className="min-h-[28px] flex items-center mb-1.5">
+                  <label className="text-sm font-medium text-zinc-200 whitespace-nowrap">
+                    Camisa <span className="text-red-400">*</span>
+                  </label>
+                </div>
                 <div className="relative">
                   <select
                     required
@@ -3000,9 +3281,11 @@ export default function FichaOnline() {
               </div>
 
               <div>
-                <label className={LABEL_CLASS}>
-                  Olhos <span className="text-red-400">*</span>
-                </label>
+                <div className="min-h-[28px] flex items-center mb-1.5">
+                  <label className="text-sm font-medium text-zinc-200 whitespace-nowrap">
+                    Olhos <span className="text-red-400">*</span>
+                  </label>
+                </div>
                 <div className="relative">
                   <select
                     required
@@ -3218,6 +3501,9 @@ export default function FichaOnline() {
                                   setBodyDetails((prev) => ({
                                     ...prev,
                                     [row.flagField]: nextFlag,
+                                    ...(nextFlag !== 'yes'
+                                      ? { [row.notesField]: '' }
+                                      : {}),
                                     ...(row.legacyField
                                       ? {
                                           [row.legacyField]:
@@ -3238,44 +3524,39 @@ export default function FichaOnline() {
                         </div>
                         <input
                           type="text"
+                          disabled={flagValue !== 'yes'}
+                          data-locked-input={
+                            flagValue !== 'yes' ? 'true' : undefined
+                          }
                           data-field-invalid={Boolean(rowErr)}
-                          value={notesValue}
+                          value={flagValue === 'yes' ? notesValue : ''}
                           onChange={(e) => {
                             const nextNotes = e.target.value;
-                            setBodyDetails((prev) => {
-                              const nextFlag =
-                                nextNotes.trim().length > 0
-                                  ? 'yes'
-                                  : prev[row.flagField] || 'no';
-                              return {
-                                ...prev,
-                                [row.notesField]: nextNotes,
-                                [row.flagField]: nextFlag,
-                                ...(row.legacyField
-                                  ? {
-                                      [row.legacyField]:
-                                        nextFlag === 'yes'
-                                          ? nextNotes.trim() || 'Sim'
-                                          : '',
-                                    }
-                                  : {}),
-                              };
-                            });
+                            setBodyDetails((prev) => ({
+                              ...prev,
+                              [row.notesField]: nextNotes,
+                              ...(row.legacyField
+                                ? {
+                                    [row.legacyField]:
+                                      prev[row.flagField] === 'yes'
+                                        ? nextNotes.trim() || 'Sim'
+                                        : '',
+                                  }
+                                : {}),
+                            }));
                           }}
                           onBlur={() => markFieldTouched(rowErrKey)}
                           placeholder={
                             flagValue === 'yes'
                               ? `${row.placeholder} (obrigatório)`
-                              : row.placeholder
+                              : "Marque 'Sim' para preencher"
                           }
-                          className={`flex-1 min-w-0 px-2.5 py-2 text-base sm:text-sm bg-[#09090B] text-[#F4F4F5] placeholder:text-zinc-400 border rounded-lg outline-none transition-opacity ${
-                            rowErr
-                              ? 'border-red-500 focus:border-red-500 opacity-100'
-                              : `border-[#27272A] focus:border-zinc-400 ${
-                                  flagValue === 'no'
-                                    ? 'opacity-60'
-                                    : 'opacity-100'
-                                }`
+                          className={`flex-1 min-w-0 px-2.5 py-2 text-base sm:text-sm border rounded-lg outline-none transition-all ${
+                            flagValue !== 'yes'
+                              ? 'bg-zinc-900/40 text-zinc-500 placeholder:text-zinc-500 border-[#27272A] opacity-40 cursor-not-allowed'
+                              : rowErr
+                              ? 'bg-[#09090B] text-[#F4F4F5] placeholder:text-zinc-400 border-red-500 focus:border-red-500'
+                              : 'bg-[#09090B] text-[#F4F4F5] placeholder:text-zinc-400 border-[#27272A] focus:border-zinc-400'
                           }`}
                         />
                       </div>
@@ -3357,12 +3638,15 @@ export default function FichaOnline() {
                 </div>
               </div>
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 6. Informações Administrativas */}
+          {currentStep === 5 && (
           <section
             id="sec-admin"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <FileSpreadsheet className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
@@ -3457,15 +3741,17 @@ export default function FichaOnline() {
                 </label>
                 <input
                   type="text"
+                  inputMode="numeric"
+                  maxLength={14}
                   required
                   data-field-invalid={Boolean(getFieldError('rg'))}
                   value={rg}
-                  onChange={(e) => setRg(e.target.value)}
+                  onChange={(e) => setRg(formatRgMask(e.target.value))}
                   onBlur={() => markFieldTouched('rg')}
-                  placeholder="Número do RG"
-                  className={
+                  placeholder="00.000.000-0"
+                  className={`${
                     getFieldError('rg') ? INPUT_ERROR_CLASS : INPUT_CLASS
-                  }
+                  } tabular-nums`}
                 />
                 {getFieldError('rg') && (
                   <p className="text-xs text-red-400 mt-1.5">
@@ -3540,12 +3826,15 @@ export default function FichaOnline() {
                 </div>
               )}
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 7. Dados para Recebimento (PIX & Dados Bancários) */}
+          {currentStep === 6 && (
           <section
             id="sec-pagamento"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <CreditCard className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
@@ -3718,17 +4007,22 @@ export default function FichaOnline() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={6}
                     required
                     data-field-invalid={Boolean(getFieldError('agency'))}
                     value={paymentInfo.agency}
                     onChange={(e) =>
-                      updatePaymentField('agency', e.target.value)
+                      updatePaymentField(
+                        'agency',
+                        formatBankAgencyMask(e.target.value)
+                      )
                     }
                     onBlur={() => markFieldTouched('agency')}
                     placeholder="Ex: 0001"
-                    className={
+                    className={`${
                       getFieldError('agency') ? INPUT_ERROR_CLASS : INPUT_CLASS
-                    }
+                    } tabular-nums`}
                   />
                   {getFieldError('agency') && (
                     <p className="text-xs text-red-400 mt-1.5">
@@ -3743,21 +4037,26 @@ export default function FichaOnline() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={14}
                     required
                     data-field-invalid={Boolean(
                       getFieldError('accountNumber')
                     )}
                     value={paymentInfo.accountNumber}
                     onChange={(e) =>
-                      updatePaymentField('accountNumber', e.target.value)
+                      updatePaymentField(
+                        'accountNumber',
+                        formatBankAccountMask(e.target.value)
+                      )
                     }
                     onBlur={() => markFieldTouched('accountNumber')}
                     placeholder="Ex: 123456-7"
-                    className={
+                    className={`${
                       getFieldError('accountNumber')
                         ? INPUT_ERROR_CLASS
                         : INPUT_CLASS
-                    }
+                    } tabular-nums`}
                   />
                   {getFieldError('accountNumber') && (
                     <p className="text-xs text-red-400 mt-1.5">
@@ -3800,21 +4099,26 @@ export default function FichaOnline() {
                   </label>
                   <input
                     type="text"
+                    inputMode="numeric"
+                    maxLength={18}
                     required
                     data-field-invalid={Boolean(
                       getFieldError('holderDocument')
                     )}
                     value={paymentInfo.holderDocument}
                     onChange={(e) =>
-                      updatePaymentField('holderDocument', e.target.value)
+                      updatePaymentField(
+                        'holderDocument',
+                        formatCpfCnpjMask(e.target.value)
+                      )
                     }
                     onBlur={() => markFieldTouched('holderDocument')}
                     placeholder="000.000.000-00 ou CNPJ"
-                    className={
+                    className={`${
                       getFieldError('holderDocument')
                         ? INPUT_ERROR_CLASS
                         : INPUT_CLASS
-                    }
+                    } tabular-nums`}
                   />
                   {getFieldError('holderDocument') && (
                     <p className="text-xs text-red-400 mt-1.5">
@@ -3824,12 +4128,15 @@ export default function FichaOnline() {
                 </div>
               </div>
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 8. DRT (Condicional) */}
+          {currentStep === 7 && (
           <section
             id="sec-drt"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <BadgeCheck className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
@@ -3933,12 +4240,15 @@ export default function FichaOnline() {
                 )}
               </div>
             )}
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 9. Foto de Perfil (Obrigatória) */}
+          {currentStep === 8 && (
           <section
             id="sec-foto"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A]">
               <h2 className="font-serif text-lg font-medium text-[#F4F4F5]">
@@ -4030,12 +4340,15 @@ export default function FichaOnline() {
                 </p>
               )}
             </div>
+            {renderStepFooter()}
           </section>
+          )}
 
           {/* 10. Termos & Autorização (Última Seção) */}
+          {currentStep === 9 && (
           <section
             id="sec-termos"
-            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5"
+            className="scroll-mt-32 bg-[#141417] border border-[#27272A] rounded-2xl p-5 sm:p-6 space-y-5 animate-content-fade"
           >
             <div className="pb-3 border-b border-[#27272A] flex items-start gap-2.5">
               <FileText className="w-4 h-4 text-[#F4F4F5] shrink-0 mt-1" />
@@ -4086,25 +4399,9 @@ export default function FichaOnline() {
                 </p>
               )}
             </div>
+            {renderStepFooter()}
           </section>
-
-          {/* Review & Submit Button */}
-          <div className="space-y-3 pt-1">
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full py-3.5 px-6 rounded-xl bg-[#FAFAFA] hover:bg-zinc-200 disabled:opacity-60 text-[#09090B] text-xs sm:text-sm font-semibold uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>ENVIANDO FICHA...</span>
-                </>
-              ) : (
-                <span>REVISAR E ENVIAR FICHA</span>
-              )}
-            </button>
-          </div>
+          )}
         </form>
       </div>
 

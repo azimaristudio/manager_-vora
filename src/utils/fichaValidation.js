@@ -110,3 +110,71 @@ export function maskSensitiveValue(val = '') {
   const visible = str.slice(-4);
   return `${'•'.repeat(Math.min(8, str.length - 4))}${visible}`;
 }
+
+export function formatRgMask(raw = '') {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 11);
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) {
+    return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  }
+  if (digits.length <= 8) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+  }
+  if (digits.length === 9) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}-${digits.slice(8)}`;
+  }
+  if (digits.length === 10) {
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  }
+  return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+}
+
+export function validateRgField(value, { required = false } = {}) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (!digits) {
+    return required ? 'Campo obrigatório.' : '';
+  }
+  if (digits.length < 7) {
+    return 'Informe um RG válido (mínimo 7 dígitos).';
+  }
+  return '';
+}
+
+export function formatBankAgencyMask(raw = '') {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 5);
+  if (digits.length <= 4) return digits;
+  return `${digits.slice(0, 4)}-${digits.slice(4)}`;
+}
+
+export function formatBankAccountMask(raw = '') {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 12);
+  if (digits.length <= 1) return digits;
+  return `${digits.slice(0, -1)}-${digits.slice(-1)}`;
+}
+
+export function formatCpfCnpjMask(raw = '') {
+  const digits = String(raw || '').replace(/\D/g, '').slice(0, 14);
+  if (digits.length <= 11) {
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) {
+      return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    }
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9, 11)}`;
+  }
+  if (digits.length <= 12) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+  }
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12, 14)}`;
+}
+
+export function validateCpfCnpjField(value, { required = false } = {}) {
+  const digits = String(value || '').replace(/\D/g, '');
+  if (!digits) {
+    return required ? 'Informe o CPF ou CNPJ do titular.' : '';
+  }
+  if (digits.length !== 11 && digits.length !== 14) {
+    return 'Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) válido.';
+  }
+  return '';
+}

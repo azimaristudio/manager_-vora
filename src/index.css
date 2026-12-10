@@ -766,3 +766,54 @@ html[data-theme='light'] #root [data-pending-pill='true'] {
 html[data-theme='light'] #root [data-pending-pill='true'] * {
   color: #92400e !important;
 }
+
+/* FichaOnline 10-Step Wizard Pills & Locked Body Detail Inputs (Light Mode) */
+html[data-theme='light'] #root [data-wizard-pill='active'],
+html[data-theme='light'] #root button[data-wizard-pill='active'] {
+  background-color: #09090b !important;
+  color: #fafafa !important;
+  border-color: #09090b !important;
+  box-shadow: 0 0 0 2px rgba(9, 9, 11, 0.16) !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='active'] *,
+html[data-theme='light'] #root button[data-wizard-pill='active'] * {
+  color: #fafafa !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='completed'],
+html[data-theme='light'] #root button[data-wizard-pill='completed'] {
+  background-color: #ecfdf5 !important;
+  color: #047857 !important;
+  border-color: #6ee7b7 !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='completed'] *,
+html[data-theme='light'] #root button[data-wizard-pill='completed'] * {
+  color: #047857 !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='pending'],
+html[data-theme='light'] #root button[data-wizard-pill='pending'] {
+  background-color: #ffffff !important;
+  color: #52525b !important;
+  border-color: #e4e4e7 !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='pending']:hover,
+html[data-theme='light'] #root button[data-wizard-pill='pending']:hover {
+  border-color: #a1a1aa !important;
+  color: #09090b !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='pending'] *,
+html[data-theme='light'] #root button[data-wizard-pill='pending'] * {
+  color: inherit !important;
+}
+
+html[data-theme='light'] #root input[data-locked-input='true'] {
+  background-color: #f4f4f5 !important;
+  color: #71717a !important;
+  opacity: 0.5 !important;
+  cursor: not-allowed !important;
+}

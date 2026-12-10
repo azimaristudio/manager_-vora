@@ -1,0 +1,133 @@
+# AGENTS.md — Pose Manager (`manager_-vora` / Évora Models)
+
+Complete handoff guide for AI coding agents working on this repository. Keep all copy, validations, security boundaries, and theme parity strictly aligned with the conventions below.
+
+---
+
+## 1. Project Overview & Stack
+
+- **Product / Client:** Pose Manager (`manager_-vora`), talent & casting agency management platform built for **Évora Models**.
+- **Frontend:** React + Vite 6 + Tailwind CSS + Lucide icons (`lucide-react`) + `react-easy-crop` + `jspdf`.
+- **Backend / Data / Auth:** Firebase (`firebase/firestore`, `firebase/auth`).
+- **Media Storage:** Cloudflare R2 via Netlify Function (`netlify/functions/r2-upload-url.js`) and client-side WebP compression (`browser-image-compression`) in `src/services/storageService.js` (`uploadMediaToR2`). Legacy Cloudinary URLs already stored in Firestore remain 100% compatible.
+- **Hosting / Config:** Netlify (`netlify.toml`, `netlify/functions/`).
+- **Package Manager:** `npm` ONLY (`npm install ...`, `npm run build`). Never create `pnpm-lock.yaml`.
+- **Shell Environment:** Windows PowerShell 5.1 (`;` for command separation; do not use `&&` or `||`).
+
+### Folder Layout
+
+- `src/components/` — Reusable UI components (`Header.jsx`, `ThemeToggle.jsx`, `ComingSoon.jsx`, `ProfilePhotoEditorModal.jsx`, `AddTalent.jsx`, `CompoMakeEditor.jsx`, `FilterSidebar.jsx`, `talent-form/`, `talents/`, `ficha/`, `projects/`, `settings/`).
+- `src/constants/` — Canonical option lists and normalizers (`ethnicityOptions.js`, `locations.js`).
+- `src/context/` — Global React contexts (`AuthContext.jsx`, `ThemeContext.jsx`, `PendingActionsContext.jsx`).
+- `src/data/` — Form option definitions (`talentFormOptions.js`) and sidebar filter definitions (`mockFilters.ts`).
+- `src/hooks/` — Custom hooks (`useFormDraft.js`).
+- `src/pages/` — Top-level pages (`Dashboard.jsx`, `Talentos.jsx`, `FichaOnline.jsx`, `AtualizarPolas.jsx`).
+- `src/services/` — Firestore & media services (`talentsService.js`, `talentUpdatesService.js`, `auditLogService.js`, `storageService.js`).
+- `src/types/` — TypeScript types for filters/data (`filters.ts`, `firestore.ts`).
+- `src/utils/` — Pure helpers (`fichaValidation.js`, `bodyDetailsUtils.js`, `talentFilterUtils.js`, `compositeExporter.js`, `masks.js`).
+- `netlify/functions/` — Serverless endpoints (`r2-upload-url.js`).
+- `firestore.rules` — Firestore Security Rules.
+- `public/` — Static assets (`/Management.svg`, `/Managemnet.svg`, `/pose manager.png`, `/fundo_soon.mp4`, mannequin guides `/manequim_*.jpg`, measurement guides `/guia_de_medição_masculino.jpeg` and `/guia_de_medição_feminino.jpeg`).
+
+### Active vs. Under-Development Modules
+
+- **Active & Live:** `Dashboard`, `Talentos`, `Projetos`, `CompoMake`, plus public forms `/ficha-online`, `/atualizar-polas`, `/atualizar-polas/:talentId`.
+- **Temporarily Routed to `ComingSoon.jsx`:** `Contatos`, `Webmail`, `Calendário`, `Pacotes`, `Estatísticas`, `Contabilidade` (original page files remain intact for future activation).
+
+---
+
+## 2. Design System, UI & Compatibility Conventions
+
+- **Editorial Monochrome System:** Strict parity between **Dark Mode** and **Light Mode** (`src/context/ThemeContext.jsx`, `src/components/ThemeToggle.jsx`, `src/index.css`).
+  - **Dark Mode:** `#09090B` canvas, `#141417` cards/drawers, `#27272A` borders, `#FAFAFA` primary CTA/text, high-contrast `text-zinc-200` form labels.
+  - **Light Mode:** `html[data-theme="light"]` with `#F4F4F5` canvas, `#FFFFFF` cards, `#E4E4E7` borders, `#09090B` primary text & inverted buttons.
+  - Use explicit `theme-dark-preserve`, `.photo-overlay-badge`, `.pending-photo-badge`, and `data-*` attribute hooks documented in `src/index.css` so Light Mode inversions never wash out photo badges, amber pending banners, drawer tabs, or red alert toasts.
+- **Language:** All user-facing copy, labels, placeholders, buttons, toasts, and validation errors must be in **PT-BR**.
+- **iOS Safari & Mobile Compatibility:**
+  - Keep `input[type="date"]` strictly contained inside `min-w-0 w-full overflow-hidden` containers with `block w-full min-w-0 max-w-full box-border appearance-none` (paired with `src/index.css` WebKit rules).
+  - Always use `text-base sm:text-sm` (`16px` on mobile) on text/select/date inputs to prevent iOS Safari auto-zoom.
+  - Set `inputMode="numeric"` on all numeric inputs (`CEP`, `Telefone`, `RG`, `CPF`, `Agência`, `Conta`, `CPF / CNPJ do Titular`).
+
+---
+
+## 3. Security & Critical Guardrails
+
+- **Zero Public Reads on `talents`:**
+  - `firestore.rules` locks public read access on `talents` to protect CPF, RG, and PIX/banking data.
+  - Public unauthenticated pages (`src/pages/FichaOnline.jsx`, `src/pages/AtualizarPolas.jsx`) must **NEVER** query or read from `talents` (write-only submissions).
+- **`AtualizarPolas.jsx` Query Params:**
+  - Receives `nome`, `unidade`, and `genero` exclusively via URL query params (`?nome=...&genero=...`) generated by `SharePolasModal` / `Talentos.jsx` / `TalentOverviewModal.jsx`, never by querying Firestore.
+- **Immutable `activity_logs` & Safe Logging:**
+  - `activity_logs` allows append-only creates and denies `update` / `delete` in `firestore.rules`.
+  - Every `logActivity(...)` call must stay wrapped in `try/catch` so logging failures never break saving, editing, approving, or deleting a talent.
+- **Cloudflare R2 Credentials:**
+  - Never expose `R2_ACCESS_KEY_ID` or `R2_SECRET_ACCESS_KEY` in frontend `VITE_*` variables — keep them strictly inside `netlify/functions/r2-upload-url.js`.
+  - Keep `requestChecksumCalculation: 'WHEN_REQUIRED'` and `responseChecksumValidation: 'WHEN_REQUIRED'` on `S3Client`, and match `ContentType` (`finalFile.type`) between presign and `PUT`.
+- **Soft-Deleted Talents (`isDeleted === true`):**
+  - Always exclude `talent.isDeleted === true` from active talent lists, search, sidebar filters, `CompoMake`, `Dashboard` KPIs/charts/birthdays, `PendingActionsContext`, the Pending Action Banner, and the Navbar badge.
+- **Local Drafts Privacy:**
+  - Never persist sensitive `paymentInfo` (PIX / bank fields) in `localStorage` via `useFormDraft`.
+  - Strip/ignore browser `File` / `Blob` objects when serializing drafts.
+- **Build & Verification Gate:**
+  - Always verify code changes with `npm run build` (must exit `0`), and keep unit checks for `src/utils/fichaValidation.js` and `src/constants/ethnicityOptions.js` passing.
+
+---
+
+## 4. Key Architectural Patterns & Completed Features (Current State)
+
+### Ficha Online (`src/pages/FichaOnline.jsx`, `src/components/ficha/FichaReviewModal.jsx`, `src/utils/fichaValidation.js`)
+- **10-Step Paginated Wizard:** Renders 1 card per step (`Dados`, `Endereço`, `Contato`, `Emergência`, `Medidas`, `Admin`, `Pagamento`, `DRT`, `Foto`, `Termos`).
+  - Sticky top progress bar displays concise mobile-safe header (`Etapa X de 10 • Y/10 (Z%)` on `< sm`, full title on `sm:+`) beside `ThemeToggle` without clipping.
+  - All 10 category pills are horizontally scrollable (`auto-scrolled` on step change), freely clickable to jump to any step, and styled across 3 distinct states (`active`, `completed` with `✓`, `pending`).
+  - Step footer: `← Voltar` (Steps 2–10), `Próximo →` (Steps 1–9, validates current step inline + toast + scrolls to first invalid field), and `REVISAR E ENVIAR FICHA` (Step 10, validates all 10 steps, auto-jumps to the first incomplete step with toast naming the section, or opens `FichaReviewModal`).
+  - `currentStep` is saved in `useFormDraft` and resets to `0` when confirming `ClearFormConfirmModal` (`Limpar`).
+- **Masks, Validations & Field Fixes:**
+  - **Letters-only names:** `sanitizeNameValue` / `validateNameField` (`Nome Artístico`, `Nome Completo`, `Cidade de Nascimento`, Emergency Contact `Nome`, `Titular PIX`, `Nome do Titular`).
+  - **Dates & CEP:** No future dates on `birthDate`; changing `CEP` or `País` resets stale address fields.
+  - **RG, CPF & Banking Masks:** `formatRgMask` / `validateRgField` (digits only, `maxLength={14}`, min 7 digits, supports 9-digit RG & 11-digit CIN), `formatCpfMask` / `validateCpfField`, `formatBankAgencyMask` (max 5 digits `0000-0`, `maxLength={6}`), `formatBankAccountMask` (max 12 digits `00000000-0`, `maxLength={14}`), `formatCpfCnpjMask` / `validateCpfCnpjField` (11-digit CPF or 14-digit CNPJ, `maxLength={18}`), `formatPhoneBR` (`(11) 11111-1111`).
+  - Fixed `@` prefix input groups for `Instagram` and `TikTok`; conditional `Possui DRT?`; `ProfilePhotoEditorModal` (3:4 crop/zoom/rotate) returning a Web-optimized `File`; mandatory PIX + Bank Account + LGPD `bankingDataConsent` (`true` + `bankingDataConsentAt`).
+  - **Detalhes de corpo Lock:** When any of the 6 rows is set to `Não`, its `Notas` input is strictly `disabled`, cleared to `''`, and styled as locked (`data-locked-input="true"`).
+  - **Desktop Alignment:** `Manequim *` + `Letras | Números` toggle shares fixed `min-h-[28px]` header height with `Camisa *` and `Olhos *` so all three `<select>` inputs sit cleanly on one baseline.
+- **Required vs. Optional Contract:** **ONLY 6 fields are optional:** `Complemento / Referência`, `Fatura como empresa`, `Inscrição Municipal`, `TikTok`, `Link`, and `Portfólio / Links`. Everything else is required (conditional sub-fields required only when parent is `Sim`).
+
+### Data Standardizations Across App
+- **Etnia:** `src/constants/ethnicityOptions.js` (re-exported by `src/data/talentFormOptions.js`) defines 9 canonical international PT-BR options with `labelEn` equivalents + `normalizeEthnicity()` mapping legacy PT-BR labels and old English slugs across `FichaOnline.jsx`, `FichaReviewModal.jsx`, `AddTalent.jsx`, `PersonalInfoForm.jsx`, `src/data/mockFilters.ts`, `src/utils/talentFilterUtils.js`, `TalentInfoTab.jsx`, `talentsService.js`, and `auditLogService.js`.
+- **Detalhes de corpo:** `src/utils/bodyDetailsUtils.js` standardizes all 6 rows (`Cicatrizes`, `Tatuagem`, `Piercing`, `Marcas de Nascimento`, `Restrições Corporais`, `Restrições Alimentares`) as `Sim`/`Não` + `Notas` with legacy backwards compatibility.
+- **Contatos de Emergência:** Unified `relacao`/`relation` field key and canonical `CONTACT_RELATION_OPTIONS` (`extractContactRelation` fallback) across `FichaOnline.jsx` (1–3 required), `AddTalent.jsx`, `PersonalInfoForm.jsx`, and `TalentInfoTab.jsx`.
+- **Synced Fields:** `Cidade de Nascimento`, `Camisa`, `Tamanho do Cabelo`, `Tipo de Cabelo` match 1:1 between `FichaOnline.jsx` and internal edit forms.
+
+### Media Separation & Overview Drawer
+- **Tab Order (`TalentOverviewModal.jsx`):** `Info`, `Fotos`, `Polas`, `Compo`, `Registro`, followed by `Agenda`, `Atividades`, `Contratos`, `Vôos`, `Book`, `Snaps`, `Video`, `Docs`.
+- **Strict Isolation:**
+  - `Fotos` (`TalentPhotosManager.jsx`): Folder-based (`Portfolio`, `Não selecionadas`, custom folders) with direct `uploadMediaToR2` upload; excludes Polas, Registro, and Composites.
+  - `Polas` (`TalentCuratedPolasTab.jsx`): Client-ready studio polas (`curatedPolas`, subtitle `"Polas prontas para clientes"`), completely decoupled from `CompoMake`.
+  - `Compo`: Composites (`composites` / `compositeUrl`) created/exported on white paper backgrounds (`#FFFFFF`) in `CompoMakeEditor.jsx` + `src/utils/compositeExporter.js`.
+  - `Registro` (`TalentPolasTab.jsx`): Chronological weekly submissions from `/atualizar-polas`.
+  - Supports Lightbox preview, bulk multi-selection, grid size toggles, and right-click / hover `⋯` context menus (`Enviar para ▸` / `Excluir`).
+
+### Atualizar Polas (`src/pages/AtualizarPolas.jsx`)
+- 4 weekly body measurements (`Peso`, `Busto / Tórax`, `Cintura`, `Quadril`) + 4 mannequin-guided slots (`Frente`, `Costas`, `Lado Esquerdo`, `Lado Direito`).
+- Unified gender state from `?genero=` (with manual `Feminino | Masculino` fallback pill toggle) controlling `/guia_de_medição_masculino.jpeg` and `/guia_de_medição_feminino.jpeg` (with Lightbox zoom) plus gender-specific Pola photo instruction checklists.
+- Submits to `talent_updates` with `status: 'pending'` and `source: 'ficha_polas_medidas'`.
+
+### Audit Log & 24h Soft-Delete Quarantine
+- `src/services/auditLogService.js`, `src/services/talentsService.js`, `src/pages/Dashboard.jsx`, `src/pages/Talentos.jsx`, `src/components/talents/TalentOverviewModal.jsx`.
+- Deletions set `isDeleted: true`, `previousStatus`, `deletedAt`, `scheduledDeleteAt` (`+24h`), `deletedBy`, `deletionConfirmed: false`; `purgeExpiredDeletedTalents(talents)` deletes expired records automatically.
+- `Dashboard.jsx` (`Últimas Atualizações do Elenco` + `Ver log completo` modal) displays who, when, and what changed, and opens `TalentOverviewModal` in Deletion Review Mode (`Cancelar exclusão` restores; `Confirmar exclusão` warns exact `H:MM horas` remaining).
+
+### Pending Tasks Visibility
+- `src/context/PendingActionsContext.jsx` + `src/App.jsx`: real-time Firestore subscription excluding `isDeleted === true`.
+- `src/components/Header.jsx`: live amber counter badge (`standByCount + pendingPolasCount`) on the `Talentos` nav item (desktop & mobile), hidden when `0`.
+- `src/pages/Talentos.jsx`, `TalentCard.jsx`, `TalentList.jsx`, `PendingUpdatesModal.jsx`: amber Pending Action Banner (hidden when clear), clickable highlighted `Stand by` KPI, photo bottom-left badges (`AGUARDANDO APROVAÇÃO` / `POLAS PENDENTES`), `Pendências primeiro` default priority sort, list-view amber borders/pills, and smart drawer tab routing (`Registro` with `Revisar Polas` banner for pending Polas; `Info` with 1-click `Tornar Ativo` banner for `Stand by`).
+
+---
+
+## 5. Exact Stopping Point & Next Steps
+
+- **Just Completed & Verified:**
+  - Refactored `src/pages/FichaOnline.jsx` into a 10-step paginated wizard, added numeric masks/limits in `src/utils/fichaValidation.js` (`RG`, `Agência`, `Conta`, `CPF / CNPJ do Titular`), locked `Detalhes de corpo` `Notas` inputs when `Não`, and fixed desktop baseline alignment for `Manequim` / `Camisa` / `Olhos` (`npm run build` passed cleanly, exit `0`).
+- **Deployment Note:**
+  - Always deploy `firestore.rules` to Firebase (`firebase deploy --only firestore:rules` or via Firebase Console) whenever rules are updated so production matches local rules.
+- **Future Backlog (Not Implemented Yet):**
+  - Recurring Pola reminders (1-click reminder queue or WhatsApp API integration).
+  - Enabling the 6 modules currently behind `ComingSoon.jsx` (including client-facing `Pacotes` sharing using `curatedPolas` + international `getEthnicityLabelEn()`).
