@@ -922,7 +922,7 @@ export default function AddTalent({
             : 'Não foi possível salvar o talento',
           subtitle:
             error?.message ||
-            'Verifique sua conexão, as configurações do Cloudinary e as permissões do Firestore.',
+            'Verifique sua conexão, as configurações do Cloudflare R2 e as permissões do Firestore.',
         },
         7000
       );

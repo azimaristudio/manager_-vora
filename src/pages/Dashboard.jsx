@@ -23,6 +23,7 @@ import {
 import { auth, db } from '../firebase';
 import { useAuth } from '../context/AuthContext';
 import { KpiCardSkeleton, Skeleton } from '../components/ui/Skeleton';
+import SmartImage from '../components/ui/SmartImage';
 import {
   STATUS_BADGE_MAP,
   formatTitleCase,
@@ -994,10 +995,12 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                           >
                             <div className="flex items-center gap-3 min-w-0">
                               {talent.photoUrl ? (
-                                <img
+                                <SmartImage
                                   src={talent.photoUrl}
                                   alt={talent.stageName}
-                                  className="w-10 h-10 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                                  wrapperClassName="w-10 h-10 rounded-full border border-[#27272A] shrink-0"
+                                  className="w-full h-full object-cover object-top"
+                                  fallbackIcon="user"
                                 />
                               ) : (
                                 <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-[#F4F4F5] shrink-0">
@@ -1117,10 +1120,12 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         {talent.photoUrl ? (
-                          <img
+                          <SmartImage
                             src={talent.photoUrl}
                             alt={talent.stageName}
-                            className="w-10 h-10 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                            wrapperClassName="w-10 h-10 rounded-full border border-[#27272A] shrink-0"
+                            className="w-full h-full object-cover object-top"
+                            fallbackIcon="user"
                           />
                         ) : (
                           <div className="w-10 h-10 rounded-full bg-[#141417] border border-[#27272A] flex items-center justify-center text-xs font-semibold text-[#F4F4F5] shrink-0">
@@ -1308,10 +1313,12 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                               <Trash2 className="w-4 h-4" />
                             </div>
                           ) : log.talentPhoto ? (
-                            <img
+                            <SmartImage
                               src={log.talentPhoto}
                               alt={displayName}
-                              className="w-9 h-9 rounded-full object-cover object-top border border-[#27272A] shrink-0 mt-0.5"
+                              wrapperClassName="w-9 h-9 rounded-full border border-[#27272A] shrink-0 mt-0.5"
+                              className="w-full h-full object-cover object-top"
+                              fallbackIcon="user"
                             />
                           ) : (
                             <div className="w-9 h-9 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[11px] font-semibold text-[#F4F4F5] shrink-0 mt-0.5">
@@ -1422,10 +1429,12 @@ export default function Dashboard({ workspaceName = 'Évora Models' }) {
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           {talent.photoUrl ? (
-                            <img
+                            <SmartImage
                               src={talent.photoUrl}
                               alt={talent.stageName}
-                              className="w-9 h-9 rounded-full object-cover object-top border border-[#27272A] shrink-0"
+                              wrapperClassName="w-9 h-9 rounded-full border border-[#27272A] shrink-0"
+                              className="w-full h-full object-cover object-top"
+                              fallbackIcon="user"
                             />
                           ) : (
                             <div className="w-9 h-9 rounded-full bg-[#09090B] border border-[#27272A] flex items-center justify-center text-[11px] font-semibold text-[#F4F4F5] shrink-0">

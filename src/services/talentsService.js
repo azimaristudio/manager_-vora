@@ -13,7 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { uploadImageToCloudinary } from './cloudinaryService';
+import { uploadMediaToR2 } from './storageService';
 import { logActivity, resolveActorName } from './auditLogService';
 import {
   BODY_DETAIL_ROWS,
@@ -201,7 +201,7 @@ async function processTalentMedia({
 
   const profileUploadPromise =
     profilePhotoFile instanceof File
-      ? uploadImageToCloudinary(profilePhotoFile, 'talents')
+      ? uploadMediaToR2(profilePhotoFile, 'talents')
       : Promise.resolve(null);
 
   const galleryUploadPromises = galleryItemsToProcess.map(async (item) => {
@@ -214,7 +214,7 @@ async function processTalentMedia({
         : 'talents';
 
     if (item?.file instanceof File) {
-      const url = await uploadImageToCloudinary(item.file, r2Folder);
+      const url = await uploadMediaToR2(item.file, r2Folder);
       return {
         id: item.id,
         name: item.name || item.file.name,
@@ -995,7 +995,7 @@ export async function createPublicTalentFromFichaOnline({
 
   let dedicatedProfileUrl = null;
   if (profilePhotoFile instanceof File) {
-    dedicatedProfileUrl = await uploadImageToCloudinary(profilePhotoFile);
+    dedicatedProfileUrl = await uploadMediaToR2(profilePhotoFile);
     completedUploads += 1;
     onProgress?.({
       stage: 'uploading',
@@ -1007,7 +1007,7 @@ export async function createPublicTalentFromFichaOnline({
   const galleryMedia = [];
   for (const item of itemsToUpload) {
     if (item?.file instanceof File) {
-      const url = await uploadImageToCloudinary(item.file);
+      const url = await uploadMediaToR2(item.file);
       completedUploads += 1;
       onProgress?.({
         stage: 'uploading',

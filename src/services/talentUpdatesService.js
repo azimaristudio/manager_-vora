@@ -9,7 +9,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { auth, db } from '../firebase';
-import { uploadImageToCloudinary } from './cloudinaryService';
+import { uploadMediaToR2 } from './storageService';
 import { logActivity } from './auditLogService';
 import {
   EYES_OPTIONS,
@@ -182,7 +182,7 @@ export async function submitTalentPolasUpdate({
     let completed = 0;
     for (const entry of slotEntriesToUpload) {
       if (!entry.file) continue;
-      const url = await uploadImageToCloudinary(entry.file, 'polas');
+      const url = await uploadMediaToR2(entry.file, 'polas');
       uploadedBySlot[entry.key] = url;
       uploadedUrls.push(url);
       completed += 1;
@@ -208,7 +208,7 @@ export async function submitTalentPolasUpdate({
     });
 
     for (let i = 0; i < filesToUpload.length; i++) {
-      const url = await uploadImageToCloudinary(filesToUpload[i].file, 'polas');
+      const url = await uploadMediaToR2(filesToUpload[i].file, 'polas');
       uploadedUrls.push(url);
       onProgress?.({
         stage: 'uploading',

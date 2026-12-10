@@ -830,3 +830,17 @@ html[data-theme='light'] #root input[data-locked-input='true'] {
   opacity: 0.5 !important;
   cursor: not-allowed !important;
 }
+
+/* SmartImage: skeleton + fallback (Dark & Light) */
+[data-smart-image-skeleton='true'] {
+  background-color: #18181b;
+}
+
+html[data-theme='light'] #root [data-smart-image-skeleton='true'] {
+  background-color: #e4e4e7 !important;
+}
+
+html[data-theme='light'] #root [data-smart-image-fallback='true'] {
+  background-color: #f4f4f5 !important;
+  color: #a1a1aa !important;
+}

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { updateTalent } from '../../services/talentsService';
+import SmartImage from '../ui/SmartImage';
 import { resolvePhotoFolders } from './TalentPhotosManager';
 import { logActivity } from '../../services/auditLogService';
 import {
@@ -617,11 +618,10 @@ export default function TalentPolasTab({
                         }
                         className="w-full h-full block text-left cursor-pointer"
                       >
-                        <img
+                        <SmartImage
                           src={item.url}
                           alt={item.label}
-                          className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-                          loading="lazy"
+                          className="w-full h-full object-cover object-top group-hover:scale-[1.02]"
                         />
                       </button>
 
@@ -655,7 +655,7 @@ export default function TalentPolasTab({
                       </button>
 
                       <span
-                        className={`photo-overlay-badge pointer-events-none absolute rounded-md bg-black/75 border border-white/10 font-medium text-[#F4F4F5] truncate ${
+                        className={`photo-overlay-badge z-10 pointer-events-none absolute rounded-md bg-black/75 border border-white/10 font-medium text-[#F4F4F5] truncate ${
                           isCompact
                             ? 'bottom-1.5 left-1.5 px-1.5 py-0.5 text-[9px] max-w-[82%]'
                             : 'bottom-2 left-2 px-2 py-0.5 text-[10px]'
@@ -677,7 +677,7 @@ export default function TalentPolasTab({
                         }}
                         title="Opções da Pola"
                         aria-label="Opções da Pola"
-                        className={`photo-overlay-badge absolute rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer ${
+                        className={`photo-overlay-badge z-10 absolute rounded-lg bg-black/75 hover:bg-[#141417] border border-white/10 text-[#F4F4F5] opacity-0 group-hover:opacity-100 focus:opacity-100 transition-opacity cursor-pointer ${
                           isCompact
                             ? 'top-1.5 right-1.5 p-1'
                             : 'top-2 right-2 p-1.5'

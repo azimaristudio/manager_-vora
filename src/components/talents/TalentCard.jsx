@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
+import SmartImage from '../ui/SmartImage';
 import {
   Check,
   MoreHorizontal,
@@ -211,11 +212,25 @@ export default function TalentCard({
         </div>
 
         {photoSrc ? (
-          <img
+          <SmartImage
             src={photoSrc}
             alt={displayName}
-            className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
-            loading="lazy"
+            className="w-full h-full object-cover object-top group-hover:scale-[1.02]"
+            fallback={
+              <div
+                data-card-placeholder="true"
+                className="w-full h-full bg-gradient-to-b from-[#18181B] via-[#121215] to-[#09090B] flex flex-col items-center justify-center p-4 text-center"
+              >
+                <div
+                  data-card-initials="true"
+                  className="w-16 h-16 rounded-full border border-[#27272A] bg-[#09090B]/90 flex items-center justify-center shadow-inner"
+                >
+                  <span className="font-serif text-xl font-semibold tracking-wider text-[#F4F4F5]">
+                    {initials}
+                  </span>
+                </div>
+              </div>
+            }
           />
         ) : (
           <div

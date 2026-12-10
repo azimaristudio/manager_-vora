@@ -16,6 +16,7 @@ import {
   formatTitleCase,
   getTalentInitials,
 } from './TalentCard';
+import SmartImage from '../ui/SmartImage';
 import { TableRowSkeleton } from '../ui/Skeleton';
 
 export default function TalentList({
@@ -150,11 +151,11 @@ export default function TalentList({
                       <div className="flex items-center gap-3">
                         <div className="h-10 w-10 rounded-full shrink-0 overflow-hidden bg-[#09090B] border border-[#27272A] flex items-center justify-center">
                           {photoSrc ? (
-                            <img
+                            <SmartImage
                               src={photoSrc}
                               alt={displayName}
                               className="w-full h-full object-cover object-top"
-                              loading="lazy"
+                              fallbackIcon="user"
                             />
                           ) : (
                             <span className="font-serif text-xs font-semibold text-[#F4F4F5]">

@@ -33,7 +33,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import CompoMakeModal, { COMPOMAKE_DESIGNS } from './CompoMakeModal';
-import { uploadImageToCloudinary } from '../services/cloudinaryService';
+import { uploadMediaToR2 } from '../services/storageService';
 import { updateTalent } from '../services/talentsService';
 import { logActivity } from '../services/auditLogService';
 import {
@@ -677,12 +677,12 @@ export default function CompoMakeEditor({ talents = [] }) {
   );
 
   const persistAndUploadComposite = async () => {
-    // 1. Sobe para o R2/Cloudinary qualquer imagem local recém-importada nos slots
+    // 1. Sobe para o Cloudflare R2 qualquer imagem local recém-importada nos slots
     const persistedSlots = await Promise.all(
       slots.map(async (slot) => {
         let finalUrl = slot.imageUrl;
         if (slot.localFile instanceof File) {
-          finalUrl = await uploadImageToCloudinary(slot.localFile, 'talents');
+          finalUrl = await uploadMediaToR2(slot.localFile, 'talents');
         }
         return {
           id: slot.id,
@@ -706,7 +706,7 @@ export default function CompoMakeEditor({ talents = [] }) {
       }))
     );
 
-    // 2. Renderiza o composite em alta resolução e envia o PNG gerado para o R2/Cloudinary
+    // 2. Renderiza o composite em alta resolução e envia o PNG gerado para o Cloudflare R2
     const spreadCanvas = await renderCompositeToCanvas({
       ...buildExportOptions(persistedSlots),
       mode: 'spread',
@@ -718,9 +718,10 @@ export default function CompoMakeEditor({ talents = [] }) {
       'image/png',
       0.96
     );
-    const compositeImageUrl = await uploadImageToCloudinary(
+    const compositeImageUrl = await uploadMediaToR2(
       compositePngFile,
-      'composites'
+      'composites',
+      { preset: 'composite' }
     );
 
     const nowIso = new Date().toISOString();
@@ -1520,7 +1521,7 @@ export default function CompoMakeEditor({ talents = [] }) {
             </div>
           </div>
 
-          {/* Tira Rápida de Fotos do Talento (Cloudinary) */}
+          {/* Tira Rápida de Fotos do Talento (Cloudflare R2) */}
           <div className="bg-[#141417] border border-[#27272A] rounded-2xl p-4">
             <div className="flex items-center justify-between gap-3 mb-3">
               <div className="flex items-center gap-2">

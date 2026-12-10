@@ -40,6 +40,7 @@ import TalentCuratedPolasTab, {
 } from './TalentCuratedPolasTab';
 import TalentPolasTab from './TalentPolasTab';
 import { POLA_SLOT_DEFS } from '../../services/talentUpdatesService';
+import SmartImage from '../ui/SmartImage';
 import {
   ACTIVITY_ACTION_META,
   formatActivityDateTime,
@@ -564,10 +565,17 @@ export default function TalentOverviewModal({
           <div className="flex items-center gap-4 min-w-0">
             <div className="w-16 h-20 rounded-xl bg-[#09090B] border border-[#27272A] overflow-hidden shrink-0 flex items-center justify-center">
               {photoSrc ? (
-                <img
+                <SmartImage
                   src={photoSrc}
                   alt={displayName}
+                  priority
+                  lazy={false}
                   className="w-full h-full object-cover object-top"
+                  fallback={
+                    <span className="flex w-full h-full items-center justify-center font-serif text-lg font-semibold text-[#F4F4F5]">
+                      {initials}
+                    </span>
+                  }
                 />
               ) : (
                 <span className="font-serif text-lg font-semibold text-[#F4F4F5]">
@@ -972,10 +980,10 @@ export default function TalentOverviewModal({
                   >
                     <div className="aspect-[3/4] w-full bg-[#09090B] overflow-hidden">
                       {item.url ? (
-                        <img
+                        <SmartImage
                           src={item.url}
                           alt={item.title || currentSection.label}
-                          className="w-full h-full object-cover object-top group-hover:scale-[1.02] transition-transform duration-300"
+                          className="w-full h-full object-cover object-top group-hover:scale-[1.02]"
                         />
                       ) : null}
                     </div>

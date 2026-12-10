@@ -13,7 +13,7 @@ import {
   Save,
 } from 'lucide-react';
 import { auth, db } from '../firebase';
-import { uploadImageToCloudinary } from '../services/cloudinaryService';
+import { uploadMediaToR2 } from '../services/storageService';
 import { useAuth } from '../context/AuthContext';
 
 const INPUT_CLASS =
@@ -198,7 +198,7 @@ export default function MyAccount() {
     try {
       let finalPhotoURL = photoURL || '';
       if (avatarFile instanceof File) {
-        finalPhotoURL = await uploadImageToCloudinary(avatarFile);
+        finalPhotoURL = await uploadMediaToR2(avatarFile, 'talents');
       }
 
       await updateProfile(currentUser, {
@@ -261,7 +261,7 @@ export default function MyAccount() {
           title: 'Não foi possível salvar as alterações',
           subtitle:
             err?.message ||
-            'Verifique sua conexão e permissões do Firestore / Cloudinary.',
+            'Verifique sua conexão e permissões do Firestore / Cloudflare R2.',
         },
         6500
       );
