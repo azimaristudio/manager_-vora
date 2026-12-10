@@ -806,6 +806,19 @@ html[data-theme='light'] #root button[data-wizard-pill='pending']:hover {
   color: #09090b !important;
 }
 
+html[data-theme='light'] #root [data-wizard-pill='locked'],
+html[data-theme='light'] #root button[data-wizard-pill='locked'] {
+  background-color: #ffffff !important;
+  color: #a1a1aa !important;
+  border-color: #e4e4e7 !important;
+  border-style: dashed !important;
+}
+
+html[data-theme='light'] #root [data-wizard-pill='locked'] *,
+html[data-theme='light'] #root button[data-wizard-pill='locked'] * {
+  color: inherit !important;
+}
+
 html[data-theme='light'] #root [data-wizard-pill='pending'] *,
 html[data-theme='light'] #root button[data-wizard-pill='pending'] * {
   color: inherit !important;

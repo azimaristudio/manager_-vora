@@ -21,6 +21,7 @@ import {
   CreditCard,
   ShieldAlert,
   Crop,
+  Lock,
 } from 'lucide-react';
 import useFormDraft, { formatDraftTime } from '../hooks/useFormDraft';
 import ThemeToggle from '../components/ThemeToggle';
@@ -199,6 +200,7 @@ export default function FichaOnline() {
   const wizardCardTopRef = useRef(null);
 
   const [currentStep, setCurrentStep] = useState(0);
+  const [maxVisitedStep, setMaxVisitedStep] = useState(0);
 
   // Dados Pessoais
   const [stageName, setStageName] = useState('');
@@ -326,6 +328,7 @@ export default function FichaOnline() {
   const draftData = useMemo(
     () => ({
       currentStep,
+      maxVisitedStep,
       stageName,
       fullName,
       birthDate,
@@ -378,6 +381,7 @@ export default function FichaOnline() {
     }),
     [
       currentStep,
+      maxVisitedStep,
       stageName,
       fullName,
       birthDate,
@@ -436,9 +440,18 @@ export default function FichaOnline() {
       typeof restored.currentStep === 'number' &&
       Number.isInteger(restored.currentStep)
     ) {
-      setCurrentStep(
-        Math.max(0, Math.min(WIZARD_STEPS.length - 1, restored.currentStep))
+      const safeRestoredStep = Math.max(
+        0,
+        Math.min(WIZARD_STEPS.length - 1, restored.currentStep)
       );
+      setCurrentStep(safeRestoredStep);
+      const restoredMax = Number.isInteger(restored.maxVisitedStep)
+        ? Math.max(
+            0,
+            Math.min(WIZARD_STEPS.length - 1, restored.maxVisitedStep)
+          )
+        : 0;
+      setMaxVisitedStep(Math.max(restoredMax, safeRestoredStep));
     }
     setStageName(sanitizeNameValue(restored.stageName ?? '').sanitized);
     setFullName(sanitizeNameValue(restored.fullName ?? '').sanitized);
@@ -864,6 +877,7 @@ export default function FichaOnline() {
     setIsReviewModalOpen(false);
     setIsClearModalOpen(false);
     setCurrentStep(0);
+    setMaxVisitedStep(0);
     setUploadProgress({ stage: 'idle', completed: 0, total: 0 });
     setIsSubmitted(false);
     if (typeof window !== 'undefined') {
@@ -1199,7 +1213,16 @@ export default function FichaOnline() {
     ];
   }, [validationErrors]);
 
-  const completedSectionCount = progressSections.filter((s) => s.done).length;
+  useEffect(() => {
+    setMaxVisitedStep((prev) => Math.max(prev, currentStep));
+  }, [currentStep]);
+
+  const isSectionCompleted = (idx) =>
+    Boolean(progressSections[idx]?.done) && idx <= maxVisitedStep;
+
+  const completedSectionCount = progressSections.filter((_, idx) =>
+    isSectionCompleted(idx)
+  ).length;
   const completionPercent = Math.round(
     (completedSectionCount / progressSections.length) * 100
   );
@@ -1294,6 +1317,27 @@ export default function FichaOnline() {
     [emergencyContacts]
   );
 
+  const getStepErrorKeys = (stepIdx) =>
+    getStepFieldKeys(stepIdx).filter((k) => Boolean(validationErrors[k]));
+
+  const isStepValid = (stepIdx) => getStepErrorKeys(stepIdx).length === 0;
+
+  const markStepTouched = (stepIdx) => {
+    const stepKeys = getStepFieldKeys(stepIdx);
+    setTouched((prev) => {
+      const next = { ...prev };
+      stepKeys.forEach((k) => {
+        next[k] = true;
+      });
+      return next;
+    });
+  };
+
+  const furthestUnlockedStep = (() => {
+    const firstInvalid = WIZARD_STEPS.findIndex((_, idx) => !isStepValid(idx));
+    return firstInvalid === -1 ? WIZARD_STEPS.length - 1 : firstInvalid;
+  })();
+
   const showValidationToast = (msg) => {
     setValidationToast(msg);
     if (validationToastTimerRef.current) {
@@ -1338,6 +1382,41 @@ export default function FichaOnline() {
     scrollToWizardTop();
   };
 
+  const handlePillClick = (targetStep) => {
+    if (targetStep === currentStep) {
+      scrollToWizardTop();
+      return;
+    }
+    if (targetStep < currentStep) {
+      setValidationToast('');
+      goToStep(targetStep);
+      return;
+    }
+    let blockingStep = -1;
+    for (let i = 0; i < targetStep; i += 1) {
+      if (!isStepValid(i)) {
+        blockingStep = i;
+        break;
+      }
+    }
+    if (blockingStep === -1) {
+      setValidationToast('');
+      goToStep(targetStep);
+      return;
+    }
+    markStepTouched(blockingStep);
+    setSubmitError('');
+    if (blockingStep !== currentStep) {
+      setCurrentStep(blockingStep);
+    }
+    const msg =
+      blockingStep === currentStep
+        ? 'Complete os campos obrigatórios da etapa atual antes de avançar.'
+        : `Complete os campos obrigatórios em "${WIZARD_STEPS[blockingStep].title}" antes de avançar para "${WIZARD_STEPS[targetStep].label}".`;
+    showValidationToast(msg);
+    scrollToFirstInvalidField();
+  };
+
   const handlePrevStep = () => {
     if (currentStep <= 0) return;
     setSubmitError('');
@@ -1346,16 +1425,9 @@ export default function FichaOnline() {
   };
 
   const handleNextStep = () => {
-    const stepKeys = getStepFieldKeys(currentStep);
-    setTouched((prev) => {
-      const next = { ...prev };
-      stepKeys.forEach((k) => {
-        next[k] = true;
-      });
-      return next;
-    });
+    markStepTouched(currentStep);
 
-    const stepErrors = stepKeys.filter((k) => Boolean(validationErrors[k]));
+    const stepErrors = getStepErrorKeys(currentStep);
     if (stepErrors.length > 0) {
       const hasRowSpecificEmergencyErr = stepErrors.some(
         (k) => k.startsWith('emergency_') && k !== 'emergencyGlobal'
@@ -1930,12 +2002,16 @@ export default function FichaOnline() {
             />
           </div>
 
-          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pt-0.5">
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 pt-0.5 sm:flex-wrap sm:overflow-visible">
             {progressSections.map((sec, idx) => {
               const isActive = currentStep === idx;
+              const isLocked = !isActive && idx > furthestUnlockedStep;
+              const isDone = !isLocked && isSectionCompleted(idx);
               const pillState = isActive
                 ? 'active'
-                : sec.done
+                : isLocked
+                ? 'locked'
+                : isDone
                 ? 'completed'
                 : 'pending';
               return (
@@ -1945,21 +2021,35 @@ export default function FichaOnline() {
                     pillRefs.current[idx] = el;
                   }}
                   type="button"
-                  onClick={() => goToStep(idx)}
+                  onClick={() => handlePillClick(idx)}
                   data-wizard-pill={pillState}
+                  aria-disabled={isLocked || undefined}
+                  aria-current={isActive ? 'step' : undefined}
+                  title={
+                    isLocked
+                      ? 'Conclua as etapas anteriores para desbloquear'
+                      : undefined
+                  }
                   className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-[11px] whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-[#FAFAFA] text-[#09090B] border-[#FAFAFA] font-semibold ring-2 ring-[#FAFAFA]/30'
-                      : sec.done
+                      : isLocked
+                      ? 'bg-[#141417] text-zinc-500 border-[#27272A] border-dashed opacity-60 hover:opacity-90 font-medium'
+                      : isDone
                       ? 'bg-emerald-500/10 text-emerald-300 border-emerald-500/40 hover:border-emerald-400 font-medium'
                       : 'bg-[#141417] text-zinc-400 border-[#27272A] hover:border-zinc-500 hover:text-zinc-200 font-medium'
                   }`}
                 >
-                  {sec.done && <Check className="w-3 h-3 shrink-0" />}
+                  {isLocked ? (
+                    <Lock className="w-3 h-3 shrink-0" />
+                  ) : (
+                    isDone && <Check className="w-3 h-3 shrink-0" />
+                  )}
                   <span>{sec.label}</span>
                 </button>
               );
             })}
+            <span aria-hidden="true" className="shrink-0 w-3 sm:hidden" />
           </div>
         </div>
       </div>
