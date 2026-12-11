@@ -178,3 +178,68 @@ export function validateCpfCnpjField(value, { required = false } = {}) {
   }
   return '';
 }
+
+export function normalizePhoneForComparison(phone, ddi = '') {
+  let digits = String(phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  const ddiDigits = String(ddi || '').replace(/\D/g, '');
+  const isBrazil = !ddiDigits || ddiDigits === '55';
+  if (isBrazil) {
+    if (
+      (digits.length === 12 || digits.length === 13) &&
+      digits.startsWith('55')
+    ) {
+      digits = digits.slice(2);
+    }
+    return digits;
+  }
+  return digits.startsWith(ddiDigits) ? digits : `${ddiDigits}${digits}`;
+}
+
+const MIN_COMPARABLE_PHONE_DIGITS = 10;
+
+export const PERSONAL_PHONE_CONFLICT_MESSAGE =
+  'Este número já foi adicionado como seu telefone pessoal na etapa Contato & Redes Sociais. Informe o número de outra pessoa.';
+
+export function getEmergencyPhoneConflict({
+  phone,
+  ddi = '',
+  index = 0,
+  talentPhones = [],
+  emergencyContacts = [],
+} = {}) {
+  const target = normalizePhoneForComparison(phone, ddi);
+  if (target.length < MIN_COMPARABLE_PHONE_DIGITS) return null;
+
+  const own = Array.isArray(talentPhones) ? talentPhones : [talentPhones];
+  const ownMatch = own.some((p) => {
+    const n = normalizePhoneForComparison(p);
+    return n.length >= MIN_COMPARABLE_PHONE_DIGITS && n === target;
+  });
+  if (ownMatch) {
+    return {
+      type: 'personal',
+      matchIndex: -1,
+      message: PERSONAL_PHONE_CONFLICT_MESSAGE,
+    };
+  }
+
+  const list = Array.isArray(emergencyContacts) ? emergencyContacts : [];
+  for (let j = 0; j < Math.min(index, list.length); j += 1) {
+    const other = list[j] || {};
+    const n = normalizePhoneForComparison(other.phone, other.ddi);
+    if (n.length >= MIN_COMPARABLE_PHONE_DIGITS && n === target) {
+      const name = String(other.name || '').trim();
+      const relation = String(other.relation || other.relacao || '').trim();
+      const inner =
+        name && relation ? `${name} — ${relation}` : name || relation;
+      const labelSuffix = inner ? ` (${inner})` : '';
+      return {
+        type: 'emergency',
+        matchIndex: j,
+        message: `Este número já foi adicionado no Contato #${j + 1}${labelSuffix}. Informe um número diferente.`,
+      };
+    }
+  }
+  return null;
+}

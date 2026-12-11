@@ -42,6 +42,7 @@ import {
   formatRgMask,
   getTodayIsoLocal,
   isEmergencyContactComplete,
+  getEmergencyPhoneConflict,
   maskSensitiveValue,
   sanitizeNameValue,
   sanitizeSocialHandle,
@@ -690,6 +691,21 @@ export default function FichaOnline() {
 
   const handleAddEmergencyContact = () => {
     setEmergencyWarning('');
+    const conflictIds = Object.keys(emergencyPhoneConflicts);
+    if (conflictIds.length > 0) {
+      setTouched((prev) => {
+        const next = { ...prev };
+        conflictIds.forEach((cid) => {
+          next[`emergency_${cid}_phone`] = true;
+        });
+        return next;
+      });
+      setEmergencyWarning(
+        'Corrija o telefone repetido destacado antes de adicionar outro contato.'
+      );
+      scrollToFirstInvalidField();
+      return;
+    }
     if (emergencyContacts.length >= MAX_EMERGENCY_CONTACTS) {
       setEmergencyWarning('Máximo de 3 contatos de emergência atingido.');
       return;
@@ -891,6 +907,25 @@ export default function FichaOnline() {
   };
 
   // Real-time validation map
+  const emergencyPhoneConflicts = useMemo(() => {
+    const map = {};
+    emergencyContacts.forEach((contact, idx) => {
+      const conflict = getEmergencyPhoneConflict({
+        phone: contact.phone,
+        index: idx,
+        talentPhones: [phone],
+        emergencyContacts,
+      });
+      if (conflict) map[contact.id] = conflict.message;
+    });
+    return map;
+  }, [emergencyContacts, phone]);
+
+  const PHONE_CONFLICT_TOAST =
+    'Há um telefone repetido nos contatos de emergência. Corrija o número destacado para avançar.';
+  const stepHasPhoneConflict = (stepIdx) =>
+    stepIdx === 3 && Object.keys(emergencyPhoneConflicts).length > 0;
+
   const validationErrors = useMemo(() => {
     const errs = {};
 
@@ -976,6 +1011,9 @@ export default function FichaOnline() {
       const cPhoneErr = validatePhoneField(contact.phone, { required: true });
       if (cPhoneErr) {
         errs[`emergency_${contact.id}_phone`] = cPhoneErr;
+      } else if (emergencyPhoneConflicts[contact.id]) {
+        errs[`emergency_${contact.id}_phone`] =
+          emergencyPhoneConflicts[contact.id];
       }
 
       if (isEmergencyContactComplete(contact)) {
@@ -1127,6 +1165,7 @@ export default function FichaOnline() {
     profilePhotoFile,
     profilePhotoPreview,
     bankingDataConsent,
+    emergencyPhoneConflicts,
   ]);
 
   const getFieldError = (key) => {
@@ -1409,8 +1448,9 @@ export default function FichaOnline() {
     if (blockingStep !== currentStep) {
       setCurrentStep(blockingStep);
     }
-    const msg =
-      blockingStep === currentStep
+    const msg = stepHasPhoneConflict(blockingStep)
+      ? PHONE_CONFLICT_TOAST
+      : blockingStep === currentStep
         ? 'Complete os campos obrigatórios da etapa atual antes de avançar.'
         : `Complete os campos obrigatórios em "${WIZARD_STEPS[blockingStep].title}" antes de avançar para "${WIZARD_STEPS[targetStep].label}".`;
     showValidationToast(msg);
@@ -1435,8 +1475,9 @@ export default function FichaOnline() {
       const missingCount = stepErrors.filter(
         (k) => !(k === 'emergencyGlobal' && hasRowSpecificEmergencyErr)
       ).length;
-      const msg =
-        missingCount <= 1
+      const msg = stepHasPhoneConflict(currentStep)
+        ? PHONE_CONFLICT_TOAST
+        : missingCount <= 1
           ? 'Preencha o campo obrigatório destacado para avançar.'
           : `Preencha os ${missingCount} campos obrigatórios destacados para avançar.`;
       showValidationToast(msg);
@@ -1653,7 +1694,10 @@ export default function FichaOnline() {
 
     if (firstIncompleteStep !== -1) {
       const targetStepMeta = WIZARD_STEPS[firstIncompleteStep];
-      const msg = `Complete os campos obrigatórios em "${targetStepMeta.title}" para enviar.`;
+      const msg =
+        firstIncompleteStep === 3 && stepHasPhoneConflict(3)
+          ? PHONE_CONFLICT_TOAST
+          : `Complete os campos obrigatórios em "${targetStepMeta.title}" para enviar.`;
       setCurrentStep(firstIncompleteStep);
       setSubmitError(msg);
       showValidationToast(msg);
@@ -2921,7 +2965,8 @@ export default function FichaOnline() {
                 const phoneKey = `emergency_${contact.id}_phone`;
                 const relErr = getFieldError(relKey);
                 const nameErr = getFieldError(nameKey);
-                const phoneErr = getFieldError(phoneKey);
+                const phoneConflict = emergencyPhoneConflicts[contact.id] || '';
+                const phoneErr = phoneConflict || getFieldError(phoneKey);
 
                 return (
                   <div
@@ -3032,7 +3077,10 @@ export default function FichaOnline() {
                           className={phoneErr ? INPUT_ERROR_CLASS : INPUT_CLASS}
                         />
                         {phoneErr && (
-                          <p className="text-xs text-red-400 mt-1.5">
+                          <p
+                            className="text-xs text-red-400 mt-1.5"
+                            role={phoneConflict ? 'alert' : undefined}
+                          >
                             {phoneErr}
                           </p>
                         )}
